@@ -1544,6 +1544,7 @@ function newsContext() {
     demo: IS_DEMO,
     pickAvatar: openAvatarModal,
     pickName: openIdentityModal,
+    tellCommittee: () => openNotifyModal(),
     committee: isPresident(me),
     trusted: IS_DEMO || isCommittee() || isRoomRep() || access.mine.some((m) => m.approved),
     toast: showToast,
