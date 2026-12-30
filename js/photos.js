@@ -155,6 +155,8 @@ async function load(app, next = false) {
     items = next ? [...items, ...out.items] : out.items;
     more = out.more;
     error = '';
+    // กรรมการลบได้ทุกภาพ จึงดูชื่อด้วย
+    if (items.some((x) => x.canDelete && x.author === app.myName())) document.dispatchEvent(new Event('chs35:myphoto')); // js/badges.js
   } catch (err) {
     if (next) app.showToast(photoError(err));
     else {
@@ -310,6 +312,7 @@ export function openAddPhoto(app) {
     // ปิดเฉพาะหน้าต่างนี้ ถ้าเพื่อนปิดไปแล้วและเปิดอย่างอื่นอยู่ จะไม่ไปปิดของใหม่
     if (send.isConnected) app.closeModal();
     app.showToast('ลงภาพแล้วค่ะ');
+    document.dispatchEvent(new Event('chs35:myphoto')); // js/badges.js
     load(app);
     app.onPhotoAdded?.();
   };
