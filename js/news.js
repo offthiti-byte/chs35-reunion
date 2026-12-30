@@ -6,6 +6,7 @@
  * เซิร์ฟเวอร์ยอมให้เฉพาะเพื่อนที่ยืนยันแล้วเขียน และใส่ชื่อผู้เขียนให้เอง
  * สไตล์อยู่ในไฟล์นี้ทั้งหมด เครื่องที่ยังค้าง styles.css เก่าจะได้แสดงถูกต้อง
  */
+import { isShop, visibleShops } from './shops.js';
 
 import { REACTIONS, countOf, loadReactions, react, scatter } from './reactions.js';
 
@@ -47,15 +48,17 @@ const SOURCES = [
   { kind: 'poll', icon: '🗳️', label: 'โหวตใหม่', public: true, list: (c) => c.state.polls, text: (p) => p.question, tab: 'polls' },
   {
     kind: 'story', icon: '📖', label: 'เรื่องเล่า',
-    list: (c) => c.state.stories.filter((s) => !Number(s.roomId) || c.canAccessRoom(s.roomId)),
+    list: (c) => c.state.stories.filter((s) => !s.questionId && !s.replyTo && (!Number(s.roomId) || c.canAccessRoom(s.roomId))),
     text: (s) => `${s.title} โดย ${s.authorName}`, tab: 'stories', view: { stories: 'stories' }
   },
   // แชทไหลเร็ว จึงขึ้นเฉพาะข้อความล่าสุด
   { kind: 'chat', icon: '💬', label: 'แชทรวม', list: (c) => c.state.globalChat.slice(-1), text: (m) => `${m.authorName}: ${m.content || 'ส่งข้อความใหม่'}`, tab: 'stories', view: { stories: 'global_chat' } },
-  { kind: 'health', icon: '🩺', label: 'ถามเรื่องสุขภาพ', list: (c) => c.state.healthQA, text: (q) => q.question, tab: 'stories', view: { stories: 'health_qa' } },
+  { kind: 'health', icon: '🌿', label: 'วัยเรา คุยกันได้', list: (c) => c.state.healthQA, text: (q) => q.question, tab: 'stories', view: { stories: 'health_qa' } },
   { kind: 'trip', icon: '✈️', label: 'ทริปใหม่', list: (c) => c.state.trips, text: (t) => t.title, tab: 'register', view: { register: 'travel' } },
   { kind: 'rally', icon: '🙏', label: 'กิจกรรม', list: (c) => c.state.rallies, text: (r) => r.title, tab: 'register', view: { register: 'travel' } },
-  { kind: 'care', icon: '💝', label: 'ข่าวเพื่อน', list: (c) => c.state.carePosts, text: (x) => x.title, tab: 'register', view: { register: 'travel' } },
+  { kind: 'care', icon: '💝', label: 'ข่าวเพื่อน', list: (c) => c.state.carePosts.filter((x) => !isShop(x)), text: (x) => x.title, tab: 'register', view: { register: 'travel' } },
+  // แก้ไขร้านไม่นับเป็นข่าวใหม่
+  { kind: 'shop', icon: '🛍️', label: 'ร้านเพื่อน', list: (c) => visibleShops(c).filter((x) => !x.replaces), text: (x) => `${x.title}${x.authorName ? ` ของ ${x.authorName}` : ''}`, tab: 'register', view: { register: 'shops' } },
   { kind: 'meet', icon: '📹', label: 'นัดประชุม', list: (c) => c.state.meetings, text: (m) => m.title, tab: 'home' }
 ];
 

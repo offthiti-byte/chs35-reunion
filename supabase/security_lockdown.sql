@@ -300,6 +300,11 @@ begin
         end loop;
       end loop;
     end if;
+    -- เพื่อนลบได้เฉพาะเรื่องเล่า คำตอบ หัวข้อคุย และโพสต์ฝากร้านของตัวเอง
+    if c in ('stories','healthQA','carePosts') then
+      news := news || jsonb_build_object('del', coalesce((select jsonb_agg(e->>'id') from jsonb_array_elements(coalesce(s->c,'[]')) e
+        where e->>'authorId' = me_id and coalesce(node->'del','[]') ? (e->>'id')), '[]'));
+    end if;
     out_k := out_k || jsonb_build_object(c, jsonb_build_object('t','l','up',ups) || news);
   end loop;
   return jsonb_build_object('t','o','k',out_k);
