@@ -75,6 +75,7 @@ import { enterPage, moveNavGlow, setDigits, initMotion } from './motion.js';
 import { avatarOf, avatarPicker, bindAvatarPicker, realPhoto } from './avatars.js';
 import { renderPhotoCorner, bindPhotoCorner, removePhotosOf, shrinkPhoto } from './photos.js';
 import { isLost, renderLostRoom, bindLostRoom } from './lost-room.js';
+import { renderRegulars, bindRegulars } from './regulars.js';
 import { renderRoomRace, raceOf, leaderLabel } from './room-race.js';
 import { openPollEditor, askDeletePoll, openAnnouncementEditor, askDeleteAnnouncement, confirmDelete, canEditPost } from './editors.js';
 import { loadPics, picTag, hasPic, shrinkPic, savePic, picError } from './pics.js';
@@ -1939,6 +1940,7 @@ function renderHome() {
 
       <!-- แข่งรวมพล 13 ห้อง และทางลัดเข้าห้อง (js/room-race.js) -->
       ${renderRoomRace({ rows: dash.roomRows, me, esc, unlocked: (id) => canAccessRoom(state, me, id), url: `${location.origin}${location.pathname}` })}
+      ${renderRegulars(newsContext())}
 
       <div style="margin-bottom:18px;">
         ${fold({ id: 'fold-lost', ico: 'search', tone: '#C2410C', title: 'ฉันอยู่ไหน?', sub: lostCount ? `เพื่อน ${lostCount} คนจำห้องไม่ได้ ช่วยกันทาย` : 'จำห้องไม่ได้ ให้เพื่อนช่วยทาย', body: lostRoomBanner() })}
@@ -2100,6 +2102,7 @@ function bindHomeEvents() {
   bindNews(newsContext);
   bindStories(newsContext);
   bindBirthday(newsContext);
+  bindRegulars(newsContext);
   const helloBtn = document.getElementById('helloAccount');
   if (helloBtn) helloBtn.onclick = openAccountModal;
   const cardBtn = document.getElementById('helloShareCard');
