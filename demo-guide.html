@@ -361,6 +361,7 @@
       if (!doc) return null;
       const el = doc.querySelector(selector);
       if (el) {
+        for (let d = el.closest('details'); d; d = d.parentElement.closest('details')) d.open = true;
         el.scrollIntoView({ behavior: 'smooth', block: scrollBlock });
         el.classList.add('demo-spotlight');
       }
