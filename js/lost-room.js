@@ -7,7 +7,7 @@
  */
 import { avatarOf, realPhoto } from './avatars.js';
 
-const isLost = (p) => Number(p.roomId) === 0;
+export const isLost = (p) => Number(p.roomId) === 0;
 const FOUND_DAYS = 14;
 // ข้อความที่ระบบใส่ให้ตอนลงทะเบียน ไม่ใช่คำใบ้
 const hintOf = (p) => (/^เพิ่งลงทะเบียนเข้าบ้าน/.test(p.bioQuote || '') ? '' : p.bioQuote || '');

@@ -92,6 +92,7 @@ export function renderHello({ me, status, room, esc, extra = '' }) {
           <div style="font-size:0.95rem;">${esc(room)} • ${ok ? '✓ ยืนยันแล้ว' : '⏳ รอกรรมการยืนยัน'}</div>
         </div>
       </div>
+      ${ok ? '<button type="button" class="btn btn-sm member-card-btn" id="helloShareCard" style="width:100%;min-height:46px;margin-top:12px;background:#FFFFFF;color:#122B62;">💌 การ์ดของฉัน ส่งให้เพื่อนดู</button>' : ''}
       ${extra}
     </section>`;
 }
