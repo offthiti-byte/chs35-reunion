@@ -21,6 +21,8 @@ export const wishSky = NIGHT;
 const rows = (state) => (state.stories || []).filter((s) => s.questionId === WISH_KEY && s.body);
 const mineOf = (ctx) => rows(ctx.getState()).find((s) => s.authorId === ctx.me.id);
 const canWrite = (ctx) => ctx.trusted && ctx.me.id !== 'guest';
+/** เครื่องที่เข้าด้วยรหัสกรรมการหรือตัวแทนแต่ยังไม่เลือกชื่อ */
+const needsName = (ctx) => ctx.trusted && ctx.me.id === 'guest';
 
 /** คนละ 1 ข้อความ ใหม่สุดก่อน (ถ้าเขียนจากสองเครื่องพร้อมกัน ใช้อันล่าสุด) */
 export function collectWishes(ctx, now = Date.now()) {
@@ -47,7 +49,7 @@ export function collectWishes(ctx, now = Date.now()) {
 /** ปุ่มเดียวบนเวที: ยังไม่เขียน = ชวนเขียน เขียนแล้ว = เปิดดูกำแพง */
 export function wishButton(ctx, style) {
   if (!wishSeason() || !ctx.trusted) return '';
-  const invite = canWrite(ctx) && !mineOf(ctx);
+  const invite = needsName(ctx) || (canWrite(ctx) && !mineOf(ctx));
   return `<button type="button" id="wishOpen" style="${style}${invite ? 'background:#FFC93C;border-color:#FFC93C;color:#132038;' : ''}flex-basis:100%;min-height:54px;font-size:1.1rem;">🎆 ${invite ? 'เขียนคำอวยพรปีใหม่' : `กำแพงอวยพรปีใหม่ (${collectWishes(ctx).length})`}</button>`;
 }
 
@@ -78,6 +80,9 @@ export function openWall(makeCtx, onPosted, editing = false) {
         <textarea class="input" id="wishText" rows="3" maxlength="200" required placeholder="เช่น ขอให้เพื่อนๆ มีแต่ความสุข คิดถึงทุกคนนะ" style="margin:6px 0 10px;">${editing ? esc(mine?.body || '') : ''}</textarea>
         <button type="submit" class="btn btn-primary" style="width:100%;">🎆 ส่งคำอวยพร</button>
       </form>`
+        : needsName(ctx)
+        ? `<p style="margin:0 0 10px;">เครื่องนี้ยังไม่มีชื่อ เพื่อนจะได้รู้ว่าใครอวยพรค่ะ</p>
+      <button type="button" class="btn btn-primary" id="wishName" style="width:100%;min-height:52px;">👤 เลือกชื่อของคุณก่อน</button>`
         : ''
     }
     ${mine && !editing ? '<button type="button" class="btn btn-outline" id="wishEdit" style="width:100%;margin-top:6px;">✏️ แก้คำอวยพรของฉัน</button>' : ''}
@@ -102,6 +107,8 @@ export function openWall(makeCtx, onPosted, editing = false) {
     <button type="button" class="btn btn-outline" id="wishClose" style="width:100%;margin-top:14px;">ปิด</button>`);
 
   document.getElementById('wishClose').onclick = ctx.closeModal;
+  const name = document.getElementById('wishName');
+  if (name) name.onclick = () => ctx.pickName(() => openWall(makeCtx, onPosted));
   const edit = document.getElementById('wishEdit');
   if (edit) edit.onclick = () => openWall(makeCtx, onPosted, true);
   document.querySelectorAll('[data-wish-del]').forEach((b) => {
