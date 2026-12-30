@@ -1728,16 +1728,23 @@ html[data-theme="midnight"] .room-cute-card.is-leader {
   .header-tools {
     width: 100%;
     justify-content: space-between;
+    gap: 5px;
     padding-top: 6px;
     border-top: 1px solid rgba(255, 255, 255, 0.14);
   }
+  .hdr-ico-btn {
+    width: 34px;
+    height: 34px;
+    font-size: 0.9rem;
+  }
   .theme-pill-btn, .role-pill-btn {
-    padding: 5px 10px;
-    font-size: 0.75rem;
+    padding: 5px 9px;
+    font-size: 0.74rem;
+    white-space: nowrap;
   }
   .font-control button {
-    padding: 4px 8px;
-    font-size: 0.78rem;
+    padding: 4px 7px;
+    font-size: 0.76rem;
   }
   /* P1 Fix #3: Tighter Mobile Hero so Countdown & Primary CTA sit above the fold */
   .broadcast-bar { padding: 7px 12px; }
@@ -1823,4 +1830,156 @@ html[data-theme="midnight"] .bottom-nav button.active {
 .quick-jump-chip:hover {
   border-color: var(--coral);
   color: var(--coral);
+}
+
+/* ==========================================================================
+   V7 Commercial App-Store Mobile Polish: Branded Splash Screen, Floating Glass
+   Bottom Navigation, Global Search & Notification Bell, Live Sync & A2HS Card
+   ========================================================================== */
+.app-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: radial-gradient(circle at top right, #3B186E 0%, #102559 55%, #080C1C 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: #FFFFFF;
+  transition: opacity 0.4s ease, visibility 0.4s ease;
+}
+
+.app-splash.hide {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.splash-crest {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  padding: 4px;
+  border: 3px solid #FFFFFF;
+  box-shadow: 0 0 0 6px rgba(225, 29, 72, 0.55), 0 0 36px rgba(139, 92, 246, 0.8);
+  animation: splashPop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.splash-title {
+  font-family: var(--font-display);
+  font-size: 1.8rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.splash-sub {
+  font-size: 0.92rem;
+  color: #DCE7FF;
+}
+
+@keyframes splashPop {
+  from { transform: scale(0.7); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+.offline-banner {
+  background: #D97706;
+  color: #FFFFFF;
+  text-align: center;
+  padding: 7px 14px;
+  font-family: var(--font-display);
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.sync-dot {
+  color: #34D399;
+  font-size: 0.72rem;
+  vertical-align: middle;
+  margin-left: 4px;
+  -webkit-text-fill-color: #34D399;
+}
+
+.hdr-ico-btn {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  background: rgba(255, 255, 255, 0.14);
+  color: #FFFFFF;
+  font-size: 0.95rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.hdr-ico-btn:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.notif-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  background: #E11D48;
+  color: #FFFFFF;
+  font-family: var(--font-display);
+  font-size: 0.65rem;
+  font-weight: 700;
+  min-width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+  border: 2px solid #090D1F;
+}
+
+/* Floating Frosted-Glass Bottom Bar on Mobile (Commercial App-Store Feel!) */
+@media (max-width: 1119px) {
+  body {
+    padding-bottom: calc(var(--nav-height) + 34px);
+  }
+  .bottom-nav {
+    left: 10px;
+    right: 10px;
+    bottom: max(10px, env(safe-area-inset-bottom, 10px));
+    border-radius: 22px;
+    border: 1.5px solid rgba(225, 29, 72, 0.28);
+    background: rgba(255, 255, 255, 0.90);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow: 0 12px 32px rgba(16, 37, 89, 0.22);
+    height: 70px;
+    padding-bottom: 0;
+  }
+  html[data-theme="midnight"] .bottom-nav {
+    background: rgba(18, 21, 42, 0.92);
+    border-color: rgba(167, 139, 250, 0.35);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  }
+  .bottom-nav button.active::before {
+    display: none;
+  }
+}
+
+.install-app-card {
+  background: linear-gradient(135deg, #102559 0%, #3B186E 100%);
+  color: #FFFFFF;
+  border-radius: 18px;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  border: 1.5px solid rgba(250, 204, 21, 0.55);
+  box-shadow: var(--shadow-md);
 }
