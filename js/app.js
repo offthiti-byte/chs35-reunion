@@ -12,6 +12,7 @@
  */
 
 import { REMINDER_TIMELINE, THAI_REGIONS } from './data.js';
+import { thaiDay, FIRST_DAY, questionOf, answersOf, topScores, buildRound, STORY_PROMPTS, LIFE_TOPICS, ACTIVITY_PLAN, planStatus } from './activities.js';
 import { renderRoomStudentAvatarSvg } from './room-avatars.js';
 import {
   loadState,
@@ -976,6 +977,331 @@ function openAccountModal() {
   on('acClose', closeModal);
 }
 
+// ============================================================================
+// กิจกรรมหน้ารวม: คำถามวันนี้ + เกมทายชื่อเล่น (คำถามและการสุ่มอยู่ใน activities.js)
+// ============================================================================
+
+let questionBack = 0; // ดูคำถามย้อนหลังกี่วัน
+let showAllAnswers = false;
+let answerDraft = '';
+
+/** เซิร์ฟเวอร์รับข้อความจากเพื่อนที่ยืนยันแล้วเท่านั้น จึงไม่เปิดช่องให้พิมพ์แล้วข้อความหาย */
+const canJoinActivities = () => IS_DEMO || isCommittee() || access.mine.some((m) => m.approved);
+
+function postToGlobalChat(topic, content, extra = {}) {
+  const me = getActiveProfile(state);
+  state.globalChat.push({
+    id: `gc-${Date.now()}`,
+    authorId: me.id,
+    authorName: me.id === 'guest' ? me.nickname : `${me.nickname} (${getRoomCode(state, me.roomId)})`,
+    topic,
+    content,
+    createdAt: formatThaiDateTime(new Date().toISOString()),
+    createdAtMs: Date.now(),
+    ...extra
+  });
+  persist();
+}
+
+// คำตอบเก็บเป็นเรื่องเล่ารวมทั้งรุ่น จึงกดหัวใจได้และไม่ถูกล้างตามแชทเก่า
+function postAnswer(day, text) {
+  const me = getActiveProfile(state);
+  state.stories.unshift({
+    id: `qa-${Date.now()}`,
+    roomId: 0,
+    authorId: me.id,
+    authorName: me.id === 'guest' ? me.nickname : `${me.nickname} (${getRoomCode(state, me.roomId)})`,
+    tag: '#คำถามชวนคุย',
+    title: questionOf(day).text,
+    body: text,
+    photoUrl: '',
+    questionId: `dq-${day}`,
+    reactions: { heart: 0, laugh: 0, fire: 0, teacher: 0 },
+    createdAt: formatThaiDateTime(new Date().toISOString())
+  });
+  persist();
+}
+
+const LIKED_KEY = 'chs35_liked_v1';
+let likedAnswers = [];
+try {
+  likedAnswers = IS_DEMO ? [] : JSON.parse(localStorage.getItem(LIKED_KEY) || '[]');
+} catch {}
+
+const activityLineUrl = (text) => `https://line.me/R/share?text=${encodeURIComponent(`${text}\n👉 ${location.origin}${location.pathname}`)}`;
+
+function renderActivities() {
+  const day = thaiDay() - questionBack;
+  const { text: question, quick = [] } = questionOf(day);
+  const answers = answersOf(state.stories, day);
+  const me = getActiveProfile(state);
+  const canDelete = (a) => a.authorId === me.id || isPresident(me);
+  const shown = showAllAnswers ? answers : answers.slice(0, 3);
+  const scores = topScores(state.globalChat);
+  const joined = canJoinActivities();
+  const when = questionBack === 0 ? 'วันนี้' : questionBack === 1 ? 'เมื่อวาน' : `${questionBack} วันก่อน`;
+  return `
+    <div class="card" id="sec-play" style="margin-bottom:18px;border:2px solid var(--coral);">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <span class="badge-soft badge-coral">💭 คำถามชวนคุย • ${when}</span>
+        <div style="display:flex;gap:6px;">
+          ${questionBack < 6 && day > FIRST_DAY ? '<button type="button" class="btn btn-outline btn-sm" id="olderQuestionBtn">‹ วันก่อนหน้า</button>' : ''}
+          ${questionBack > 0 ? '<button type="button" class="btn btn-outline btn-sm" id="todayQuestionBtn">คำถามวันนี้</button>' : ''}
+        </div>
+      </div>
+      <h2 style="font-size:1.3rem;line-height:1.5;margin:10px 0 12px;">${esc(question)}</h2>
+      ${
+        joined
+          ? `${quick.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">${quick.map((c) => `<button type="button" class="react-chip" data-quick-answer="${esc(c)}" style="min-height:44px;">${esc(c)}</button>`).join('')}</div>` : ''}
+             <form id="dailyAnswerForm" style="display:flex;gap:8px;flex-wrap:wrap;">
+               <input type="text" class="input" id="dailyAnswerInput" maxlength="500" required aria-label="คำตอบของคุณ" value="${esc(answerDraft)}" placeholder="พิมพ์คำตอบ หรือคุยต่อจากเพื่อน..." style="flex:1 1 220px;min-width:0;min-height:48px;" />
+               <button type="submit" class="btn btn-primary">ส่งคำตอบ</button>
+             </form>
+             <p style="margin:6px 0 0;font-size:0.84rem;color:var(--ink-muted);">ตอบเรื่องของตัวเองนะคะ เห็นเฉพาะเพื่อนที่กรรมการยืนยันแล้ว และลบคำตอบของตัวเองได้</p>`
+          : '<p style="margin:0;color:var(--ink-muted);">🔒 ลงทะเบียนและรอกรรมการยืนยันก่อน จึงจะอ่านคำตอบ ร่วมตอบ และเล่นเกมได้ค่ะ</p>'
+      }
+      ${
+        joined
+          ? `<div style="display:flex;flex-direction:column;gap:8px;margin-top:12px;">
+               ${
+                 shown
+                   .map(
+                     (a) => `<div style="padding:10px 14px;border-radius:12px;background:var(--cream);border:1px solid var(--border);overflow-wrap:anywhere;">
+                       <strong style="color:var(--navy);">${esc(a.authorName)}</strong>
+                       <p style="margin:2px 0 6px;">${esc(a.body)}</p>
+                       <div style="display:flex;gap:8px;">
+                         <button type="button" class="react-chip" data-like-answer="${a.id}" aria-pressed="${likedAnswers.includes(a.id)}">${likedAnswers.includes(a.id) ? '❤️ ถูกใจแล้ว' : '🤍 ถูกใจ'} (${Number(a.reactions?.heart) || 0})</button>
+                         ${canDelete(a) ? `<button type="button" class="btn btn-outline btn-sm" data-del-answer="${a.id}" style="min-height:32px;padding:2px 10px;">${a.authorId === me.id ? 'ลบคำตอบของฉัน' : 'ลบ'}</button>` : ''}
+                       </div>
+                     </div>`
+                   )
+                   .join('') || `<p style="margin:0;color:var(--ink-muted);">${questionBack ? 'วันนั้นยังไม่มีใครตอบ ตอบย้อนหลังได้ค่ะ' : 'ยังไม่มีใครตอบ มาเปิดวงคุยเป็นคนแรกกันค่ะ'}</p>`
+               }
+             </div>`
+          : ''
+      }
+      <div class="btn-row" style="margin-top:12px;">
+        ${joined && answers.length > 3 ? `<button type="button" class="btn btn-outline btn-sm" id="allAnswersBtn">${showAllAnswers ? 'ย่อคำตอบ' : `ดูทั้งหมด ${answers.length} คำตอบ`}</button>` : ''}
+        <a class="btn btn-line btn-sm" href="${activityLineUrl(`💭 คำถามชวนคุย ฉ.ส. 35: ${question}\nแวะมาตอบกันในแอพนะ`)}" target="_blank" rel="noopener">💬 ชวนเพื่อนใน LINE มาตอบ</a>
+      </div>
+
+      ${
+        joined
+          ? `<div style="margin-top:16px;padding:14px 16px;border-radius:16px;background:linear-gradient(135deg,#123370 0%,#1E4A99 100%);color:#FFF;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+               <div style="flex:1 1 220px;min-width:0;">
+                 <h3 style="color:#FFF;font-size:1.15rem;margin:0;">🎮 เกมทายชื่อเล่นเพื่อน</h3>
+                 <p style="margin:2px 0 0;color:#DCE7FF;font-size:0.92rem;">${
+                   scores.length
+                     ? `🏆 7 วันนี้: ${scores.map((s) => `${esc(s.name)} ${s.score}/${s.total}`).join(' • ')}`
+                     : 'ยังจำกันได้ไหม? รอบละไม่เกิน 10 ข้อ มาทำคะแนนเป็นคนแรกกัน'
+                 }</p>
+               </div>
+               <button type="button" class="btn btn-primary" id="playNicknameBtn">▶ เล่นเลย</button>
+             </div>`
+          : ''
+      }
+    </div>
+
+    ${joined ? renderStoryInvite() : ''}
+    ${renderActivityPlan()}`;
+}
+
+function renderStoryInvite() {
+  const latest = state.stories.find((x) => !x.questionId && !x.replyTo);
+  return `
+    <div class="card" id="sec-tell" style="margin-bottom:18px;">
+      <h3 style="font-size:1.2rem;margin:0;">📖 มาเล่าเรื่องสมัยเรียนกัน</h3>
+      <p style="margin:2px 0 10px;color:var(--ink-muted);">แตะหัวข้อที่ชอบ แล้วเล่าสั้นๆ แค่ 2-3 บรรทัดก็ได้ค่ะ</p>
+      ${renderStoryPrompts()}
+      ${
+        latest
+          ? `<div style="margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--cream);border:1px solid var(--border);overflow-wrap:anywhere;">
+               <strong style="color:var(--navy);">${esc(latest.title)}</strong>
+               <p style="margin:2px 0;">${esc(latest.body.length > 140 ? `${latest.body.slice(0, 140)}…` : latest.body)}</p>
+               <span style="font-size:0.84rem;color:var(--ink-muted);">${esc(latest.authorName)}</span>
+             </div>`
+          : ''
+      }
+      <div class="btn-row" style="margin-top:12px;"><button type="button" class="btn btn-navy btn-sm" id="readStoriesBtn">อ่านเรื่องของเพื่อนทั้งหมด</button></div>
+    </div>`;
+}
+
+const renderStoryPrompts = () =>
+  `<div style="display:flex;gap:8px;flex-wrap:wrap;">${STORY_PROMPTS.map((t) => `<button type="button" class="react-chip" data-story-prompt="${esc(t)}" style="min-height:44px;">${esc(t)}</button>`).join('')}</div>`;
+
+function bindStoryPrompts() {
+  document.querySelectorAll('[data-story-prompt]').forEach((b) => {
+    b.onclick = () => openStoryModal(b.dataset.storyPrompt);
+  });
+}
+
+function renderActivityPlan() {
+  return `
+    <div class="card" id="sec-plan" style="margin-bottom:18px;">
+      <h3 style="font-size:1.2rem;margin:0 0 10px;">🗓️ กิจกรรมรุ่นเรา นับถอยหลังถึงวันงาน</h3>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        ${ACTIVITY_PLAN.map((step) => {
+          const status = planStatus(step);
+          return `<div style="padding:12px 14px;border-radius:12px;border:${status === 'now' ? '2px solid var(--coral)' : '1px solid var(--border)'};background:${status === 'now' ? 'var(--coral-soft)' : 'var(--cream)'};${status === 'past' ? 'opacity:.6;' : ''}">
+            <strong style="color:var(--navy);">${step.when} ${step.title}</strong>
+            ${status === 'now' ? '<span class="badge-soft badge-coral" style="margin-left:6px;">ตอนนี้</span>' : status === 'past' ? '<span class="badge-soft" style="margin-left:6px;">ผ่านแล้ว</span>' : ''}
+            <ul style="margin:4px 0 0;padding-left:1.2em;">${step.items.map((t) => `<li>${t}</li>`).join('')}</ul>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>`;
+}
+
+function bindActivities() {
+  const on = (id, action) => {
+    const el = document.getElementById(id);
+    if (el) el.onclick = action;
+  };
+  const show = (back) => () => {
+    questionBack = back;
+    showAllAnswers = false;
+    render();
+  };
+  on('olderQuestionBtn', show(questionBack + 1));
+  on('todayQuestionBtn', show(0));
+  on('allAnswersBtn', () => {
+    showAllAnswers = !showAllAnswers;
+    render();
+  });
+  on('playNicknameBtn', openNicknameGame);
+  on('readStoriesBtn', () => {
+    storiesSubTab = 'stories';
+    setTab('stories');
+  });
+  bindStoryPrompts();
+  document.querySelectorAll('[data-like-answer]').forEach((b) => {
+    b.onclick = () => {
+      const a = state.stories.find((x) => x.id === b.dataset.likeAnswer);
+      if (!a || likedAnswers.includes(a.id)) return;
+      a.reactions = { ...a.reactions, heart: (Number(a.reactions?.heart) || 0) + 1 };
+      likedAnswers = [...likedAnswers, a.id].slice(-500);
+      if (!IS_DEMO) localStorage.setItem(LIKED_KEY, JSON.stringify(likedAnswers));
+      persist();
+      render();
+    };
+  });
+  document.querySelectorAll('[data-del-answer]').forEach((b) => {
+    b.onclick = () => {
+      state.stories = state.stories.filter((x) => x.id !== b.dataset.delAnswer);
+      persist();
+      render();
+      showToast('ลบคำตอบแล้วค่ะ');
+    };
+  });
+  const form = document.getElementById('dailyAnswerForm');
+  if (!form) return;
+  const input = document.getElementById('dailyAnswerInput');
+  // วันอาจเปลี่ยนตอนเที่ยงคืนขณะพิมพ์ จึงผูกคำตอบกับข้อที่เห็นอยู่
+  const day = thaiDay() - questionBack;
+  input.oninput = () => {
+    answerDraft = input.value;
+  };
+  const send = (text) => {
+    if (!text) return;
+    answerDraft = '';
+    postAnswer(day, text);
+    render();
+    showToast('ส่งคำตอบแล้วค่ะ เพื่อนทุกห้องอ่านและกดถูกใจได้ที่หน้านี้');
+  };
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    send(input.value.trim());
+  };
+  document.querySelectorAll('[data-quick-answer]').forEach((b) => {
+    b.onclick = () => send(b.dataset.quickAnswer);
+  });
+}
+
+function openNicknameGame() {
+  hapticTap(10);
+  const me = getActiveProfile(state);
+  const round = buildRound({
+    profiles: state.profiles,
+    meId: me.id,
+    canSeePhoto: (p) => canAccessRoom(state, me, p.roomId)
+  });
+  if (!round.length) return showToast('ยังมีเพื่อนในทำเนียบไม่พอสำหรับเล่นเกม ชวนเพื่อนมาลงทะเบียนเพิ่มกันค่ะ');
+  let score = 0;
+
+  const ask = (i) => {
+    const q = round[i];
+    const room = getRoomCode(state, q.roomId);
+    openModal(`
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+        <strong style="color:var(--navy);">🎮 ข้อ ${i + 1}/${round.length} • ถูก ${score}</strong>
+        <button type="button" class="icon-circle-btn" id="gameCloseBtn" aria-label="ปิดเกม">✕</button>
+      </div>
+      ${
+        q.kind === 'photo'
+          ? `<div style="width:100%;height:min(38vh,300px);border-radius:16px;overflow:hidden;background:var(--cream-warm);"><img src="${esc(q.photo)}" alt="รูปเพื่อนที่ให้ทาย" style="${WHOLE_PHOTO_STYLE}display:block;" /></div>
+             <h3 style="margin:12px 0;text-align:center;">${q.isThen ? 'รูปสมัยเรียน เพื่อน' : 'เพื่อน'}ห้อง ${esc(room)} คนนี้ชื่อเล่นอะไร?</h3>`
+          : `<div style="padding:22px 16px;border-radius:16px;background:var(--cream-warm);text-align:center;">
+               <div style="font-size:1.35rem;font-weight:700;color:var(--navy);overflow-wrap:anywhere;">${esc(q.fullName)}</div>
+               <div style="color:var(--ink-muted);">ห้อง ${esc(room)}${q.province ? ` • อยู่ ${esc(q.province)}` : ''}</div>
+             </div>
+             <h3 style="margin:12px 0;text-align:center;">เพื่อนคนนี้ชื่อเล่นอะไร?</h3>`
+      }
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;">
+        ${q.options.map((o, n) => `<button type="button" class="btn btn-outline" data-game-option="${n}" style="min-height:56px;font-size:1.1rem;overflow-wrap:anywhere;">${esc(o)}</button>`).join('')}
+      </div>
+      <div id="gameFeedback" role="status" style="margin-top:12px;text-align:center;min-height:86px;"></div>
+    `);
+    document.getElementById('gameCloseBtn').onclick = closeModal;
+    const buttons = [...document.querySelectorAll('[data-game-option]')];
+    buttons.forEach((b, n) => {
+      b.onclick = () => {
+        const right = q.options[n] === q.answer;
+        if (right) score += 1;
+        buttons.forEach((x, k) => {
+          x.disabled = true;
+          if (q.options[k] === q.answer) x.style.cssText += 'background:#1F7A5C;color:#FFF;border-color:#1F7A5C;opacity:1;';
+          else if (k === n) x.style.cssText += 'background:#FDECEC;color:#B3261E;border-color:#B3261E;opacity:1;';
+        });
+        document.getElementById('gameFeedback').innerHTML = `
+          <p style="margin:0 0 8px;font-weight:700;color:${right ? '#1F7A5C' : '#B3261E'};">${right ? '✅ ถูกต้อง! จำเพื่อนได้แม่นมาก' : `เกือบแล้ว เพื่อนคนนี้คือ “${esc(q.answer)}” ค่ะ`}</p>
+          <button type="button" class="btn btn-primary" id="gameNextBtn">${i + 1 < round.length ? 'ข้อต่อไป ›' : 'ดูคะแนน 🏆'}</button>`;
+        const next = document.getElementById('gameNextBtn');
+        next.onclick = () => (i + 1 < round.length ? ask(i + 1) : finish());
+        next.focus();
+        next.scrollIntoView({ block: 'nearest' });
+      };
+    });
+  };
+
+  const finish = () => {
+    const ratio = score / round.length;
+    if (ratio >= 0.7) celebrateBlossoms();
+    openModal(`
+      <div style="text-align:center;">
+        <div style="font-size:2.6rem;">${ratio >= 0.7 ? '🏆' : '🌸'}</div>
+        <h3>${ratio >= 0.7 ? 'ความจำดีเยี่ยม!' : ratio >= 0.4 ? 'จำเพื่อนได้หลายคนเลย' : 'ไม่ได้เจอกันนาน มารื้อฟื้นกันใหม่นะ'}</h3>
+        <p style="font-size:1.3rem;font-weight:700;color:var(--navy);margin:6px 0 14px;">ทายถูก ${score} จาก ${round.length} ข้อ</p>
+        <div class="btn-row" style="justify-content:center;">
+          <button type="button" class="btn btn-primary" id="gameShareBtn">📣 อวดคะแนนให้ทุกห้องเห็น</button>
+          <button type="button" class="btn btn-navy" id="gameAgainBtn">🔄 เล่นอีกรอบ</button>
+          <a class="btn btn-line" href="${activityLineUrl(`🎮 ฉันทายชื่อเล่นเพื่อน ฉ.ส. 35 ถูก ${score}/${round.length} ข้อ ใครจำเพื่อนได้มากกว่านี้มาแข่งกัน!`)}" target="_blank" rel="noopener">💬 ท้าเพื่อนใน LINE</a>
+          <button type="button" class="btn btn-outline" id="gameDoneBtn">ปิด</button>
+        </div>
+      </div>
+    `);
+    document.getElementById('gameDoneBtn').onclick = closeModal;
+    document.getElementById('gameAgainBtn').onclick = openNicknameGame;
+    document.getElementById('gameShareBtn').onclick = () => {
+      postToGlobalChat('🎮 เกมทายชื่อเล่นเพื่อน', `ทายชื่อเล่นเพื่อนถูก ${score}/${round.length} ข้อ ใครจำเพื่อนได้มากกว่านี้มาแข่งกัน!`, { gameScore: score, gameTotal: round.length });
+      closeModal();
+      render();
+      showToast('ประกาศคะแนนให้เพื่อนทุกห้องแล้วค่ะ');
+    };
+  };
+
+  ask(0);
+}
+
 /** "ฉันอยู่ไหน?" ป้ายเต็มบนหน้าแรก และป้ายย่อในหน้าแชทรวม */
 function lostRoomBanner(opts) {
   const me = getActiveProfile(state);
@@ -1207,9 +1533,13 @@ function renderHome() {
         </div>
       </div>
 
+      ${renderActivities()}
+
       <!-- Quick-Jump Anchor Bar (Reduces Mobile Scrolling for Gen X Users) -->
       <nav class="quick-jump-bar" aria-label="ทางลัดบนหน้าแรก">
         <a href="#sec-demo" class="quick-jump-chip" style="border-color:var(--coral);color:var(--coral);">🎬 คลิปสาธิต 3 นาที</a>
+        <a href="#sec-play" class="quick-jump-chip">💭 คำถาม &amp; เกม</a>
+        <a href="#sec-plan" class="quick-jump-chip">🗓️ ปฏิทินกิจกรรม</a>
         <a href="#sec-rooms" class="quick-jump-chip">👧 แดชบอร์ด 12 ห้อง</a>
         <a href="#sec-feelings" class="quick-jump-chip">💝 ความสุขรุ่น 35</a>
         <a href="#sec-meet" class="quick-jump-chip">📹 Google Meet</a>
@@ -1253,7 +1583,7 @@ function renderHome() {
           <div class="btn-row">
             <button type="button" class="btn btn-primary btn-sm" id="homeOnboardBtn">👋 ลงทะเบียนสมาชิกใหม่ (มีปุ่มจำห้องไม่ได้)</button>
             <a href="./demo-guide.html" class="btn btn-navy btn-sm">🎬 คลิปสาธิตวิธีใช้ (3 นาที • เสียงผู้หญิง)</a>
-            <button type="button" class="btn btn-outline btn-sm" id="homeJumpHealthQaBtn">🩺 ถาม-ตอบเพื่อนหมอ/พยาบาล</button>
+            <button type="button" class="btn btn-outline btn-sm" id="homeJumpHealthQaBtn">🌿 วัยเรา คุยกันได้</button>
           </div>
         </div>
       </div>
@@ -1548,6 +1878,7 @@ function renderHome() {
 
 function bindHomeEvents() {
   document.querySelectorAll('[data-go-shops]').forEach((b) => (b.onclick = goShops));
+  bindActivities();
   bindNews(newsContext);
   bindLostRoomBanner();
   document.querySelectorAll('[data-jump-tab]').forEach((b) => {
@@ -2588,6 +2919,99 @@ function bindYearbookEvents() {
 // TAB 3: STORIES (PER ROOM & ALL) + WHOLE-CLASS CHAT (แชทรวมทั้งรุ่น 12 ห้อง)
 // ============================================================================
 
+/** คำตอบกลับเก็บเป็นรายการในเรื่องเล่าของห้องเดียวกัน เรียงเก่าไปใหม่ */
+function renderStoryReplies(story, me, canModerate) {
+  const replies = state.stories.filter((x) => x.replyTo === story.id).reverse();
+  return `
+    <div style="margin-top:12px;display:flex;flex-direction:column;gap:8px;">
+      ${replies
+        .map(
+          (x) => `<div style="padding:8px 12px;border-radius:12px;background:var(--cream);border:1px solid var(--border);overflow-wrap:anywhere;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><strong style="color:var(--navy);">${esc(x.authorName)}</strong>
+            ${canModerate || x.authorId === me.id ? `<button type="button" class="btn btn-outline btn-sm" data-del-story="${x.id}" style="min-height:32px;padding:2px 10px;">ลบ</button>` : ''}</div>
+            <p style="margin:0;">${esc(x.body)}</p>
+          </div>`
+        )
+        .join('')}
+      ${
+        canJoinActivities()
+          ? `<form data-reply-story="${story.id}" style="display:flex;gap:8px;flex-wrap:wrap;">
+               <input type="text" class="input" maxlength="500" required aria-label="ตอบกลับเรื่องนี้" placeholder="คุยต่อกับเพื่อน..." style="flex:1 1 180px;min-width:0;min-height:44px;" />
+               <button type="submit" class="btn btn-navy btn-sm">ตอบกลับ</button>
+             </form>`
+          : ''
+      }
+    </div>`;
+}
+
+function openStoryModal(prompt = '') {
+  if (!canJoinActivities()) return showToast('ลงทะเบียนและรอกรรมการยืนยันก่อน จึงจะเล่าเรื่องได้ค่ะ');
+  const me = getActiveProfile(state);
+  let tempStoryImg = '';
+  openModal(`
+    <h3>✍️ โพสต์เรื่องเล่าสู่กันฟัง (เก็บความทรงจำ ฉ.ส. 35)</h3>
+    <form id="postStoryForm" class="form-grid" style="margin-top:12px;">
+      <div class="form-group">
+        <label>โพสต์ลงห้องไหน?</label>
+        <select class="input" id="stRoom">
+          <option value="0">✨ รวมทั้งรุ่น เห็นทุกห้อง</option>
+          ${state.rooms
+            .filter((r) => canAccessRoom(state, me, r.id))
+            .map((r) => `<option value="${r.id}">เฉพาะห้อง ${r.code}</option>`)
+            .join('')}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>เลือกแท็กความหลัง</label>
+        <select class="input" id="stTag">
+          <option value="#รูปเก่าเล่าใหม่">#รูปเก่าเล่าใหม่</option>
+          <option value="#ครูที่คิดถึง">#ครูที่คิดถึง</option>
+          <option value="#ความลับม6">#ความลับม6</option>
+          <option value="#วีรกรรมหลังห้อง">#วีรกรรมหลังห้อง</option>
+        </select>
+      </div>
+      <div class="form-group"><label>หัวข้อเรื่องเล่า *</label><input class="input" id="stTitle" required value="${esc(prompt)}" placeholder="เช่น จำได้ไหมวันสอบปลายภาคปี 35..." /></div>
+      <div class="form-group"><label>เนื้อหาเรื่องเล่า *</label><textarea class="input" id="stBody" required placeholder="เล่าสู่กันฟังแบบเป็นกันเองเลยเพื่อน..."></textarea></div>
+      <div class="form-group">
+        <label>📸 แนบรูปภาพประกอบ (ไม่บังคับ • ย่ออัตโนมัติ &lt;150KB)</label>
+        <input type="file" accept="image/*" id="stPhotoFile" class="input" style="padding:8px;" />
+        <small id="stPhotoInfo" style="color:var(--green);"></small>
+      </div>
+      <div class="btn-row" style="justify-content:flex-end;">
+        <button type="button" class="btn btn-outline btn-sm" id="cancelStBtn">ยกเลิก</button>
+        <button type="submit" class="btn btn-primary btn-sm">🌸 โพสต์เรื่องเล่าทันที</button>
+      </div>
+    </form>
+  `);
+  document.getElementById('cancelStBtn').onclick = closeModal;
+  document.getElementById('stPhotoFile').onchange = async (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    const res = await compressImageFile(f, 900, 0.7);
+    tempStoryImg = res.dataUrl;
+    document.getElementById('stPhotoInfo').textContent = `ย่อรูปสำเร็จ (${res.approxKb} KB) ✓`;
+  };
+  document.getElementById('postStoryForm').onsubmit = (e) => {
+    e.preventDefault();
+    state.stories.unshift({
+      id: `st-${Date.now()}`,
+      roomId: Number(document.getElementById('stRoom').value),
+      authorId: me.id,
+      authorName: me.id === 'guest' ? me.nickname : `${me.nickname} (${getRoomCode(state, me.roomId)})`,
+      tag: document.getElementById('stTag').value,
+      title: document.getElementById('stTitle').value.trim(),
+      body: document.getElementById('stBody').value.trim(),
+      photoUrl: tempStoryImg,
+      reactions: { heart: 1, laugh: 0, fire: 0, teacher: 0 },
+      createdAt: formatThaiDateTime(new Date().toISOString())
+    });
+    persist();
+    closeModal();
+    render();
+    showToast('โพสต์เรื่องเล่าสู่กันฟังเรียบร้อยแล้ว!');
+  };
+}
+
 const photoApp = {
   esc, openModal, closeModal, showToast, render,
   myName: () => {
@@ -2600,7 +3024,8 @@ function renderStoriesAndChat() {
   const me = getActiveProfile(state);
   const canModerate = isPresident(me) || isDemoRep(me);
 
-  const visibleStories = state.stories.filter((s) => {
+  const ownStories = state.stories.filter((s) => !s.questionId && !s.replyTo); // คำตอบของคำถามชวนคุยแสดงที่หน้าแรก
+  const visibleStories = ownStories.filter((s) => {
     if (storyRoomFilter === 'all') return true;
     return String(s.roomId) === String(storyRoomFilter);
   });
@@ -2618,10 +3043,10 @@ function renderStoriesAndChat() {
 
       <!-- 3 Large Gen-X Sub-Tabs: Stories | Global Chat | Doctor & Nurse Health Q&A -->
       <div class="subtab-bar">
-        <button class="subtab-btn ${storiesSubTab === 'stories' ? 'active' : ''}" id="subStoriesBtn">📖 เรื่องเล่าสู่กันฟัง (${state.stories.length})</button>
+        <button class="subtab-btn ${storiesSubTab === 'stories' ? 'active' : ''}" id="subStoriesBtn">📖 เรื่องเล่าสู่กันฟัง (${ownStories.length})</button>
         <button class="subtab-btn ${storiesSubTab === 'photos' ? 'active' : ''}" id="subPhotosBtn">📸 อวดภาพ</button>
         <button class="subtab-btn ${storiesSubTab === 'global_chat' ? 'active' : ''}" id="subGlobalChatBtn">💬 แชทรวม 12 ห้อง (${state.globalChat.length})</button>
-        <button class="subtab-btn ${storiesSubTab === 'health_qa' ? 'active' : ''}" id="subHealthQaBtn">🩺 ถาม-ตอบสุขภาพวัยเก๋า (${(state.healthQA || []).length})</button>
+        <button class="subtab-btn ${storiesSubTab === 'health_qa' ? 'active' : ''}" id="subHealthQaBtn">🌿 วัยเรา คุยกันได้ (${(state.healthQA || []).length})</button>
       </div>
 
       ${
@@ -2637,6 +3062,7 @@ function renderStoriesAndChat() {
           </div>
           <button class="btn btn-primary btn-sm" id="newStoryBtn">✍️ โพสต์เรื่องเล่าสู่กันฟัง</button>
         </div>
+        ${canJoinActivities() ? `<div class="card" style="padding:14px;"><strong>เล่าเรื่องอะไรดี? แตะหัวข้อเริ่มได้เลย</strong><div style="margin-top:8px;">${renderStoryPrompts()}</div></div>` : ''}
 
         <div>
           ${
@@ -2653,7 +3079,7 @@ function renderStoriesAndChat() {
                           </div>
                           <div style="display:flex;align-items:center;gap:8px;">
                             <span style="font-size:0.82rem;color:var(--ink-muted);">${esc(s.authorName)} • ${esc(s.createdAt)}</span>
-                            ${canModerate ? `<button class="btn btn-outline btn-sm" data-del-story="${s.id}" style="min-height:32px;padding:2px 8px;">🗑️ ซ่อน</button>` : ''}
+                            ${canModerate || s.authorId === me.id ? `<button class="btn btn-outline btn-sm" data-del-story="${s.id}" style="min-height:32px;padding:2px 8px;">🗑️ ${s.authorId === me.id ? 'ลบเรื่องของฉัน' : 'ซ่อน'}</button>` : ''}
                           </div>
                         </div>
                         <h3 style="font-size:1.18rem;margin-bottom:6px;">${esc(s.title)}</h3>
@@ -2665,6 +3091,7 @@ function renderStoriesAndChat() {
                           <button class="react-chip" data-react-story="${s.id}" data-react-key="fire">🔥 ตัวแม่ (${s.reactions.fire || 0})</button>
                           <button class="react-chip" data-react-story="${s.id}" data-react-key="teacher">🙏 กราบครู (${s.reactions.teacher || 0})</button>
                         </div>
+                        ${renderStoryReplies(s, me, canModerate)}
                       </article>
                     `;
                   })
@@ -2741,11 +3168,12 @@ function renderStoriesAndChat() {
         <div class="card card-warm">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
             <div>
-              <h3 style="font-size:1.2rem;">🩺 มุมสนุกสนานเตรียมวัยเกษียณ &amp; ถาม-ตอบเพื่อนหมอ–พยาบาล–เภสัช</h3>
-              <p style="font-size:0.88rem;color:var(--ink-muted);margin:0;">ตั้งคำถามเรื่องสุขภาพ ข้อเข่า การนอน วิตามิน หรือการเตรียมเกษียณ เพื่อนหมอ พยาบาล และสมาชิกทุกคนเข้ามาช่วยตอบกันได้ (เป็นการแลกเปลี่ยนเบื้องต้นฉันเพื่อนรัก)</p>
+              <h3 style="font-size:1.2rem;">🌿 วัยเรา คุยกันได้</h3>
+              <p style="font-size:0.88rem;color:var(--ink-muted);margin:0;">สุขภาพ วัยทอง ดูแลพ่อแม่ ลูกโต เตรียมเกษียณ คุยกันฉันเพื่อน อาการที่กังวลควรปรึกษาแพทย์ประจำตัวด้วยนะคะ</p>
             </div>
-            <button class="btn btn-primary btn-sm" id="askHealthQBtn">❓ ตั้งคำถามใหม่</button>
+            <button class="btn btn-primary btn-sm" id="askHealthQBtn">✍️ เริ่มเรื่องใหม่</button>
           </div>
+          ${canJoinActivities() ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">${LIFE_TOPICS.map((t) => `<button type="button" class="react-chip" data-life-topic="${esc(t)}" style="min-height:44px;">${esc(t)}</button>`).join('')}</div>` : ''}
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             ${state.profiles
               .filter((p) => p.isHealthExpert)
@@ -2760,7 +3188,8 @@ function renderStoriesAndChat() {
           <article class="card">
             <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
               <span class="badge-soft badge-navy">${esc(q.category)}</span>
-              <span style="font-size:0.82rem;color:var(--ink-muted);">ถามโดย ${esc(q.authorName)} • ${esc(q.createdAt)}</span>
+              <span style="font-size:0.82rem;color:var(--ink-muted);">โดย ${esc(q.authorName)} • ${esc(q.createdAt)}</span>
+              ${canModerate || (q.authorId && q.authorId === me.id) ? `<button type="button" class="btn btn-outline btn-sm" data-del-life="${q.id}" style="min-height:32px;padding:2px 10px;">ลบ</button>` : ''}
             </div>
             <h3 style="font-size:1.12rem;margin-bottom:12px;">❓ ${esc(q.question)}</h3>
 
@@ -2840,77 +3269,39 @@ function bindStoriesEvents() {
 
     document.querySelectorAll('[data-del-story]').forEach((b) => {
       b.onclick = () => {
-        state.stories = state.stories.filter((x) => x.id !== b.dataset.delStory);
+        state.stories = state.stories.filter((x) => x.id !== b.dataset.delStory && x.replyTo !== b.dataset.delStory);
         persist();
         render();
-        showToast('ซ่อนเรื่องเล่าดังกล่าวแล้ว (โดยผู้ดูแล)');
+        showToast('ลบเรียบร้อยแล้วค่ะ');
       };
     });
 
-    document.getElementById('newStoryBtn').onclick = () => {
-      let tempStoryImg = '';
-      openModal(`
-        <h3>✍️ โพสต์เรื่องเล่าสู่กันฟัง (เก็บความทรงจำ ฉ.ส. 35)</h3>
-        <form id="postStoryForm" class="form-grid" style="margin-top:12px;">
-          <div class="form-group">
-            <label>โพสต์ลงห้องไหน?</label>
-            <select class="input" id="stRoom">
-              <option value="0">✨ เรื่องเล่ารวมทั้งรุ่น (เห็นครบทั้ง 12 ห้อง)</option>
-              ${state.rooms
-                .map((r) => `<option value="${r.id}" ${Number(me.roomId) === r.id ? 'selected' : ''}>ห้อง ${r.code}</option>`)
-                .join('')}
-            </select>
-          </div>
-          <div class="form-group">
-            <label>เลือกแท็กความหลัง</label>
-            <select class="input" id="stTag">
-              <option value="#รูปเก่าเล่าใหม่">#รูปเก่าเล่าใหม่</option>
-              <option value="#ครูที่คิดถึง">#ครูที่คิดถึง</option>
-              <option value="#ความลับม6">#ความลับม6</option>
-              <option value="#วีรกรรมหลังห้อง">#วีรกรรมหลังห้อง</option>
-            </select>
-          </div>
-          <div class="form-group"><label>หัวข้อเรื่องเล่า *</label><input class="input" id="stTitle" required placeholder="เช่น จำได้ไหมวันสอบปลายภาคปี 35..." /></div>
-          <div class="form-group"><label>เนื้อหาเรื่องเล่า *</label><textarea class="input" id="stBody" required placeholder="เล่าสู่กันฟังแบบเป็นกันเองเลยเพื่อน..."></textarea></div>
-          <div class="form-group">
-            <label>📸 แนบรูปภาพประกอบ (ไม่บังคับ • ย่ออัตโนมัติ &lt;150KB)</label>
-            <input type="file" accept="image/*" id="stPhotoFile" class="input" style="padding:8px;" />
-            <small id="stPhotoInfo" style="color:var(--green);"></small>
-          </div>
-          <div class="btn-row" style="justify-content:flex-end;">
-            <button type="button" class="btn btn-outline btn-sm" id="cancelStBtn">ยกเลิก</button>
-            <button type="submit" class="btn btn-primary btn-sm">🌸 โพสต์เรื่องเล่าทันที</button>
-          </div>
-        </form>
-      `);
-      document.getElementById('cancelStBtn').onclick = closeModal;
-      document.getElementById('stPhotoFile').onchange = async (e) => {
-        const f = e.target.files?.[0];
-        if (!f) return;
-        const res = await compressImageFile(f, 900, 0.7);
-        tempStoryImg = res.dataUrl;
-        document.getElementById('stPhotoInfo').textContent = `ย่อรูปสำเร็จ (${res.approxKb} KB) ✓`;
-      };
-      document.getElementById('postStoryForm').onsubmit = (e) => {
+    document.getElementById('newStoryBtn').onclick = () => openStoryModal();
+    bindStoryPrompts();
+    document.querySelectorAll('[data-reply-story]').forEach((f) => {
+      f.onsubmit = (e) => {
         e.preventDefault();
+        const story = state.stories.find((x) => x.id === f.dataset.replyStory);
+        const text = f.querySelector('input').value.trim();
+        if (!story || !text) return;
         state.stories.unshift({
-          id: `st-${Date.now()}`,
-          roomId: Number(document.getElementById('stRoom').value),
+          id: `rp-${Date.now()}`,
+          roomId: story.roomId,
+          replyTo: story.id,
           authorId: me.id,
-          authorName: `${me.nickname} (${getRoomCode(state, me.roomId)})`,
-          tag: document.getElementById('stTag').value,
-          title: document.getElementById('stTitle').value.trim(),
-          body: document.getElementById('stBody').value.trim(),
-          photoUrl: tempStoryImg,
-          reactions: { heart: 1, laugh: 0, fire: 0, teacher: 0 },
-          createdAt: 'เมื่อสักครู่'
+          authorName: me.id === 'guest' ? me.nickname : `${me.nickname} (${getRoomCode(state, me.roomId)})`,
+          tag: '#ตอบกลับ',
+          title: `ตอบ: ${story.title}`,
+          body: text,
+          photoUrl: '',
+          reactions: { heart: 0, laugh: 0, fire: 0, teacher: 0 },
+          createdAt: formatThaiDateTime(new Date().toISOString())
         });
         persist();
-        closeModal();
         render();
-        showToast('โพสต์เรื่องเล่าสู่กันฟังเรียบร้อยแล้ว!');
+        showToast('ตอบกลับแล้วค่ะ');
       };
-    };
+    });
   } else if (storiesSubTab === 'global_chat') {
     document.querySelectorAll('[data-quick-greet]').forEach((b) => {
       b.onclick = () => {
@@ -2959,23 +3350,21 @@ function bindStoriesEvents() {
   } else if (storiesSubTab === 'health_qa') {
     const askBtn = document.getElementById('askHealthQBtn');
     if (askBtn) {
-      askBtn.onclick = () => {
+      const askLifeTopic = (topic = LIFE_TOPICS[0]) => {
+        if (!canJoinActivities()) return showToast('ลงทะเบียนและรอกรรมการยืนยันก่อน จึงจะร่วมคุยได้ค่ะ');
         openModal(`
-          <h3>❓ ตั้งคำถามสุขภาพ / เตรียมวัยเกษียณ</h3>
+          <h3>🌿 วัยเรา คุยกันได้</h3>
           <form id="newQaForm" class="form-grid" style="margin-top:12px;">
             <div class="form-group">
               <label>หมวดหมู่</label>
               <select class="input" id="qaCat">
-                <option value="🦴 ข้อเข่า & การออกกำลังกายวัย 50+">🦴 ข้อเข่า &amp; การออกกำลังกายวัย 50+</option>
-                <option value="😴 การนอนหลับ & วิตามินวัยเตรียมเกษียณ">😴 การนอนหลับ &amp; วิตามินวัยเตรียมเกษียณ</option>
-                <option value="❤️ ความดัน เบาหวาน & ตรวจสุขภาพประจำปี">❤️ ความดัน เบาหวาน &amp; ตรวจสุขภาพประจำปี</option>
-                <option value="💰 เตรียมความพร้อม & กิจกรรมสนุกหลังเกษียณ">💰 เตรียมความพร้อม &amp; กิจกรรมสนุกหลังเกษียณ</option>
+                ${LIFE_TOPICS.map((t) => `<option value="${esc(t)}" ${t === topic ? 'selected' : ''}>${esc(t)}</option>`).join('')}
               </select>
             </div>
-            <div class="form-group"><label>คำถามที่อยากปรึกษาเพื่อนๆ / เพื่อนหมอ-พยาบาล *</label><textarea class="input" id="qaText" required placeholder="พิมพ์คำถามแบบเป็นกันเองได้เลยเพื่อน..."></textarea></div>
+            <div class="form-group"><label>อยากเล่าหรืออยากถามอะไรเพื่อน *</label><textarea class="input" id="qaText" required placeholder="เล่าเท่าที่สบายใจนะคะ เพื่อนวัยเดียวกันเข้าใจกัน"></textarea></div>
             <div class="btn-row" style="justify-content:flex-end;">
               <button type="button" class="btn btn-outline btn-sm" id="cancelQaBtn">ยกเลิก</button>
-              <button type="submit" class="btn btn-primary btn-sm">🩺 ส่งคำถาม</button>
+              <button type="submit" class="btn btn-primary btn-sm">🌿 โพสต์ให้เพื่อนคุยต่อ</button>
             </div>
           </form>
         `);
@@ -2987,6 +3376,7 @@ function bindStoriesEvents() {
             id: `qa-${Date.now()}`,
             category: document.getElementById('qaCat').value,
             question: document.getElementById('qaText').value.trim(),
+            authorId: me.id,
             authorName: `${me.nickname} (${getRoomCode(state, me.roomId)})`,
             createdAt: 'เมื่อสักครู่',
             answers: []
@@ -2994,9 +3384,21 @@ function bindStoriesEvents() {
           persist();
           closeModal();
           render();
-          showToast('ส่งคำถามเข้ามุมสุขภาพวัยเก๋าแล้ว!');
+          showToast('โพสต์แล้วค่ะ รอเพื่อนมาคุยต่อนะคะ');
         };
       };
+      askBtn.onclick = () => askLifeTopic();
+      document.querySelectorAll('[data-life-topic]').forEach((b) => {
+        b.onclick = () => askLifeTopic(b.dataset.lifeTopic);
+      });
+      document.querySelectorAll('[data-del-life]').forEach((b) => {
+        b.onclick = () => {
+          state.healthQA = state.healthQA.filter((x) => x.id !== b.dataset.delLife);
+          persist();
+          render();
+          showToast('ลบเรียบร้อยแล้วค่ะ');
+        };
+      });
     }
 
     document.querySelectorAll('.health-reply-form').forEach((form) => {

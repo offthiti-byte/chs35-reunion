@@ -27,7 +27,7 @@ function withOlder(post, all) {
 }
 
 /** ร้านที่แสดงได้ เรียงใหม่สุดก่อน โพสต์ของคนที่ถูกลบออกจากรุ่นเห็นเฉพาะกรรมการ */
-function visibleShops({ state, committee }) {
+export function visibleShops({ state, committee }) {
   const all = state.carePosts || [];
   const known = new Set(state.profiles.map((p) => p.id));
   return all
