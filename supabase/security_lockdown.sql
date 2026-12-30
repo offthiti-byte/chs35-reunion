@@ -366,7 +366,7 @@ begin
            where n.nspname = 'public' and p.proname like 'chs35\_%' loop
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
     if f.proname in ('chs35_pull','chs35_push','chs35_claim','chs35_decide',
-                     'chs35_sync','chs35_face_get','chs35_photo_list','chs35_photo_get','chs35_photo_add','chs35_photo_act') then
+                     'chs35_sync','chs35_face_get','chs35_photo_list','chs35_photo_feed','chs35_photo_get','chs35_photo_add','chs35_photo_act') then
       execute format('grant execute on function %s to anon', f.sig);
     end if;
   end loop;
