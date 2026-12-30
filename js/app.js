@@ -1910,8 +1910,8 @@ function renderHome() {
   return `
     <section class="view-section">
       ${renderHello({ me, status: myStatus(), room: getRoomCode(state, me.roomId), esc })}
-      ${renderStories(newsContext())}
       ${myStatus() === 'guest' ? folded.first : ''}
+      ${renderStories(newsContext())}
       ${renderBirthdayStage(newsContext())}
       ${renderNews(newsContext())}
       ${renderQuickTiles()}
