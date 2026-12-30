@@ -1132,7 +1132,8 @@ table.data-table td {
 @media (min-width: 1120px) {
   body { padding-bottom: 36px; }
   .bottom-nav { display: none; }
-  .desktop-nav { display: flex; }
+  .desktop-nav { display: flex; order: 1; width: 100%; justify-content: center; }
+  .header-inner { flex-wrap: wrap; } /* เมนูลงแถวสอง ปุ่มด้านขวาจะได้ไม่ล้นจอคอมพิวเตอร์ */
   .swipe-slide { flex: 0 0 49%; }
   .yearbook-grid { grid-template-columns: repeat(3, 1fr); }
 }
