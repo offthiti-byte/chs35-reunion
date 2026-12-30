@@ -1,0 +1,1826 @@
+/* ==========================================================================
+   ฉ.ส. 35 — Royal Blue, Crisp White & Red Highlight Design System (Gen X Pro UX/UI)
+   Palette: Royal Navy Blue (#123370) | Pure White (#FFFFFF) | Soft Ice Canvas (#F6F8FC)
+            Vibrant Red Highlight (#D62828) | Sattaban Green (#1F7A5C)
+   ========================================================================== */
+
+:root {
+  --navy: #123370;
+  --navy-deep: #0B204A;
+  --navy-soft: #1E4A99;
+  --cream: #F6F8FC;
+  --cream-warm: #EBF0FA;
+  --surface: #FFFFFF;
+  --gold: #D62828;
+  --gold-light: #FDECEC;
+  --coral: #D62828;
+  --coral-hover: #B51D1D;
+  --coral-soft: #FDECEC;
+  --green: #1F7A5C;
+  --green-soft: #E4F5EE;
+  --ink: #132038;
+  --ink-muted: #4E5E7A;
+  --border: #D9E2F2;
+  --shadow-sm: 0 4px 14px rgba(18, 51, 112, 0.07);
+  --shadow-md: 0 10px 28px rgba(18, 51, 112, 0.11);
+  --shadow-lg: 0 18px 42px rgba(18, 51, 112, 0.18);
+  --radius-sm: 12px;
+  --radius-md: 18px;
+  --radius-lg: 26px;
+  --font-display: 'Prompt', 'Noto Sans Thai', sans-serif;
+  --font-body: 'Sarabun', 'Noto Sans Thai', sans-serif;
+  --base-size: 17px;
+  --nav-height: 76px;
+}
+
+/* Gen X 3-level adjustable font scale (ก- / ก+) */
+html[data-font-scale="0"] { --base-size: 16px; }
+html[data-font-scale="1"] { --base-size: 18px; }
+html[data-font-scale="2"] { --base-size: 20.5px; }
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: var(--base-size);
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-body);
+  background: var(--cream);
+  color: var(--ink);
+  line-height: 1.65;
+  min-height: 100dvh;
+  padding-bottom: calc(var(--nav-height) + 28px);
+  overflow-x: hidden;
+}
+
+h1, h2, h3, h4, .font-display {
+  font-family: var(--font-display);
+  color: var(--navy);
+  line-height: 1.32;
+  margin: 0;
+}
+
+p { margin: 0 0 0.7rem; }
+
+img { max-width: 100%; display: block; }
+
+button, input, select, textarea {
+  font-family: inherit;
+  font-size: 1rem;
+}
+
+/* ==========================================================================
+   Top Sticky App Header & Gen X Accessibility Controls
+   ========================================================================== */
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  background: rgba(27, 42, 74, 0.96);
+  color: var(--cream);
+  border-bottom: 3px solid var(--gold);
+  box-shadow: var(--shadow-md);
+}
+
+.header-inner {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.brand-lockup {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.brand-crest {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  flex-shrink: 0;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+}
+
+.brand-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.12rem;
+  color: #FFFFFF;
+  line-height: 1.15;
+}
+
+.brand-sub {
+  font-size: 0.76rem;
+  color: #E8D5A3;
+  letter-spacing: 0.02em;
+}
+
+.desktop-nav {
+  display: none;
+  align-items: center;
+  gap: 6px;
+}
+
+.desktop-nav button {
+  background: transparent;
+  border: 1px solid transparent;
+  color: rgba(250, 248, 244, 0.88);
+  font-family: var(--font-display);
+  font-size: 0.82rem;
+  font-weight: 500;
+  padding: 7px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: transform 0.15s ease, background 0.15s ease;
+  white-space: nowrap;
+}
+
+.desktop-nav button:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #FFFFFF;
+}
+
+.desktop-nav button.active {
+  background: var(--gold);
+  color: var(--navy-deep);
+  font-weight: 700;
+}
+
+.header-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.font-control {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(229, 193, 105, 0.45);
+  border-radius: 999px;
+  padding: 2px;
+}
+
+.font-control button {
+  background: transparent;
+  color: #FFFFFF;
+  border: none;
+  padding: 5px 10px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.84rem;
+  cursor: pointer;
+  border-radius: 999px;
+}
+
+.font-control button:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.role-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(200, 155, 60, 0.22);
+  border: 1px solid var(--gold);
+  color: #FCE9B8;
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.role-pill-btn:hover {
+  background: rgba(200, 155, 60, 0.35);
+}
+
+/* ==========================================================================
+   Main Container & Section Transitions
+   ========================================================================== */
+.app-main {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 18px 16px 32px;
+}
+
+.view-section {
+  animation: fadeSlideIn 0.28s ease;
+}
+
+@keyframes fadeSlideIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ==========================================================================
+   Swipeable Horizontal Carousel (Mobile-First 60fps CSS Scroll Snap)
+   ========================================================================== */
+.swipe-wrapper {
+  position: relative;
+  margin-bottom: 24px;
+}
+
+.swipe-track {
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding: 4px 2px 12px;
+}
+
+.swipe-track::-webkit-scrollbar { display: none; }
+
+.swipe-slide {
+  scroll-snap-align: start;
+  flex: 0 0 92%;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: var(--shadow-md);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  position: relative;
+}
+
+.swipe-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 6px;
+  gap: 10px;
+}
+
+.swipe-dots {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.swipe-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  border: none;
+  background: #D4C8B0;
+  cursor: pointer;
+  padding: 0;
+  transition: width 0.2s ease, background 0.2s ease;
+}
+
+.swipe-dot.active {
+  width: 28px;
+  background: var(--coral);
+}
+
+.swipe-arrows {
+  display: flex;
+  gap: 8px;
+}
+
+.icon-circle-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--navy);
+  font-weight: 700;
+  font-size: 1.1rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--shadow-sm);
+}
+
+.icon-circle-btn:hover {
+  background: var(--navy);
+  color: #FFFFFF;
+}
+
+/* Hero Slide Visuals */
+.hero-slide {
+  min-height: 360px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  color: #FFFFFF;
+  background-size: cover;
+  background-position: center;
+  position: relative;
+}
+
+.hero-slide::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(17, 28, 51, 0.18) 0%, rgba(17, 28, 51, 0.72) 55%, rgba(17, 28, 51, 0.94) 100%);
+}
+
+.hero-slide-content {
+  position: relative;
+  z-index: 2;
+  padding: 24px 22px;
+}
+
+.hero-slide-content h1,
+.hero-slide-content h2 {
+  color: #FFFFFF;
+}
+
+.badge-gold {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--gold);
+  color: var(--navy-deep);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.78rem;
+  padding: 5px 13px;
+  border-radius: 999px;
+  margin-bottom: 10px;
+}
+
+.badge-soft {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--gold-light);
+  color: var(--navy);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 0.78rem;
+  padding: 4px 11px;
+  border-radius: 999px;
+}
+
+.badge-green {
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.badge-coral {
+  background: var(--coral-soft);
+  color: var(--coral-hover);
+}
+
+.badge-navy {
+  background: var(--navy);
+  color: #FCE9B8;
+}
+
+/* Countdown Strip */
+.countdown-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 14px 0 16px;
+  max-width: 390px;
+}
+
+.countdown-box {
+  background: rgba(250, 248, 244, 0.14);
+  border: 1px solid rgba(229, 193, 105, 0.5);
+  border-radius: 14px;
+  padding: 8px 6px;
+  text-align: center;
+}
+
+.countdown-num {
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  font-weight: 700;
+  color: #F6DC93;
+  line-height: 1.1;
+}
+
+.countdown-lbl {
+  font-size: 0.72rem;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+/* ==========================================================================
+   Buttons (48-52px Min Height for Effortless Gen X Tapping)
+   ========================================================================== */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 10px 20px;
+  border-radius: 14px;
+  border: 1.5px solid transparent;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 0.94rem;
+  cursor: pointer;
+  text-decoration: none;
+  transition: transform 0.14s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.btn:active { transform: scale(0.98); }
+
+.btn-primary {
+  background: var(--coral);
+  color: #FFFFFF;
+  box-shadow: 0 6px 18px rgba(224, 109, 83, 0.30);
+}
+
+.btn-primary:hover { background: var(--coral-hover); }
+
+.btn-navy {
+  background: var(--navy);
+  color: #FFFFFF;
+}
+
+.btn-navy:hover { background: var(--navy-soft); }
+
+.btn-green {
+  background: var(--green);
+  color: #FFFFFF;
+}
+
+.btn-green:hover { background: #2F6454; }
+
+.btn-line {
+  background: #06C755;
+  color: #FFFFFF;
+  box-shadow: 0 5px 16px rgba(6, 199, 85, 0.28);
+}
+
+.btn-line:hover { background: #05AD4A; }
+
+.btn-outline {
+  background: var(--surface);
+  color: var(--navy);
+  border-color: var(--border);
+}
+
+.btn-outline:hover {
+  border-color: var(--navy);
+  background: var(--cream-warm);
+}
+
+.btn-gold {
+  background: var(--gold);
+  color: var(--navy-deep);
+  font-weight: 700;
+}
+
+.btn-sm {
+  min-height: 40px;
+  padding: 6px 14px;
+  font-size: 0.84rem;
+  border-radius: 11px;
+}
+
+.btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* ==========================================================================
+   Cards, Grids & Stats
+   ========================================================================== */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 20px;
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 18px;
+}
+
+.card-warm {
+  background: linear-gradient(135deg, #FFFDF9 0%, #F7EFE1 100%);
+  border-color: #E2D1AE;
+}
+
+.card-navy {
+  background: linear-gradient(135deg, var(--navy) 0%, var(--navy-deep) 100%);
+  color: var(--cream);
+  border-color: var(--gold);
+}
+
+.card-navy h2, .card-navy h3, .card-navy h4 { color: #FFFFFF; }
+
+.section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 24px 0 14px;
+  flex-wrap: wrap;
+}
+
+.section-title {
+  font-size: 1.32rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.section-sub {
+  font-size: 0.9rem;
+  color: var(--ink-muted);
+  margin-top: 2px;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.stat-tile {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  box-shadow: var(--shadow-sm);
+}
+
+.stat-num {
+  font-family: var(--font-display);
+  font-size: 1.7rem;
+  font-weight: 700;
+  color: var(--navy);
+  line-height: 1.15;
+}
+
+.stat-label {
+  font-size: 0.85rem;
+  color: var(--ink-muted);
+  margin-top: 4px;
+}
+
+/* 12-Room Power Meter Grid */
+.rooms-meter-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.room-meter-card {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 14px;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+
+.room-meter-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--gold);
+}
+
+.progress-bar {
+  height: 10px;
+  background: var(--cream-warm);
+  border-radius: 999px;
+  overflow: hidden;
+  margin: 8px 0 6px;
+}
+
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--green), var(--gold));
+  border-radius: 999px;
+  transition: width 0.4s ease;
+}
+
+/* ==========================================================================
+   12-Room Selector Pills
+   ========================================================================== */
+.room-pills {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 4px 2px 10px;
+  scrollbar-width: none;
+}
+
+.room-pills::-webkit-scrollbar { display: none; }
+
+.room-pill {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--navy);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.room-pill.active {
+  background: var(--navy);
+  color: #FCE9B8;
+  border-color: var(--gold);
+  box-shadow: var(--shadow-sm);
+}
+
+/* ==========================================================================
+   Digital Yearbook 3D Flip Cards (Casual 90s Friendship Book)
+   ========================================================================== */
+.yearbook-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 18px;
+}
+
+.yb-card {
+  background: #FFFDF8;
+  border: 1.5px solid #DFD2B7;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: var(--shadow-md);
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+.yb-card-ribbon {
+  height: 8px;
+  background: linear-gradient(90deg, var(--navy) 0%, var(--gold) 55%, var(--coral) 100%);
+}
+
+.yb-card-body {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+}
+
+.yb-photo-stage {
+  perspective: 900px;
+  cursor: pointer;
+}
+
+.yb-photo-flipper {
+  position: relative;
+  width: 100%;
+  height: 196px;
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-style: preserve-3d;
+}
+
+.yb-photo-stage.flipped .yb-photo-flipper {
+  transform: rotateY(180deg);
+}
+
+.yb-photo-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  border-radius: 16px;
+  border: 4px solid #FFFFFF;
+  box-shadow: 0 4px 16px rgba(27, 42, 74, 0.14);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  text-align: center;
+}
+
+.yb-photo-back {
+  transform: rotateY(180deg);
+  background: linear-gradient(135deg, #F6ECD9 0%, #EAD8B5 100%);
+}
+
+.yb-photo-face img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.yb-photo-tag {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  background: rgba(27, 42, 74, 0.85);
+  color: #FCE9B8;
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  z-index: 2;
+}
+
+.yb-avatar-circle {
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #FFFFFF;
+  font-family: var(--font-display);
+  font-size: 1.7rem;
+  font-weight: 700;
+  border: 3px solid var(--gold);
+  margin-bottom: 6px;
+  box-shadow: var(--shadow-sm);
+}
+
+.yb-quote-box {
+  background: var(--cream);
+  border-left: 4px solid var(--gold);
+  padding: 10px 14px;
+  border-radius: 0 12px 12px 0;
+  font-style: italic;
+  color: var(--ink);
+  font-size: 0.94rem;
+}
+
+.yb-meta-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 0.9rem;
+  color: var(--ink-muted);
+}
+
+/* ==========================================================================
+   Room Lounge (Internal Classroom Chat & LINE Group Box)
+   ========================================================================== */
+.room-hub-banner {
+  background: linear-gradient(135deg, #1B2A4A 0%, #273D6B 100%);
+  color: #FAF8F4;
+  border-radius: var(--radius-lg);
+  padding: 20px;
+  border: 2px solid var(--gold);
+  margin-bottom: 18px;
+}
+
+.room-hub-banner h3 { color: #FFFFFF; }
+
+.lounge-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding-right: 4px;
+  margin-bottom: 14px;
+}
+
+.lounge-msg {
+  background: var(--cream);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 14px;
+}
+
+.lounge-msg.type-line {
+  background: #EDFBF2;
+  border-color: #9EE2B8;
+}
+
+.lounge-msg.type-intro {
+  background: #FFFBF0;
+  border-color: #E5CFA0;
+}
+
+/* ==========================================================================
+   Interactive Polls
+   ========================================================================== */
+.poll-option {
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin-bottom: 10px;
+  cursor: pointer;
+  background: var(--surface);
+  transition: border-color 0.15s ease, background 0.15s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.poll-option:hover {
+  border-color: var(--navy);
+}
+
+.poll-option.selected {
+  border-color: var(--coral);
+  background: #FFF7F5;
+  box-shadow: 0 4px 12px rgba(224, 109, 83, 0.14);
+}
+
+.poll-bar-bg {
+  height: 10px;
+  background: var(--cream-warm);
+  border-radius: 999px;
+  overflow: hidden;
+  margin-top: 8px;
+}
+
+.poll-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--navy), var(--coral));
+  border-radius: 999px;
+  transition: width 0.35s ease;
+}
+
+/* ==========================================================================
+   Forms & Inputs (High-Legibility Gen X Friendly)
+   ========================================================================== */
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.form-group label {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--navy);
+}
+
+.input, select.input, textarea.input {
+  min-height: 48px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1.5px solid #D5CBB5;
+  background: #FFFFFF;
+  color: var(--ink);
+  font-size: 1rem;
+  width: 100%;
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--navy);
+  box-shadow: 0 0 0 3px rgba(27, 42, 74, 0.12);
+}
+
+textarea.input {
+  min-height: 92px;
+  resize: vertical;
+}
+
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--cream);
+  border: 1px solid var(--border);
+}
+
+.qr-frame {
+  background: #FFFFFF;
+  border: 2px solid var(--gold);
+  border-radius: 20px;
+  padding: 18px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--shadow-sm);
+}
+
+.qr-frame svg {
+  width: 210px;
+  height: 210px;
+}
+
+/* ==========================================================================
+   Bottom Mobile Tab Navigation (Labeled Icons for Gen X Clarity)
+   ========================================================================== */
+.bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 70;
+  background: #FFFFFF;
+  border-top: 2px solid var(--gold);
+  box-shadow: 0 -6px 24px rgba(27, 42, 74, 0.12);
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  height: var(--nav-height);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.bottom-nav button {
+  background: transparent;
+  border: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  color: var(--ink-muted);
+  font-family: var(--font-display);
+  font-size: 0.68rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 6px 2px;
+  position: relative;
+}
+
+.bottom-nav button .nav-ico {
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.bottom-nav button.active {
+  color: var(--navy);
+  font-weight: 700;
+}
+
+.bottom-nav button.active::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 16%;
+  right: 16%;
+  height: 4px;
+  background: var(--coral);
+  border-radius: 0 0 6px 6px;
+}
+
+/* ==========================================================================
+   Modals, Toast Notifications & Sattaban Blossom Celebration
+   ========================================================================== */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(17, 28, 51, 0.64);
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.modal-sheet {
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+  max-width: 600px;
+  width: 100%;
+  max-height: 90dvh;
+  overflow-y: auto;
+  padding: 24px;
+  border: 2px solid var(--gold);
+  box-shadow: var(--shadow-lg);
+}
+
+.toast-container {
+  position: fixed;
+  top: 76px;
+  right: 16px;
+  left: 16px;
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.toast {
+  background: var(--navy);
+  color: #FFFFFF;
+  border: 1.5px solid var(--gold);
+  padding: 12px 20px;
+  border-radius: 14px;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 0.92rem;
+  box-shadow: var(--shadow-lg);
+  animation: fadeSlideIn 0.2s ease;
+  pointer-events: auto;
+}
+
+.petal {
+  position: fixed;
+  top: -30px;
+  z-index: 130;
+  pointer-events: none;
+  font-size: 22px;
+  animation: petalFall 3.2s linear forwards;
+}
+
+@keyframes petalFall {
+  0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(105vh) rotate(360deg); opacity: 0; }
+}
+
+/* Data Table for Admin */
+.table-wrap {
+  overflow-x: auto;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+}
+
+table.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--surface);
+  font-size: 0.9rem;
+}
+
+table.data-table th {
+  background: var(--navy);
+  color: #FCE9B8;
+  font-family: var(--font-display);
+  text-align: left;
+  padding: 12px 14px;
+  white-space: nowrap;
+}
+
+table.data-table td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+/* ==========================================================================
+   Responsive Desktop Enhancements
+   ========================================================================== */
+@media (min-width: 768px) {
+  .swipe-slide { flex: 0 0 68%; }
+  .stats-grid { grid-template-columns: repeat(4, 1fr); }
+  .rooms-meter-grid { grid-template-columns: repeat(4, 1fr); }
+  .yearbook-grid { grid-template-columns: repeat(2, 1fr); }
+  .form-grid.two-col { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (min-width: 1120px) {
+  body { padding-bottom: 36px; }
+  .bottom-nav { display: none; }
+  .desktop-nav { display: flex; }
+  .swipe-slide { flex: 0 0 49%; }
+  .yearbook-grid { grid-template-columns: repeat(3, 1fr); }
+}
+
+/* ==========================================================================
+   V2 Components: Global Broadcast Banner, Blue/White/Red Polish,
+   Executive 12-Room Leaderboard, Polaroid Stories & Whole-Class Chat
+   ========================================================================== */
+.desktop-nav button.active {
+  background: #D62828;
+  color: #FFFFFF;
+}
+
+.badge-gold {
+  background: #D62828;
+  color: #FFFFFF;
+}
+
+.btn-gold {
+  background: #FFFFFF;
+  color: var(--navy);
+  border-color: #D62828;
+}
+
+.btn-gold:hover {
+  background: #FDECEC;
+}
+
+.card-warm {
+  background: linear-gradient(135deg, #FFFFFF 0%, #F1F5FD 100%);
+  border-color: #C7D6F0;
+}
+
+.brand-crest {
+  border-radius: 50%;
+  object-fit: contain;
+  padding: 2px;
+  background: #FFFFFF;
+  border: 2px solid #FFFFFF;
+}
+
+.broadcast-bar {
+  background: linear-gradient(90deg, #B51D1D 0%, #D62828 60%, #123370 100%);
+  color: #FFFFFF;
+  padding: 10px 16px;
+  cursor: pointer;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.broadcast-inner {
+  max-width: 1180px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.broadcast-text {
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.leaderboard-row {
+  display: grid;
+  grid-template-columns: 74px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--cream);
+  border: 1px solid var(--border);
+  margin-bottom: 8px;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+
+.leaderboard-row:hover {
+  border-color: var(--coral);
+  transform: translateX(2px);
+}
+
+.leaderboard-bar-bg {
+  height: 12px;
+  background: #DCE5F5;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.leaderboard-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--navy) 0%, var(--coral) 100%);
+  border-radius: 999px;
+}
+
+.story-polaroid {
+  background: #FFFFFF;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 18px;
+  box-shadow: var(--shadow-md);
+  margin-bottom: 16px;
+  border-top: 5px solid var(--navy);
+}
+
+.reaction-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+}
+
+.react-chip {
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  background: var(--cream);
+  color: var(--navy);
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.react-chip:hover {
+  border-color: var(--coral);
+  background: #FDECEC;
+}
+
+.subtab-bar {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+
+.subtab-btn {
+  flex: 1;
+  min-width: 180px;
+  min-height: 50px;
+  border-radius: 14px;
+  border: 2px solid var(--border);
+  background: #FFFFFF;
+  color: var(--navy);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.96rem;
+  cursor: pointer;
+  padding: 10px 16px;
+}
+
+.subtab-btn.active {
+  background: var(--navy);
+  color: #FFFFFF;
+  border-color: var(--coral);
+  box-shadow: var(--shadow-sm);
+}
+
+.province-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 1.5px solid var(--border);
+  font-family: var(--font-display);
+  font-size: 0.86rem;
+  color: var(--navy);
+  font-weight: 600;
+}
+
+/* ==========================================================================
+   V3 Luxury & Gen Z Upgrade: Glowing Crest Halo, Frosted Glass Header,
+   4 Instant Color Themes (Aurora / Royal / Midnight Violet-Black / Noir Gala),
+   IG-Style 12-Room Story Rings & Floating Heart Reaction Bursts
+   ========================================================================== */
+
+/* Theme 1: Aurora Luxury (Default — Royal Blue + Subtle Violet Sheen + White + Vibrant Red) */
+html[data-theme="aurora"] {
+  --navy: #102559;
+  --navy-deep: #09132E;
+  --navy-soft: #2A2E7A;
+  --cream: #F6F7FC;
+  --cream-warm: #EDEFF9;
+  --surface: #FFFFFF;
+  --coral: #E11D48;
+  --coral-hover: #BE123C;
+  --coral-soft: #FFE4EA;
+  --gold: #E11D48;
+  --gold-light: #F3E8FF;
+  --purple: #6D28D9;
+  --header-bg: linear-gradient(110deg, #090D1F 0%, #122966 48%, #3B186E 100%);
+  --broadcast-bg: linear-gradient(90deg, #0F1020 0%, #B91C1C 45%, #5B21B6 100%);
+}
+
+/* Theme 2: Classic Royal (น้ำเงิน-ขาว-แดง คลาสสิก) */
+html[data-theme="royal"] {
+  --navy: #123370;
+  --navy-deep: #0B204A;
+  --navy-soft: #1E4A99;
+  --cream: #F6F8FC;
+  --cream-warm: #EBF0FA;
+  --surface: #FFFFFF;
+  --coral: #D62828;
+  --coral-hover: #B51D1D;
+  --coral-soft: #FDECEC;
+  --gold: #D62828;
+  --gold-light: #FDECEC;
+  --purple: #1E4A99;
+  --header-bg: linear-gradient(110deg, #0B204A 0%, #123370 65%, #1E4A99 100%);
+  --broadcast-bg: linear-gradient(90deg, #B51D1D 0%, #D62828 60%, #123370 100%);
+}
+
+/* Theme 3: Gen Z Midnight Violet & Black (ดำหรู-ม่วงนีออน-ขาว-ไฮไลท์แดง!) */
+html[data-theme="midnight"] {
+  --navy: #A78BFA;
+  --navy-deep: #090A14;
+  --navy-soft: #7C3AED;
+  --cream: #0C0D18;
+  --cream-warm: #17192D;
+  --surface: #141628;
+  --ink: #F3F4FA;
+  --ink-muted: #B4BCD4;
+  --border: #2B2F52;
+  --coral: #F43F5E;
+  --coral-hover: #E11D48;
+  --coral-soft: rgba(244, 63, 94, 0.18);
+  --gold: #F43F5E;
+  --gold-light: rgba(124, 58, 237, 0.24);
+  --green: #34D399;
+  --green-soft: rgba(52, 211, 153, 0.16);
+  --purple: #8B5CF6;
+  --header-bg: linear-gradient(110deg, #07070F 0%, #1E1145 55%, #3B0D44 100%);
+  --broadcast-bg: linear-gradient(90deg, #160A2E 0%, #7C3AED 45%, #E11D48 100%);
+  --shadow-sm: 0 4px 16px rgba(0, 0, 0, 0.36);
+  --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.48);
+}
+
+html[data-theme="midnight"] .card-warm {
+  background: linear-gradient(135deg, #181B33 0%, #22173D 100%);
+  border-color: #3D2F6B;
+}
+
+html[data-theme="midnight"] .yb-card,
+html[data-theme="midnight"] .story-polaroid,
+html[data-theme="midnight"] .modal-sheet,
+html[data-theme="midnight"] .bottom-nav,
+html[data-theme="midnight"] .input,
+html[data-theme="midnight"] .btn-outline,
+html[data-theme="midnight"] .province-pill,
+html[data-theme="midnight"] .room-pill,
+html[data-theme="midnight"] .subtab-btn {
+  background: #141628;
+  color: #F3F4FA;
+  border-color: #2E3359;
+}
+
+html[data-theme="midnight"] .btn-navy {
+  background: #6D28D9;
+  color: #FFFFFF;
+}
+
+html[data-theme="midnight"] .room-pill.active,
+html[data-theme="midnight"] .subtab-btn.active {
+  background: linear-gradient(90deg, #6D28D9, #E11D48);
+  color: #FFFFFF;
+  border-color: transparent;
+}
+
+/* Theme 4: Obsidian Gala (ดำหรู-ขาวสะอาด-ไฮไลท์แดง-ทอง โรงแรม 5 ดาว) */
+html[data-theme="noir"] {
+  --navy: #11131A;
+  --navy-deep: #07080B;
+  --navy-soft: #262A38;
+  --cream: #F8F8FA;
+  --cream-warm: #EFEFF4;
+  --surface: #FFFFFF;
+  --coral: #DC2626;
+  --coral-hover: #B91C1C;
+  --coral-soft: #FEE2E2;
+  --gold: #D4AF37;
+  --gold-light: #FEF7E0;
+  --purple: #262A38;
+  --header-bg: linear-gradient(110deg, #07080C 0%, #151824 62%, #2B1220 100%);
+  --broadcast-bg: linear-gradient(90deg, #0B0C10 0%, #B91C1C 55%, #1A1D29 100%);
+}
+
+/* Luxury Frosted Glass Header & Glowing Rotating Crest Ring */
+.app-header {
+  background: var(--header-bg, linear-gradient(110deg, #090D1F 0%, #122966 48%, #3B186E 100%));
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 2px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 10px 30px rgba(9, 13, 31, 0.32);
+}
+
+.broadcast-bar {
+  background: var(--broadcast-bg, linear-gradient(90deg, #0F1020 0%, #B91C1C 45%, #5B21B6 100%));
+}
+
+.brand-crest {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  object-fit: contain;
+  padding: 2px;
+  background: #FFFFFF;
+  border: 2.5px solid #FFFFFF;
+  box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.65), 0 0 18px rgba(139, 92, 246, 0.65);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.brand-lockup:hover .brand-crest {
+  transform: scale(1.07) rotate(-3deg);
+  box-shadow: 0 0 0 3px #FFFFFF, 0 0 24px rgba(244, 63, 94, 0.85);
+}
+
+.brand-title {
+  background: linear-gradient(90deg, #FFFFFF 0%, #FDE8EC 55%, #E9D5FF 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  letter-spacing: 0.02em;
+}
+
+.theme-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: linear-gradient(135deg, rgba(124, 58, 237, 0.55), rgba(225, 29, 72, 0.55));
+  border: 1px solid rgba(255, 255, 255, 0.38);
+  color: #FFFFFF;
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+
+.theme-pill-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.12);
+}
+
+/* Gen Z IG-Style 12-Room Story Rings */
+.story-rings-strip {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  padding: 8px 4px 12px;
+  scrollbar-width: none;
+  margin-bottom: 14px;
+}
+
+.story-rings-strip::-webkit-scrollbar { display: none; }
+
+.story-ring-item {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  color: var(--ink);
+  transition: transform 0.18s ease;
+}
+
+.story-ring-item:hover { transform: translateY(-3px) scale(1.04); }
+
+.story-ring-outer {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  padding: 3px;
+  background: linear-gradient(135deg, #123370 0%, #7C3AED 50%, #E11D48 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  box-shadow: 0 6px 16px rgba(109, 40, 217, 0.22);
+}
+
+.story-ring-inner {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 2px solid var(--surface);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: var(--navy);
+}
+
+.story-ring-count {
+  position: absolute;
+  bottom: -2px;
+  right: -2px;
+  background: var(--coral);
+  color: #FFFFFF;
+  font-size: 0.68rem;
+  font-weight: 700;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--surface);
+}
+
+/* Floating Heart Burst (Gen Z IG Live Style) */
+.heart-burst {
+  position: fixed;
+  z-index: 150;
+  pointer-events: none;
+  font-size: 24px;
+  animation: burstUp 1.05s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes burstUp {
+  0% { transform: translate(-50%, 0) scale(0.6); opacity: 1; }
+  60% { transform: translate(-50%, -62px) scale(1.25); opacity: 0.95; }
+  100% { transform: translate(-50%, -110px) scale(0.9); opacity: 0; }
+}
+
+/* ==========================================================================
+   V4 Modern Vibrant Interactive Icon Buttons & Colorful Press Effects
+   ========================================================================== */
+.desktop-nav button {
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.18s ease, box-shadow 0.18s ease;
+}
+
+.desktop-nav button:hover {
+  transform: translateY(-2px);
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.desktop-nav button:active,
+.bottom-nav button:active,
+.room-pill:active,
+.subtab-btn:active,
+.react-chip:active {
+  transform: scale(0.93);
+}
+
+.desktop-nav button.active {
+  background: linear-gradient(135deg, #E11D48 0%, #9333EA 100%);
+  color: #FFFFFF;
+  box-shadow: 0 4px 16px rgba(225, 29, 72, 0.45);
+}
+
+/* Vibrant Colorful Bottom Navigation Icons (Mobile & Tablet) */
+.bottom-nav button {
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.18s ease;
+}
+
+.bottom-nav button .nav-ico {
+  width: 38px;
+  height: 30px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.bottom-nav button.active .nav-ico {
+  transform: translateY(-3px) scale(1.12);
+  color: #FFFFFF;
+  box-shadow: 0 6px 14px rgba(109, 40, 217, 0.34);
+}
+
+.bottom-nav button[data-tab="home"].active .nav-ico { background: linear-gradient(135deg, #2563EB, #7C3AED); }
+.bottom-nav button[data-tab="yearbook"].active .nav-ico { background: linear-gradient(135deg, #7C3AED, #EC4899); }
+.bottom-nav button[data-tab="stories"].active .nav-ico { background: linear-gradient(135deg, #06B6D4, #3B82F6); }
+.bottom-nav button[data-tab="polls"].active .nav-ico { background: linear-gradient(135deg, #F59E0B, #EF4444); }
+.bottom-nav button[data-tab="register"].active .nav-ico { background: linear-gradient(135deg, #10B981, #059669); }
+.bottom-nav button[data-tab="admin"].active .nav-ico { background: linear-gradient(135deg, #E11D48, #9333EA); }
+
+.bottom-nav button.active::before {
+  background: linear-gradient(90deg, #2563EB, #9333EA, #E11D48);
+  height: 4px;
+}
+
+/* Vibrant Colorful Pills, Subtabs & Reaction Chips */
+.room-pill.active {
+  background: linear-gradient(135deg, #123370 0%, #6D28D9 55%, #E11D48 100%);
+  color: #FFFFFF;
+  border-color: transparent;
+  box-shadow: 0 6px 16px rgba(109, 40, 217, 0.28);
+}
+
+.subtab-btn.active {
+  background: linear-gradient(135deg, #123370 0%, #6D28D9 55%, #E11D48 100%);
+  color: #FFFFFF;
+  border-color: transparent;
+  box-shadow: 0 8px 20px rgba(225, 29, 72, 0.28);
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, #E11D48 0%, #F43F5E 60%, #9333EA 100%);
+  box-shadow: 0 8px 20px rgba(225, 29, 72, 0.34);
+}
+
+.btn-primary:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.react-chip:hover {
+  background: linear-gradient(135deg, #FFE4EA, #F3E8FF);
+  border-color: #E11D48;
+  transform: translateY(-2px);
+}
+
+/* ==========================================================================
+   V5 Cute Animated 12-Room Cartoon Schoolgirl Avatars & Dashboard Cards
+   ========================================================================== */
+.student-avatar-anim {
+  display: block;
+  overflow: visible;
+  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.student-head-bob {
+  transform-origin: 50px 66px;
+  animation: cuteHeadBob 3.2s ease-in-out infinite;
+}
+
+.student-eyes-blink {
+  transform-origin: 50px 49px;
+  animation: cuteEyeBlink 4.6s ease-in-out infinite;
+}
+
+@keyframes cuteHeadBob {
+  0%, 100% { transform: rotate(0deg) translateY(0px); }
+  25% { transform: rotate(-3.5deg) translateY(-1.5px); }
+  75% { transform: rotate(3.5deg) translateY(-1.5px); }
+}
+
+@keyframes cuteEyeBlink {
+  0%, 44%, 48%, 100% { transform: scaleY(1); }
+  46% { transform: scaleY(0.12); }
+}
+
+.room-cute-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+@media (min-width: 720px) {
+  .room-cute-grid { grid-template-columns: repeat(3, 1fr); }
+}
+
+@media (min-width: 1024px) {
+  .room-cute-grid { grid-template-columns: repeat(4, 1fr); }
+}
+
+.room-cute-card {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 18px;
+  padding: 14px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.2s ease, box-shadow 0.2s ease;
+  position: relative;
+}
+
+.room-cute-card:hover {
+  transform: translateY(-4px) scale(1.02);
+  border-color: var(--coral);
+  box-shadow: var(--shadow-md);
+}
+
+.room-cute-card:hover .student-avatar-anim {
+  transform: scale(1.08);
+}
+
+.room-cute-card.is-leader {
+  border: 2px solid var(--coral);
+  background: linear-gradient(180deg, #FFFFFF 0%, #FFF5F7 100%);
+}
+
+html[data-theme="midnight"] .room-cute-card.is-leader {
+  background: linear-gradient(180deg, #1A1D35 0%, #2A1638 100%);
+}
+
+/* ==========================================================================
+   V6 UX Audit Fixes: Mobile Header Zero-Clipping, Dark-Mode High Contrast,
+   Compact Above-the-Fold Mobile Hero, Quick-Jump Bar & Clean Badges
+   ========================================================================== */
+
+/* P0 Fix #1: Mobile Header never clips ก+ or Role Switcher at 360px-430px */
+@media (max-width: 680px) {
+  .header-inner {
+    flex-wrap: wrap;
+    padding: 8px 12px;
+    gap: 8px;
+  }
+  .brand-crest {
+    width: 40px;
+    height: 40px;
+  }
+  .brand-title { font-size: 1rem; }
+  .brand-sub { font-size: 0.7rem; }
+  .header-tools {
+    width: 100%;
+    justify-content: space-between;
+    padding-top: 6px;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+  }
+  .theme-pill-btn, .role-pill-btn {
+    padding: 5px 10px;
+    font-size: 0.75rem;
+  }
+  .font-control button {
+    padding: 4px 8px;
+    font-size: 0.78rem;
+  }
+  /* P1 Fix #3: Tighter Mobile Hero so Countdown & Primary CTA sit above the fold */
+  .broadcast-bar { padding: 7px 12px; }
+  .broadcast-text { font-size: 0.8rem; }
+  .story-rings-strip { padding: 4px 2px 8px; margin-bottom: 8px; gap: 10px; }
+  .hero-slide { min-height: 290px; }
+  .hero-slide-content { padding: 16px 15px; }
+  .countdown-grid { margin: 8px 0 10px; gap: 6px; }
+  .countdown-num { font-size: 1.2rem; }
+  .app-main { padding: 10px 12px 24px; }
+}
+
+/* P0 Fix #2: Payment Box high-contrast in BOTH Light and Midnight Dark modes */
+.payment-attach-box {
+  background: var(--surface);
+  color: var(--ink);
+  border: 2px solid var(--navy);
+  border-radius: 16px;
+  padding: 14px;
+  margin: 10px 0 12px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 14px;
+  align-items: center;
+}
+
+@media (max-width: 520px) {
+  .payment-attach-box {
+    grid-template-columns: 1fr;
+    text-align: center;
+    justify-items: center;
+  }
+}
+
+/* P2 Fix #6: Brighter Dark-Mode Bottom Nav labels & Role Pill contrast */
+html[data-theme="midnight"] .bottom-nav button {
+  color: #CBD5E1;
+}
+
+html[data-theme="midnight"] .bottom-nav button.active {
+  color: #FFFFFF;
+}
+
+.role-pill-btn {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.55);
+  color: #FFFFFF;
+}
+
+/* P2 Fix #7: Prevent awkward 2-line wrapping on status pills inside tables */
+.data-table .badge-soft {
+  white-space: nowrap;
+}
+
+/* Quick-Jump Anchor Strip for Effortless Gen X Navigation */
+.quick-jump-bar {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px 2px 10px;
+  margin-bottom: 12px;
+}
+.quick-jump-bar::-webkit-scrollbar { display: none; }
+.quick-jump-chip {
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--navy);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 0.84rem;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  box-shadow: var(--shadow-sm);
+}
+.quick-jump-chip:hover {
+  border-color: var(--coral);
+  color: var(--coral);
+}
