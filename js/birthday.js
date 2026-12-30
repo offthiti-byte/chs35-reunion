@@ -4,7 +4,7 @@
  * ห้ามเก็บวันเกิดลงเครื่อง ข้อมูลหลักของรุ่น หรือแสดงวันเกิดล่วงหน้า เพราะมิจฉาชีพใช้ตอบคำถามธนาคารได้
  * สไตล์อยู่ในไฟล์นี้ทั้งหมด เครื่องที่ยังค้าง styles.css เก่าจะได้แสดงถูกต้อง
  */
-import { IS_DEMO, access, loadCloudConfig } from './store.js';
+import { IS_DEMO, callServer } from './store.js';
 import { AVATARS, avatarOf, avatarStageSvg, realPhoto } from './avatars.js';
 import { scatter } from './reactions.js';
 import { holdMusic } from './music.js';
@@ -71,14 +71,7 @@ function demoCall({ p_act: act, ...b }, meId) {
 
 async function call(body = {}, meId = '') {
   if (IS_DEMO) return demoCall(body, meId);
-  const cfg = loadCloudConfig();
-  const res = await fetch(`${cfg.supabaseUrl}/rest/v1/rpc/chs35_birthday`, {
-    method: 'POST',
-    headers: { apikey: cfg.supabaseAnonKey, Authorization: `Bearer ${cfg.supabaseAnonKey}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ p_code: access.code, p_device: access.device, ...body })
-  });
-  const out = res.ok ? await res.json() : null;
-  if (!out?.ok) throw new Error(out?.error || `server ${res.status}`);
+  const out = await callServer('chs35_birthday', body);
   data = out;
   loadedAt = Date.now();
   loadedDay = dayKey();
