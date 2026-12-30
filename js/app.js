@@ -657,12 +657,36 @@ function renderHome() {
 
       <!-- Quick-Jump Anchor Bar (Reduces Mobile Scrolling for Gen X Users) -->
       <nav class="quick-jump-bar" aria-label="ทางลัดบนหน้าแรก">
+        <a href="#sec-demo" class="quick-jump-chip" style="border-color:var(--coral);color:var(--coral);">🎬 คลิปสาธิต 3 นาที</a>
         <a href="#sec-rooms" class="quick-jump-chip">👧 แดชบอร์ด 12 ห้อง</a>
         <a href="#sec-feelings" class="quick-jump-chip">💝 ความสุขรุ่น 35</a>
         <a href="#sec-meet" class="quick-jump-chip">📹 Google Meet</a>
         <a href="#sec-polls" class="quick-jump-chip">🗳️ โพลโหวต</a>
         <a href="#sec-pr" class="quick-jump-chip">📣 ประกาศ &amp; โอนเงิน</a>
       </nav>
+
+      <!-- EMBEDDED REAL-PAGE DEMO VIDEO PLAYER RIGHT INSIDE HOME PAGE -->
+      ${
+        window.self === window.top
+          ? `
+        <div class="card card-navy" id="sec-demo" style="padding:18px;margin-bottom:18px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+            <div>
+              <span class="badge-gold">🎬 คลิปสาธิตวิธีใช้จากเพจจริง (3.5 นาที • เสียงผู้หญิงบรรยาย)</span>
+              <h3 style="font-size:1.15rem;margin-top:4px;">ดูสาธิตทีละขั้นตอนสำหรับเพื่อน 12 ห้อง &amp; ตัวแทนห้องได้ในหน้านี้เลย!</h3>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary btn-sm" id="toggleInlineDemoBtn">▶ เปิดเล่นคลิปสาธิตในหน้านี้</button>
+              <a href="./demo-guide.html" target="_blank" rel="noopener" class="btn btn-gold btn-sm">⛶ เปิดเต็มจอ</a>
+            </div>
+          </div>
+          <div id="inlineDemoContainer" style="display:none;margin-top:14px;border-radius:16px;overflow:hidden;border:2px solid #FACC15;background:#080C1C;">
+            <iframe id="inlineDemoIframe" data-src="./demo-guide.html" title="คลิปสาธิตการใช้งาน ฉ.ส. 35" style="width:100%;height:760px;border:0;display:block;"></iframe>
+          </div>
+        </div>
+      `
+          : ''
+      }
 
       <!-- Playful Animated Gen X Retirement Scene + First-Time Registration CTA -->
       <div class="card card-warm" style="padding:16px;margin-bottom:20px;">
@@ -994,6 +1018,24 @@ function bindHomeEvents() {
 
   const onboardBtn = document.getElementById('homeOnboardBtn');
   if (onboardBtn) onboardBtn.onclick = () => openOnboardingModal();
+
+  const inlineDemoBtn = document.getElementById('toggleInlineDemoBtn');
+  const inlineDemoBox = document.getElementById('inlineDemoContainer');
+  const inlineDemoFrame = document.getElementById('inlineDemoIframe');
+  if (inlineDemoBtn && inlineDemoBox && inlineDemoFrame) {
+    inlineDemoBtn.onclick = () => {
+      const opening = inlineDemoBox.style.display === 'none';
+      if (opening) {
+        if (!inlineDemoFrame.src) inlineDemoFrame.src = inlineDemoFrame.dataset.src;
+        inlineDemoBox.style.display = 'block';
+        inlineDemoBtn.textContent = '▲ ซ่อนคลิปสาธิต';
+        inlineDemoBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else {
+        inlineDemoBox.style.display = 'none';
+        inlineDemoBtn.textContent = '▶ เปิดเล่นคลิปสาธิตในหน้านี้';
+      }
+    };
+  }
 
   const healthJump = document.getElementById('homeJumpHealthQaBtn');
   if (healthJump) {
