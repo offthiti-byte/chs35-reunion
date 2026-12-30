@@ -23,7 +23,7 @@ import {
   INITIAL_MEETINGS
 } from './data.js';
 
-const STORAGE_KEY = 'chs35_app_state_v8';
+const STORAGE_KEY = 'chs35_app_state_v9';
 const CLOUD_CFG_KEY = 'chs35_cloud_config_v1';
 
 // Pre-connected FREE Supabase Cloud Project for CHS 35 (Singapore region)
