@@ -62,6 +62,7 @@ import {
 import { callName, shortName, usesRealName, setNameChoice, STATUS_BADGE, facePic, renderHello, nameChoice, myPosts, renderMyPosts, findByName, findSamePerson } from './account.js';
 import { renderShops, bindShops, hasShop, isShop } from './shops.js';
 import { renderNews, bindNews, postedAt } from './news.js';
+import { startFaces, forgetUnusedFaces } from './faces.js';
 import { renderMusicCard, bindMusicCard } from './music-admin.js';
 import { initMusic, holdMusic } from './music.js';
 import { avatarOf, avatarPicker, bindAvatarPicker, realPhoto } from './avatars.js';
@@ -6691,11 +6692,12 @@ function initApp() {
     btn.onclick = () => setTab(btn.dataset.tab);
   });
 
+  startFaces();
   render();
 
   if (IS_DEMO) return;
   connectSync({ getState: () => state, onRemote: adoptRemote, onSyncError: handleSyncError });
-  if (access.code) pullStateFromCloud();
+  if (access.code) pullStateFromCloud().then((ok) => ok && forgetUnusedFaces(state)).catch(() => {});
   else openGate();
   // กลับมาที่แอพแล้วดึงข้อมูลล่าสุด ยกเว้นตอนกำลังกรอกอะไรค้างอยู่
   document.addEventListener('visibilitychange', () => {

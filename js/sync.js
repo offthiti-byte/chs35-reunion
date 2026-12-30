@@ -70,7 +70,7 @@ const NUMERIC = new Set([
   'createdAtMs', 'count', 'heart', 'laugh', 'fire', 'teacher'
 ]);
 const SAFE_URL =
-  /^(https:\/\/[^\s"<>]+|\.\/public\/[\w./-]+|data:(image\/(png|jpe?g|webp|gif)|audio\/(webm|mp4|ogg)[^,"<>]*);base64,[A-Za-z0-9+/=]+)$/;
+  /^(https:\/\/[^\s"<>]+|face:[0-9a-f]{64}|\.\/public\/[\w./-]+|data:(image\/(png|jpe?g|webp|gif)|audio\/(webm|mp4|ogg)[^,"<>]*);base64,[A-Za-z0-9+/=]+)$/;
 
 export function sanitize(value, key = '') {
   if (Array.isArray(value)) return value.map((x) => sanitize(x)).filter((x) => x !== undefined);

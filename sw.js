@@ -27,6 +27,7 @@ const STATIC_ASSETS = [
   './js/lost-room.js',
   './js/room-race.js',
   './js/pics.js',
+  './js/faces.js',
   './js/editors.js',
   './js/app.js?v=32',
   './public/images/chslogo.png',
@@ -43,7 +44,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME && k !== 'chs35-music').map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => ![CACHE_NAME, 'chs35-music', 'chs35-faces'].includes(k)).map((k) => caches.delete(k)))
     )
   );
   self.clients.claim();

@@ -5,6 +5,7 @@
 --
 -- รหัสแต่ละห้องสร้างและยกเลิกในแอพ: จัดการ > 🔑 รหัสตัวแทน (ใช้รหัสกรรมการ)
 -- ถ้ารัน security_lockdown.sql ซ้ำภายหลัง ต้องรันไฟล์นี้ซ้ำด้วย มิฉะนั้นรหัสตัวแทนจะใช้ไม่ได้
+-- แล้วรัน photo_split.sql ปิดท้ายเสมอ มิฉะนั้นรูปของเพื่อนจะไม่แสดงบนแอพเวอร์ชันเก่า
 -- ============================================================================
 do $$ begin
   if to_regprocedure('public.chs35_member_patch(jsonb,jsonb,text)') is null then
@@ -184,7 +185,7 @@ begin
            where n.nspname = 'public' and p.proname like 'chs35\_%' loop
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
     if f.proname in ('chs35_pull','chs35_push','chs35_claim','chs35_decide','chs35_rep_code',
-                     'chs35_photo_list','chs35_photo_get','chs35_photo_add','chs35_photo_act') then
+                     'chs35_sync','chs35_face_get','chs35_photo_list','chs35_photo_get','chs35_photo_add','chs35_photo_act') then
       execute format('grant execute on function %s to anon', f.sig);
     end if;
   end loop;
