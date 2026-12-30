@@ -61,6 +61,7 @@ import {
 } from './image-utils.js';
 import { renderBirthdayStage, renderBirthdayInvite, bindBirthday, openMyBirthday, forgetBirthdays } from './birthday.js';
 import { callName, shortName, usesRealName, setNameChoice, STATUS_BADGE, facePic, renderHello, nameChoice, paintOwner, myPosts, renderMyPosts, findByName, findSamePerson } from './account.js';
+import { renderClassCards, renderNewCards, bindClassCards } from './class-cards.js';
 import { openShareCard } from './share-card.js';
 import { renderShops, bindShops, hasShop, isShop } from './shops.js';
 import { renderNews, bindNews, postedAt } from './news.js';
@@ -1946,6 +1947,7 @@ function renderHome() {
       ${renderHello({ me, status: myStatus(), room: getRoomCode(state, me.roomId), esc, extra: renderBadgeRow(badgeContext()) })}
       ${myStatus() === 'guest' ? folded.first : ''}
       ${renderStories(newsContext())}
+      ${renderNewCards(newsContext())}
       ${renderBirthdayStage(newsContext())}
       ${renderNews(newsContext())}
       ${renderQuickTiles()}
@@ -2136,6 +2138,7 @@ function bindHomeEvents() {
   bindStories(newsContext);
   bindBirthday(newsContext);
   bindRegulars(newsContext);
+  bindClassCards(newsContext, () => openShareCard(newsContext), myStatus() === 'confirmed');
   const helloBtn = document.getElementById('helloAccount');
   if (helloBtn) helloBtn.onclick = openAccountModal;
   bindBadgeRow(badgeContext);
@@ -3348,7 +3351,7 @@ function renderStoriesAndChat() {
       `
           : ''
       }
-      ${storiesSubTab === 'photos' ? renderPhotoCorner(photoApp) : ''}
+      ${storiesSubTab === 'photos' ? renderClassCards(newsContext()) + renderPhotoCorner(photoApp) : ''}
       ${
         storiesSubTab === 'global_chat'
           ? `
@@ -3490,6 +3493,7 @@ function bindStoriesEvents() {
   };
 
   if (storiesSubTab === 'photos') {
+    bindClassCards(newsContext, () => openShareCard(newsContext), myStatus() === 'confirmed');
     bindPhotoCorner(photoApp);
   } else if (storiesSubTab === 'stories') {
     document.querySelectorAll('[data-story-room]').forEach((b) => {

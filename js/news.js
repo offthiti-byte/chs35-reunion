@@ -9,6 +9,7 @@
 import { isShop, visibleShops } from './shops.js';
 
 import { avatarOf, avatarStageSvg, realPhoto } from './avatars.js';
+import { newCards } from './class-cards.js';
 import { REACTIONS, countOf, loadReactions, react, scatter } from './reactions.js';
 import { collectWishes, fireworks, openWall, wishButton, wishSeason, wishSky, wishTitle } from './newyear.js';
 
@@ -53,6 +54,7 @@ const SOURCES = [
     list: (c) => c.state.stories.filter((s) => !s.questionId && !s.replyTo && (!Number(s.roomId) || c.canAccessRoom(s.roomId))),
     text: (s) => `${s.title} โดย ${s.authorName}`, tab: 'stories', view: { stories: 'stories' }
   },
+  { kind: 'card', icon: '💌', label: 'การ์ดใหม่', list: (c) => newCards(c), text: (x) => `${x.owner.nickname} โพสต์การ์ด “ฉันคือ ฉ.ส. 35”`, tab: 'stories', view: { stories: 'photos' } },
   // แชทไหลเร็ว จึงขึ้นเฉพาะข้อความล่าสุด
   { kind: 'chat', icon: '💬', label: 'แชทรวม', list: (c) => c.state.globalChat.slice(-1), text: (m) => `${m.authorName}: ${m.content || 'ส่งข้อความใหม่'}`, tab: 'stories', view: { stories: 'global_chat' } },
   { kind: 'health', icon: '🌿', label: 'วัยเรา คุยกันได้', list: (c) => c.state.healthQA, text: (q) => q.question, tab: 'stories', view: { stories: 'health_qa' } },
