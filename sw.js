@@ -13,6 +13,8 @@ const STATIC_ASSETS = [
   './js/activities.js',
   './js/vendor/qrcode.js',
   './js/store.js',
+  './js/songs.js',
+  './js/photos.js',
   './js/lost-room.js',
   './js/app.js?v=18',
   './public/images/chslogo.png',
