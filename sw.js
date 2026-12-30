@@ -1,11 +1,13 @@
-const CACHE_NAME = 'chs35-pwa-v1';
+const CACHE_NAME = 'chs35-pwa-v2';
 const STATIC_ASSETS = [
   './',
   './index.html',
+  './demo-guide.html',
   './manifest.webmanifest',
   './css/styles.css',
   './js/promptpay.js',
   './js/image-utils.js',
+  './js/room-avatars.js',
   './js/data.js',
   './js/store.js',
   './js/app.js',
