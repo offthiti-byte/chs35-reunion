@@ -4794,7 +4794,11 @@ function openRemoveConfirmModal(ids, fromList = false) {
   `);
   const word = document.getElementById('rmWord');
   const go = document.getElementById('rmGo');
-  word.oninput = () => (go.disabled = word.value.trim() !== 'ลบ');
+  go.style.opacity = '0.4';
+  word.oninput = () => {
+    go.disabled = word.value.trim() !== 'ลบ';
+    go.style.opacity = go.disabled ? '0.4' : '1';
+  };
   document.getElementById('rmBack').onclick = () => (fromList ? openRemoveListModal(ids) : closeModal());
   go.onclick = async () => {
     const withPosts = document.getElementById('rmPosts').checked;
