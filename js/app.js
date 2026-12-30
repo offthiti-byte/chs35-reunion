@@ -1665,6 +1665,7 @@ function newsContext() {
         const el = [...document.querySelectorAll('#appMain button, #appMain form')].find(
           (x) => !x.dataset.newsId && Object.values(x.dataset).includes(id)
         );
+        for (let d = el?.closest('details'); d; d = d.parentElement.closest('details')) d.open = true;
         const card = el?.closest('article, .card');
         if (!card) return;
         card.style.scrollMarginTop = '130px';
@@ -1841,7 +1842,7 @@ function renderHome() {
       </div>
 
 `,
-    help: `      <div class="card card-warm" style="padding:16px;margin-bottom:20px;">
+    first: `      <div class="card card-warm" style="padding:16px;margin-bottom:20px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
           <div>
             <h3 style="font-size:1.15rem;margin-bottom:2px;">เพิ่งเข้ามาครั้งแรก?</h3>
@@ -1854,8 +1855,8 @@ function renderHome() {
           </div>
         </div>
       </div>
-
-      ${
+    `,
+    help: `${
         window.self === window.top
           ? `
         <div class="card card-navy" style="padding:18px;margin-bottom:18px;">
@@ -1903,6 +1904,7 @@ function renderHome() {
   return `
     <section class="view-section">
       ${renderHello({ me, status: myStatus(), room: getRoomCode(state, me.roomId), esc })}
+      ${myStatus() === 'guest' ? folded.first : ''}
       ${renderBirthdayStage(newsContext())}
       ${renderNews(newsContext())}
       ${renderQuickTiles()}
@@ -2073,7 +2075,7 @@ function renderHome() {
         ${fold({ id: 'sec-map', ico: 'pin', tone: '#047857', title: 'เพื่อนอยู่จังหวัดไหน', sub: `ตอนนี้มี ${dash.provinces.length} จังหวัด`, body: renderRegionalDistributionCard(dash) })}
         ${fold({ id: 'sec-plan', ico: 'calendar', tone: '#6D28D9', title: 'ปฏิทินกิจกรรม', sub: 'จากวันนี้ถึงวันเลี้ยงรุ่น', body: renderActivityPlan() })}
         ${fold({ id: 'sec-meet', ico: 'video', tone: '#0E7490', title: 'นัดคุยผ่าน Google Meet', sub: 'ประชุมงาน และทักทายเพื่อนต่างแดน', body: folded.meet })}
-        ${fold({ id: 'sec-demo', ico: 'play', tone: '#C8193C', title: 'วิธีใช้แอพ', sub: 'คลิปสอนใช้ และติดตั้งบนมือถือ', body: folded.help })}
+        ${fold({ id: 'sec-demo', ico: 'play', tone: '#C8193C', title: 'วิธีใช้แอพ', sub: 'คลิปสอนใช้ และติดตั้งบนมือถือ', body: (myStatus() === 'guest' ? '' : folded.first) + folded.help })}
       </div>
     </section>
   `;
