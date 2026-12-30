@@ -1,0 +1,4855 @@
+/**
+ * ฉ.ส. 35 — Main Interactive Application Engine (V2: Blue-White-Red Edition)
+ * Features:
+ *  - Global Breaking Broadcast Banner visible on ALL pages & rooms + 1-click 12-room share
+ *  - Custom Official Logo Support (uploadable directly by Class President)
+ *  - Executive 12-Room Summary Dashboard (member counts per room, top room, active polls, provinces)
+ *  - 12-Room Hub (ม.6.1–ม.6.12): Direct "Add Member to This Room", LINE Group link + QR, Room Lounge Chat, 3D Flip Yearbook
+ *  - Room Stories (Polaroid + Photo <150KB + Reactions) & Whole-Class Group Chat (แชทรวมทั้งรุ่น)
+ *  - Scheduled Visual Polls (Photo + Description "ดีอย่างไร" + Video Link + Open/Close Date-Time + Friend Suggestions)
+ *  - Multi-Year RSVP + Genuine PromptPay QR + Slip Upload + E-Ticket + Google Calendar & .ics + Retirement Travel Club
+ *  - President Super Admin & Co-Room-Reps Console + Future-Ready Merch Toggle (OFF by default)
+ */
+
+import { REMINDER_TIMELINE, THAI_REGIONS } from './data.js';
+import { renderRoomStudentAvatarSvg } from './room-avatars.js';
+import {
+  loadState,
+  saveState,
+  resetDemoState,
+  pruneOldChats,
+  loadCloudConfig,
+  saveCloudConfig,
+  pullStateFromCloud,
+  pushStateToCloud,
+  getActiveProfile,
+  getActiveEvent,
+  isPresident,
+  canManageRoom,
+  canAccessRoom,
+  getRoomAccessRequest,
+  getRoomCode,
+  getRoomReps,
+  getRegistrationFor,
+  getRoomSummary,
+  getPollScheduleState,
+  formatThaiDateTime,
+  getClassDashboardStats,
+  buildLineRoomSummaryText,
+  exportReportCsv
+} from './store.js';
+import { generatePromptPayPayload, renderQrSvg, downloadPromptPayQrImage } from './promptpay.js';
+import {
+  compressImageFile,
+  hashStringSha256,
+  downloadETicketPng,
+  buildGoogleCalendarUrl,
+  downloadIcsCalendarFile,
+  buildReminderEmail
+} from './image-utils.js';
+
+let state = loadState();
+let currentTab = 'home';
+let selectedRoomFilter = 1;
+let yearbookSearch = '';
+let storiesSubTab = 'stories'; // 'stories' | 'global_chat'
+let storyRoomFilter = 'all';
+let registerSubTab = 'rsvp'; // 'rsvp' | 'travel'
+let careFilter = 'all';
+let adminRoomFilter = 'all';
+let showAllFeelings = false;
+let showAllAnnouncements = false;
+let countdownInterval = null;
+let activeRecorder = null;
+let activeMicStream = null;
+let voiceTimerInterval = null;
+
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+
+// ============================================================================
+// Core Helpers
+// ============================================================================
+
+function esc(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+const THAI_BANKS = [
+  'ธนาคารกรุงไทย (KTB)',
+  'ธนาคารกสิกรไทย (KBANK)',
+  'ธนาคารไทยพาณิชย์ (SCB)',
+  'ธนาคารกรุงเทพ (BBL)',
+  'ธนาคารกรุงศรีอยุธยา (BAY)',
+  'ธนาคารออมสิน (GSB)',
+  'ธนาคารทหารไทยธนชาต (ttb)',
+  'ธนาคารเพื่อการเกษตรและสหกรณ์ฯ (ธ.ก.ส.)'
+];
+
+function renderPaymentAttachmentBox(payInfo, title = 'โอนเงิน ฉ.ส. 35', uid = 'pay') {
+  if (!payInfo || (!payInfo.accountNo && !payInfo.promptpayId && !payInfo.qrImageUrl)) return '';
+  const payload = payInfo.promptpayId ? generatePromptPayPayload(payInfo.promptpayId, Number(payInfo.amount || 0)) : '';
+  return `
+    <div class="payment-attach-box">
+      <div style="text-align:center;">
+        ${
+          payInfo.qrImageUrl
+            ? `<img src="${payInfo.qrImageUrl}" alt="QR โอนเงิน" style="width:128px;height:128px;object-fit:contain;border-radius:10px;border:1.5px solid var(--border);background:#FFF;" />`
+            : payload
+            ? `<div style="width:128px;height:128px;padding:6px;border-radius:10px;border:1.5px solid var(--coral);background:#FFF;">${renderQrSvg(payload, 3, 2)}</div>`
+            : ''
+        }
+      </div>
+      <div>
+        <span class="badge-soft badge-coral" style="margin-bottom:6px;">💳 ช่องทางโอนเงิน ${payInfo.amount ? `• ${Number(payInfo.amount).toLocaleString('th-TH')} บาท` : ''}</span>
+        <div style="font-weight:700;color:var(--navy);font-size:0.98rem;">🏦 ${esc(payInfo.bankName || 'พร้อมเพย์')}</div>
+        <div style="font-size:0.92rem;color:var(--ink);">👤 <strong>ชื่อบัญชี:</strong> ${esc(payInfo.accountHolder || '-')}</div>
+        ${payInfo.accountNo ? `<div style="font-size:1.02rem;color:var(--coral);font-weight:700;letter-spacing:0.02em;">🔢 เลขบัญชี: ${esc(payInfo.accountNo)}</div>` : ''}
+        ${payInfo.promptpayId ? `<div style="font-size:0.86rem;color:var(--ink-muted);">📱 พร้อมเพย์: ${esc(payInfo.promptpayId)}</div>` : ''}
+        <div class="btn-row" style="margin-top:8px;gap:6px;">
+          ${payInfo.accountNo ? `<button type="button" class="btn btn-navy btn-sm" data-copy-acct="${esc(payInfo.accountNo)}" style="min-height:36px;padding:4px 10px;">📋 คัดลอกเลขบัญชี</button>` : ''}
+          ${payInfo.promptpayId ? `<button type="button" class="btn btn-outline btn-sm" data-dl-attach-qr="${esc(uid)}" data-qr-pp="${esc(payInfo.promptpayId)}" data-qr-name="${esc(payInfo.accountHolder || '')}" data-qr-bank="${esc(payInfo.bankName || '')}" data-qr-acct="${esc(payInfo.accountNo || '')}" data-qr-amt="${Number(payInfo.amount || 0)}" data-qr-title="${esc(title)}" style="min-height:36px;padding:4px 10px;">💾 บันทึก QR</button>` : ''}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function bindPaymentAttachmentButtons() {
+  document.querySelectorAll('[data-copy-acct]').forEach((btn) => {
+    btn.onclick = () => copyText(btn.dataset.copyAcct, `คัดลอกเลขบัญชี ${btn.dataset.copyAcct} แล้ว นำไปวางในแอปธนาคารได้เลย!`);
+  });
+  document.querySelectorAll('[data-dl-attach-qr]').forEach((btn) => {
+    btn.onclick = () => {
+      downloadPromptPayQrImage({
+        target: btn.dataset.qrPp,
+        accountName: btn.dataset.qrName,
+        bankName: btn.dataset.qrBank,
+        accountNo: btn.dataset.qrAcct,
+        amount: Number(btn.dataset.qrAmt || 0),
+        eventTitle: btn.dataset.qrTitle
+      });
+      showToast('บันทึกรูป QR พร้อมชื่อบัญชีและเลขบัญชีแล้ว!');
+    };
+  });
+}
+
+function buildProvinceSelectOptions(selectedProvince = 'พิษณุโลก') {
+  const clean = String(selectedProvince || 'พิษณุโลก').trim();
+  return THAI_REGIONS.map(
+    (reg) => `
+      <optgroup label="${esc(reg.name)}">
+        ${reg.provinces
+          .map((pv) => `<option value="${esc(pv)}" ${pv === clean ? 'selected' : ''}>${esc(pv)}</option>`)
+          .join('')}
+      </optgroup>`
+  ).join('');
+}
+
+function renderRegionalDistributionCard(dash) {
+  return `
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+        <div>
+          <h3 style="font-size:1.15rem;">🗺️ สมาชิก ฉ.ส. 35 แยกตามภูมิภาค &amp; จังหวัด (วางแผนเลี้ยงรุ่นสัญจร / ทริปเจ้าบ้าน)</h3>
+          <p style="font-size:0.86rem;color:var(--ink-muted);margin:0;">แตะชื่อจังหวัดเพื่อดูรายชื่อเพื่อนที่อยู่จังหวัดนั้น — เหมาะมากสำหรับวางแผนจัดเลี้ยงรุ่นต่างจังหวัดหรือทัวร์ท่องเที่ยววัยเก๋า!</p>
+        </div>
+        <span class="badge-soft badge-navy">${dash.provinces.length} จังหวัด</span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:12px;">
+        ${dash.regions
+          .map(
+            (reg) => `
+          <div style="background:var(--cream);border:1px solid var(--border);border-radius:14px;padding:12px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <strong style="color:var(--navy);font-family:var(--font-display);font-size:0.95rem;">${esc(reg.name)}</strong>
+              <span class="badge-soft ${reg.total > 0 ? 'badge-coral' : ''}" style="font-size:0.76rem;">${reg.total} คน</span>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;">
+              ${
+                reg.provinces.length
+                  ? reg.provinces
+                      .map(
+                        (pv) => `<button type="button" class="province-pill" data-find-prov="${esc(pv.name)}" style="padding:5px 10px;font-size:0.82rem;cursor:pointer;">${esc(pv.name)} <strong>(${pv.count})</strong></button>`
+                      )
+                      .join('')
+                  : '<span style="font-size:0.8rem;color:var(--ink-muted);">ยังไม่มีสมาชิกในภาคนี้</span>'
+              }
+            </div>
+          </div>`
+          )
+          .join('')}
+      </div>
+    </div>
+  `;
+}
+
+function getLogoSrc() {
+  return state.customLogoDataUrl || './public/images/chslogo.png';
+}
+
+function syncHeaderLogo() {
+  const img = document.getElementById('headerLogoImg');
+  if (img) img.src = getLogoSrc();
+}
+
+function persist() {
+  saveState(state);
+  pushStateToCloud(state);
+}
+
+function showToast(msg) {
+  const root = document.getElementById('toastRoot');
+  if (!root) return;
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  root.appendChild(el);
+  setTimeout(() => {
+    el.style.opacity = '0';
+    setTimeout(() => el.remove(), 220);
+  }, 3200);
+}
+
+function celebrateBlossoms() {
+  const icons = ['🌸', '❤️', '✨', '🤍'];
+  for (let i = 0; i < 16; i++) {
+    const p = document.createElement('span');
+    p.className = 'petal';
+    p.textContent = icons[i % icons.length];
+    p.style.left = `${Math.random() * 96 + 2}%`;
+    p.style.animationDelay = `${Math.random() * 0.7}s`;
+    p.style.animationDuration = `${2.4 + Math.random() * 1.4}s`;
+    document.body.appendChild(p);
+    setTimeout(() => p.remove(), 4000);
+  }
+}
+
+async function copyText(text, successMsg = 'คัดลอกเรียบร้อยแล้ว!') {
+  try {
+    await navigator.clipboard.writeText(text);
+    showToast(successMsg);
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+    showToast(successMsg);
+  }
+}
+
+function openModal(html) {
+  const root = document.getElementById('modalRoot');
+  root.innerHTML = `<div class="modal-backdrop" id="modalBackdrop"><div class="modal-sheet">${html}</div></div>`;
+  document.getElementById('modalBackdrop').addEventListener('click', (e) => {
+    if (e.target.id === 'modalBackdrop') closeModal();
+  });
+}
+
+function closeModal() {
+  document.getElementById('modalRoot').innerHTML = '';
+}
+
+function applyFontScale() {
+  document.documentElement.setAttribute('data-font-scale', String(state.fontScale ?? 1));
+}
+
+function applyTheme() {
+  const theme = state.theme || 'aurora';
+  document.documentElement.setAttribute('data-theme', theme);
+  if (state.customAccent) {
+    document.documentElement.style.setProperty('--coral', state.customAccent);
+    document.documentElement.style.setProperty('--gold', state.customAccent);
+  } else {
+    document.documentElement.style.removeProperty('--coral');
+    document.documentElement.style.removeProperty('--gold');
+  }
+}
+
+function spawnHeartBurst(ev, emoji = '❤️') {
+  const x = ev?.clientX || window.innerWidth / 2;
+  const y = ev?.clientY || window.innerHeight / 2;
+  for (let i = 0; i < 4; i++) {
+    const el = document.createElement('span');
+    el.className = 'heart-burst';
+    el.textContent = i === 1 ? '✨' : emoji;
+    el.style.left = `${x + (Math.random() * 44 - 22)}px`;
+    el.style.top = `${y - 8}px`;
+    el.style.animationDelay = `${i * 0.08}s`;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 1200);
+  }
+}
+
+function openThemeSwitcherModal() {
+  const themes = [
+    {
+      id: 'aurora',
+      name: '🔮 Aurora Luxury (แนะนำ — เจนซีถูกใจ เจนเอ็กซ์อ่านชัด)',
+      desc: 'หัวเว็บดำ-น้ำเงิน-ม่วงกระจกหรู + พื้นขาวสะอาด + ไฮไลท์แดงสด',
+      swatches: ['#090D1F', '#122966', '#6D28D9', '#E11D48', '#FFFFFF']
+    },
+    {
+      id: 'midnight',
+      name: '🟣 Midnight Violet & Black (โหมดมืดหรู ม่วง-ดำ-แดง)',
+      desc: 'ธีมมืดสไตล์วัยรุ่น Gen Z พื้นดำอมม่วง การ์ดกำมะหยี่ ตัวอักษรขาวคมชัด',
+      swatches: ['#0C0D18', '#141628', '#7C3AED', '#F43F5E', '#F3F4FA']
+    },
+    {
+      id: 'noir',
+      name: '🖤 Obsidian Gala (ดำหรู-ขาว-แดง-ทอง งานกาล่า 5 ดาว)',
+      desc: 'หัวเว็บดำขลับตัดขาว-แดง-ทอง สง่างามระดับบัตรเชิญโรงแรมหรู',
+      swatches: ['#07080C', '#151824', '#DC2626', '#D4AF37', '#FFFFFF']
+    },
+    {
+      id: 'royal',
+      name: '💙 Royal CHS Classic (น้ำเงิน-ขาว-ไฮไลท์แดงคลาสสิก)',
+      desc: 'สีประจำโรงเรียนเฉลิมขวัญสตรี คมชัด ภูมิฐาน อ่านง่ายสุดๆ',
+      swatches: ['#123370', '#1E4A99', '#D62828', '#F6F8FC', '#FFFFFF']
+    }
+  ];
+
+  openModal(`
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <h3>🎨 เปลี่ยนสไตล์และโทนสีเพจ ฉ.ส. 35</h3>
+      <button class="icon-circle-btn" id="closeThemeModal">✕</button>
+    </div>
+    <p style="font-size:0.88rem;color:var(--ink-muted);">เลือกสไตล์ที่ถูกใจได้เลย ทั้งแนว <strong>หรูหรา Gen Z (ม่วง-ดำ-น้ำเงิน-แดง)</strong> หรือ <strong>คลาสสิก ฉ.ส.</strong> เปลี่ยนสีได้ทันที!</p>
+    <div style="display:flex;flex-direction:column;gap:10px;margin:12px 0;">
+      ${themes
+        .map(
+          (t) => `
+        <button type="button" class="card" data-pick-theme="${t.id}"
+          style="text-align:left;margin:0;padding:14px;cursor:pointer;border:${(state.theme || 'aurora') === t.id ? '2.5px solid var(--coral)' : '1.5px solid var(--border)'};">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <strong style="color:var(--navy);">${t.name}</strong>
+            ${(state.theme || 'aurora') === t.id ? '<span class="badge-soft badge-coral">ใช้อยู่</span>' : ''}
+          </div>
+          <div style="font-size:0.84rem;color:var(--ink-muted);margin:4px 0 8px;">${t.desc}</div>
+          <div style="display:flex;gap:6px;">
+            ${t.swatches.map((hex) => `<span style="width:24px;height:24px;border-radius:50%;background:${hex};border:1.5px solid rgba(128,128,128,0.35);display:inline-block;"></span>`).join('')}
+          </div>
+        </button>`
+        )
+        .join('')}
+    </div>
+    <div class="toggle-row" style="margin-top:10px;flex-wrap:wrap;">
+      <div>
+        <strong style="color:var(--navy);">✨ ปรับสีไฮไลท์ปุ่มเอง (Custom Accent)</strong>
+        <div style="font-size:0.8rem;color:var(--ink-muted);">ลองเลือกสีแดง ม่วง บานเย็น หรือทองตามชอบ</div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <input type="color" id="customAccentInput" value="${state.customAccent || '#E11D48'}" style="width:44px;height:38px;border:none;border-radius:8px;cursor:pointer;" />
+        <button type="button" class="btn btn-outline btn-sm" id="resetAccentBtn" style="min-height:36px;">รีเซ็ตสีปุ่ม</button>
+      </div>
+    </div>
+  `);
+
+  document.getElementById('closeThemeModal').onclick = closeModal;
+  document.querySelectorAll('[data-pick-theme]').forEach((b) => {
+    b.onclick = () => {
+      state.theme = b.dataset.pickTheme;
+      state.customAccent = '';
+      persist();
+      applyTheme();
+      closeModal();
+      showToast('เปลี่ยนธีมสีเพจเรียบร้อยแล้ว! ✨');
+    };
+  });
+  document.getElementById('customAccentInput').oninput = (e) => {
+    state.customAccent = e.target.value;
+    persist();
+    applyTheme();
+  };
+  document.getElementById('resetAccentBtn').onclick = () => {
+    state.customAccent = '';
+    persist();
+    applyTheme();
+    showToast('รีเซ็ตสีไฮไลท์กลับตามธีมแล้ว');
+  };
+}
+
+function updateHeaderRoleBadge() {
+  const me = getActiveProfile(state);
+  const btn = document.getElementById('roleSwitchBtn');
+  if (!btn || !me) return;
+  if (me.role === 'president') {
+    btn.textContent = `👑 ${me.nickname}`;
+  } else if (me.role === 'room_rep') {
+    btn.textContent = `🤝 ตัวแทน ${getRoomCode(state, me.roomId)}`;
+  } else {
+    btn.textContent = `🎓 ${me.nickname} (${getRoomCode(state, me.roomId)})`;
+  }
+}
+
+function setTab(tabName) {
+  currentTab = tabName;
+  document.querySelectorAll('[data-tab]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.tab === tabName);
+  });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  render();
+
+  // Pull latest shared class state from Supabase Cloud so all 12 rooms stay synced across phones!
+  pullStateFromCloud().then((remote) => {
+    if (remote && Array.isArray(remote.profiles) && remote.profiles.length > 0) {
+      state = {
+        ...state,
+        ...remote,
+        activeProfileId: state.activeProfileId,
+        fontScale: state.fontScale,
+        theme: state.theme,
+        customAccent: state.customAccent
+      };
+      pruneOldChats(state, false);
+      saveState(state);
+      applyTheme();
+      syncHeaderLogo();
+      updateHeaderRoleBadge();
+      render();
+    } else {
+      // Seed initial state to Cloud on first run
+      pushStateToCloud(state);
+    }
+  });
+}
+
+// ============================================================================
+// Global Breaking Broadcast Banner (Visible on ALL tabs & ALL 12 rooms)
+// ============================================================================
+
+function renderGlobalBroadcast() {
+  const bar = document.getElementById('globalBroadcastBar');
+  if (!bar) return;
+  const bc = state.globalBroadcast;
+  if (!bc || !bc.isActive) {
+    bar.innerHTML = '';
+    return;
+  }
+  bar.innerHTML = `
+    <div class="broadcast-bar" id="openBroadcastModalBtn" role="button" tabindex="0">
+      <div class="broadcast-inner">
+        <div class="broadcast-text">${esc(bc.headline)}</div>
+        <span style="font-size:0.8rem;background:rgba(255,255,255,0.2);padding:4px 10px;border-radius:999px;white-space:nowrap;">
+          อ่านรายละเอียด &amp; แชร์ 12 ห้อง ›
+        </span>
+      </div>
+    </div>
+  `;
+  document.getElementById('openBroadcastModalBtn').onclick = () => {
+    const shareMsg = `📣 ประกาศกลาง ฉ.ส. 35 (ถึงเพื่อนทั้ง 12 ห้อง ม.6.1–ม.6.12)\n${bc.headline}\n\n${bc.detail}\n\n👉 เปิดเว็บแอป ฉ.ส. 35: ${location.href.split('#')[0]}`;
+    openModal(`
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <span class="badge-gold">📣 ประกาศประชาสัมพันธ์กลาง (เห็นครบทุกกลุ่ม)</span>
+        <button class="icon-circle-btn" id="closeBcModal">✕</button>
+      </div>
+      <h3 style="font-size:1.25rem;margin-bottom:8px;">${esc(bc.headline)}</h3>
+      <p style="font-size:0.84rem;color:var(--ink-muted);">${esc(bc.updatedAt)}</p>
+      <div class="card card-warm" style="margin:12px 0;">
+        <p style="margin:0;white-space:pre-line;">${esc(bc.detail)}</p>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-line btn-sm" id="copyBcShareBtn">📋 คัดลอกประกาศส่ง LINE 12 ห้อง / Facebook</button>
+        ${isPresident(getActiveProfile(state)) ? '<button class="btn btn-primary btn-sm" id="emailBcAllBtn">👑📧 ส่งอีเมลประกาศนี้ถึงผู้ลงทะเบียน</button>' : ''}
+        <button class="btn btn-navy btn-sm" id="doneBcModal">รับทราบ</button>
+      </div>
+    `);
+    document.getElementById('closeBcModal').onclick = closeModal;
+    document.getElementById('doneBcModal').onclick = closeModal;
+    document.getElementById('copyBcShareBtn').onclick = () =>
+      copyText(shareMsg, 'คัดลอกข้อความประกาศพร้อมส่งลง LINE ทั้ง 12 ห้องและ Facebook แล้ว!');
+    const emailBcBtn = document.getElementById('emailBcAllBtn');
+    if (emailBcBtn) {
+      emailBcBtn.onclick = () => openAnnouncementEmailModal({ title: bc.headline, body: bc.detail, paymentInfo: null });
+    }
+  };
+}
+
+// ============================================================================
+// Role Switcher Modal
+// ============================================================================
+
+function openRoleSwitcherModal() {
+  const me = getActiveProfile(state);
+  const sampleAccounts = [
+    state.profiles.find((p) => p.role === 'president'),
+    state.profiles.find((p) => p.id === 'p-102'),
+    state.profiles.find((p) => p.id === 'p-501'),
+    state.profiles.find((p) => p.id === 'p-103')
+  ].filter(Boolean);
+
+  openModal(`
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <h3>🎭 สลับมุมมองบทบาท (ทดสอบสิทธิ์)</h3>
+      <button class="icon-circle-btn" id="closeRoleModal">✕</button>
+    </div>
+    <p style="color:var(--ink-muted);font-size:0.9rem;">
+      ในโหมดทดลองคุณสามารถสลับดูมุมมองของ <strong>ประธานรุ่น</strong>, <strong>ตัวแทนห้อง</strong> และ <strong>เพื่อนร่วมรุ่น</strong> (รวมถึงทดสอบว่ายอดเงินรวมถูกซ่อนจากคนทั่วไปตามที่ตั้งค่าไว้) ได้ทันทีครับ:
+    </p>
+    <div style="display:flex;flex-direction:column;gap:10px;margin:14px 0;">
+      ${sampleAccounts
+        .map((acc) => {
+          const roleLabel =
+            acc.role === 'president'
+              ? '👑 ประธานรุ่น (Super Admin — จัดการทุกห้อง เปลี่ยนโลโก้ ประกาศข่าว ตั้งเวลาปิดโหวต เห็นยอดเงิน)'
+              : acc.role === 'room_rep'
+              ? `🤝 ตัวแทนห้อง ${getRoomCode(state, acc.roomId)} (ดูแลห้องตน เพิ่มสมาชิก/ลิงก์ LINE เห็นยอดเงินห้อง)`
+              : `🎓 เพื่อนร่วมรุ่น ${getRoomCode(state, acc.roomId)} (เพิ่มตัวเองเข้าห้อง โหวต เสนอร้าน โพสต์เรื่องเล่า)`;
+          const isMe = acc.id === me.id;
+          return `
+            <button type="button" class="card" data-switch-profile="${acc.id}"
+              style="text-align:left;cursor:pointer;margin:0;padding:14px;border:${isMe ? '2px solid var(--coral)' : '1.5px solid var(--border)'};background:${isMe ? '#FFF6F6' : '#FFF'};">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                <strong style="color:var(--navy);">${esc(acc.nickname)} — ${esc(acc.currentName || acc.maidenName)}</strong>
+                ${isMe ? '<span class="badge-soft badge-coral">กำลังใช้งาน</span>' : ''}
+              </div>
+              <div style="font-size:0.84rem;color:var(--ink-muted);margin-top:4px;">${roleLabel}</div>
+            </button>
+          `;
+        })
+        .join('')}
+    </div>
+    <div class="btn-row" style="justify-content:space-between;margin-top:16px;">
+      <button type="button" class="btn btn-outline btn-sm" id="resetDemoBtn">🔄 รีเซ็ตข้อมูลตัวอย่าง</button>
+      <button type="button" class="btn btn-navy btn-sm" id="doneRoleModal">ปิดหน้าต่าง</button>
+    </div>
+  `);
+
+  document.getElementById('closeRoleModal').onclick = closeModal;
+  document.getElementById('doneRoleModal').onclick = closeModal;
+  document.getElementById('resetDemoBtn').onclick = () => {
+    state = resetDemoState();
+    applyFontScale();
+    syncHeaderLogo();
+    updateHeaderRoleBadge();
+    closeModal();
+    render();
+    showToast('รีเซ็ตข้อมูลตัวอย่าง ฉ.ส. 35 เรียบร้อยแล้ว');
+  };
+  document.querySelectorAll('[data-switch-profile]').forEach((btn) => {
+    btn.onclick = () => {
+      state.activeProfileId = btn.dataset.switchProfile;
+      persist();
+      updateHeaderRoleBadge();
+      closeModal();
+      render();
+      showToast(`สลับเป็นบัญชี “${getActiveProfile(state).nickname}” แล้ว`);
+    };
+  });
+}
+
+// ============================================================================
+// TAB 1: HOME & CLASS EXECUTIVE DASHBOARD (12 Rooms Stats + Active Polls + PR)
+// ============================================================================
+
+function renderHome() {
+  const me = getActiveProfile(state);
+  const event = getActiveEvent(state);
+  const dash = getClassDashboardStats(state);
+  const canSeeMoney = isPresident(me) || me.role === 'room_rep';
+  const maxMembersInRoom = Math.max(1, ...dash.roomRows.map((r) => r.totalProfiles));
+  const roomsWithLine = state.rooms.filter((r) => Boolean(r.lineGroupUrl)).length;
+
+  return `
+    <section class="view-section">
+      <!-- IG-Style 12-Room Story Rings with Cute Animated High-School Girl Avatars -->
+      <div class="story-rings-strip" aria-label="ทางลัดเข้าห้อง ม.6.1 ถึง ม.6.12">
+        ${dash.roomRows
+          .map((r) => {
+            const unlocked = canAccessRoom(state, me, r.room.id);
+            return `
+          <button type="button" class="story-ring-item" data-open-room="${r.room.id}">
+            <div class="story-ring-outer" style="width:70px;height:70px;">
+              <div class="story-ring-inner" style="overflow:hidden;padding:0;">
+                ${renderRoomStudentAvatarSvg(r.room.id, 64)}
+              </div>
+              <span class="story-ring-count">${r.totalProfiles}</span>
+            </div>
+            <span style="font-family:var(--font-display);font-size:0.76rem;font-weight:700;">${unlocked ? '' : '🔒 '}${r.room.code}</span>
+          </button>`;
+          })
+          .join('')}
+      </div>
+
+      <!-- Swipeable Hero Carousel -->
+      <div class="swipe-wrapper">
+        <div class="swipe-track" id="homeSwipeTrack">
+          <!-- Slide 1: Official Logo + Reunion Hero -->
+          <article class="swipe-slide hero-slide" style="background-image:url('./public/images/hero-chs35.jpg');">
+            <div class="hero-slide-content">
+              <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
+                <img src="${getLogoSrc()}" alt="ตราโรงเรียนเฉลิมขวัญสตรี ฉ.ส. 35" style="width:62px;height:62px;border-radius:50%;border:2.5px solid #FFF;background:#FFF;object-fit:contain;padding:2px;box-shadow:0 4px 14px rgba(0,0,0,0.35);" />
+                <div>
+                  <span class="badge-gold" style="margin:0;">🌸 ฉ.ส. 35 • งานเลี้ยงรุ่นปี ${event.buddhistYear}</span>
+                  <div style="font-size:0.82rem;color:#DCE7FF;margin-top:3px;">โรงเรียนเฉลิมขวัญสตรี รุ่นปี 2535 (ม.6.1–ม.6.12)</div>
+                </div>
+              </div>
+              <h1 style="font-size:1.52rem;margin-bottom:6px;">${esc(event.title)}</h1>
+              <p style="color:#EBF2FF;font-size:0.92rem;margin-bottom:8px;">
+                📅 ${esc(event.displayDate)}<br/>
+                📍 ${esc(event.venueName)}<br/>
+                👗 ธีมงาน: ${esc(event.themeName)} • ⏰ ปิดโอน: ${esc(event.paymentDeadlineDisplay || '-')}
+              </p>
+              <div class="countdown-grid" id="countdownGrid">
+                <div class="countdown-box"><div class="countdown-num" id="cdDays">--</div><div class="countdown-lbl">วัน</div></div>
+                <div class="countdown-box"><div class="countdown-num" id="cdHours">--</div><div class="countdown-lbl">ชั่วโมง</div></div>
+                <div class="countdown-box"><div class="countdown-num" id="cdMins">--</div><div class="countdown-lbl">นาที</div></div>
+                <div class="countdown-box"><div class="countdown-num" id="cdSecs">--</div><div class="countdown-lbl">วินาที</div></div>
+              </div>
+              <div class="btn-row">
+                <button class="btn btn-primary" data-jump-tab="register">🎟️ ลงทะเบียน &amp; โอนล่วงหน้า</button>
+                <button class="btn btn-gold" id="homeAddCalBtn">📅 เพิ่มลงปฏิทินเตือนนัด</button>
+              </div>
+            </div>
+          </article>
+
+          <!-- Slide 2: 12-Room Yearbook & Room LINE Hub -->
+          <article class="swipe-slide hero-slide" style="background-image:url('./public/images/yearbook-scrapbook.jpg');">
+            <div class="hero-slide-content">
+              <span class="badge-gold">📖 หนังสือรุ่น 12 ห้อง &amp; เพิ่มสมาชิกเข้าห้อง</span>
+              <h2 style="font-size:1.45rem;margin-bottom:8px;">รวมตัวเพื่อน ม.6.1–ม.6.12 แบบเป็นกันเอง</h2>
+              <p style="color:#FFFFFF;font-size:0.94rem;margin-bottom:14px;">
+                แต่ละห้องเพิ่มสมาชิกเข้าห้องตัวเองได้ทันที แตะพลิกการ์ดดูรูป <strong>2535 ↔ วันนี้</strong> กดเข้ากลุ่ม LINE ห้อง และคุยกันในกระดานห้องได้เลย!
+              </p>
+              <div class="btn-row">
+                <button class="btn btn-primary" data-jump-tab="yearbook">📖 เปิด 12 ห้อง &amp; เพิ่มสมาชิก</button>
+                <button class="btn btn-gold" data-jump-tab="stories">💬 อ่านเรื่องเล่า &amp; แชทรวม</button>
+              </div>
+            </div>
+          </article>
+
+          <!-- Slide 3: Visual Polls & Retirement Travel -->
+          <article class="swipe-slide card-navy" style="padding:26px 24px;display:flex;flex-direction:column;justify-content:space-between;min-height:360px;">
+            <div>
+              <span class="badge-gold">🗳️ โหวตเห็นภาพ-ดูวิดีโอ &amp; ✈️ เที่ยววัยเก๋า</span>
+              <h2 style="font-size:1.46rem;margin:8px 0 10px;">โหวตร้านเลี้ยงรุ่นพร้อมภาพ/รีวิว และชวนกันเที่ยวหลังเกษียณ!</h2>
+              <p style="color:rgba(255,255,255,0.9);font-size:0.94rem;">
+                เพื่อนทุกคนช่วยกันเสนอร้านจัดงานพร้อมรูปภาพ วิดีโอ และคำบรรยาย “ดีอย่างไร” ให้เพื่อนโหวตตามช่วงวัน-เวลาที่กำหนด พร้อมบอร์ดทริปเที่ยววัยเก๋าข้ามทั้ง 12 ห้อง
+              </p>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-primary" data-jump-tab="polls">🗳️ ไปดูโพล &amp; เสนอร้าน</button>
+              <a class="btn btn-gold" href="${esc(event.externalAlbumUrl || '#')}" target="_blank" rel="noopener">📘 ไปกลุ่ม Facebook ฉ.ส. 35</a>
+            </div>
+          </article>
+        </div>
+
+        <div class="swipe-controls">
+          <div class="swipe-dots" id="homeSwipeDots">
+            <button class="swipe-dot active" data-slide-idx="0" aria-label="สไลด์ 1"></button>
+            <button class="swipe-dot" data-slide-idx="1" aria-label="สไลด์ 2"></button>
+            <button class="swipe-dot" data-slide-idx="2" aria-label="สไลด์ 3"></button>
+          </div>
+          <div class="swipe-arrows">
+            <span style="font-size:0.82rem;color:var(--ink-muted);align-self:center;margin-right:4px;">ปัดซ้าย-ขวาได้</span>
+            <button class="icon-circle-btn" id="swipePrevBtn" aria-label="สไลด์ก่อนหน้า">‹</button>
+            <button class="icon-circle-btn" id="swipeNextBtn" aria-label="สไลด์ถัดไป">›</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick-Jump Anchor Bar (Reduces Mobile Scrolling for Gen X Users) -->
+      <nav class="quick-jump-bar" aria-label="ทางลัดบนหน้าแรก">
+        <a href="#sec-rooms" class="quick-jump-chip">👧 แดชบอร์ด 12 ห้อง</a>
+        <a href="#sec-feelings" class="quick-jump-chip">💝 ความสุขรุ่น 35</a>
+        <a href="#sec-meet" class="quick-jump-chip">📹 Google Meet</a>
+        <a href="#sec-polls" class="quick-jump-chip">🗳️ โพลโหวต</a>
+        <a href="#sec-pr" class="quick-jump-chip">📣 ประกาศ &amp; โอนเงิน</a>
+      </nav>
+
+      <!-- Playful Animated Gen X Retirement Scene + First-Time Registration CTA -->
+      <div class="card card-warm" style="padding:16px;margin-bottom:20px;">
+        <img src="./public/images/happy-genx-animated.svg" alt="ภาพประกอบแอนิเมชันวัยเก๋า ฉ.ส. 35 สนุกสนานเตรียมเกษียณ" style="width:100%;border-radius:16px;border:1.5px solid var(--border);margin-bottom:14px;" />
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+          <div>
+            <h3 style="font-size:1.15rem;margin-bottom:2px;">👋 เพื่อนใหม่เพิ่งเข้ามาครั้งแรก? ลงทะเบียนแยกห้องเรียนเลย!</h3>
+            <p style="font-size:0.88rem;color:var(--ink-muted);margin:0;">กรอกชื่อ เบอร์โทร LINE อีเมล เพื่อดึงข้อมูลเข้าห้อง ม.6.1–ม.6.12 อัตโนมัติ (มีปุ่ม <strong>“จำห้องไม่ได้”</strong> ให้ด้วย!)</p>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary btn-sm" id="homeOnboardBtn">👋 ลงทะเบียนสมาชิกใหม่ (มีปุ่มจำห้องไม่ได้)</button>
+            <button type="button" class="btn btn-outline btn-sm" id="homeJumpHealthQaBtn">🩺 ถาม-ตอบเพื่อนหมอ/พยาบาล</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- EXECUTIVE CLASS SUMMARY DASHBOARD (12 ROOMS) -->
+      <div class="section-head" style="margin-top:8px;">
+        <div>
+          <h2 class="section-title">📊 แดชบอร์ดสรุปภาพรวมของรุ่น ฉ.ส. 35 (ทั้ง 12 ห้อง)</h2>
+          <p class="section-sub">อัปเดตอัตโนมัติทุกครั้งที่มีการเพิ่มสมาชิกเข้าแต่ละห้องหรือลงทะเบียนร่วมงาน</p>
+        </div>
+        <button class="btn btn-primary btn-sm" id="dashQuickAddMemberBtn">➕ เพิ่มสมาชิกเข้าห้องฉัน</button>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-tile">
+          <div class="stat-num" style="color:var(--navy);">${dash.totalMembers} คน</div>
+          <div class="stat-label">สมาชิกในระบบทั้ง 12 ห้อง</div>
+        </div>
+        <div class="stat-tile">
+          <div class="stat-num" style="color:var(--coral);">${dash.totalGoing + dash.totalGuests} คน</div>
+          <div class="stat-label">ลงทะเบียนร่วมงาน (${dash.totalGoing} เพื่อน + ${dash.totalGuests} ผู้ติดตาม)</div>
+        </div>
+        <div class="stat-tile">
+          <div class="stat-num" style="color:var(--green);">🏆 ${dash.topRoom?.room.code || 'ม.6.1'}</div>
+          <div class="stat-label">ห้องมาแรงอันดับ 1 (${dash.topRoom?.totalProfiles || 0} สมาชิก)</div>
+        </div>
+        ${
+          canSeeMoney
+            ? `<div class="stat-tile" style="border-color:var(--coral);">
+                 <div class="stat-num" style="color:var(--green);">฿${dash.totalPaidAmount.toLocaleString('th-TH')}</div>
+                 <div class="stat-label">🔒 ยอดโอนยืนยัน (เฉพาะประธาน/ตัวแทน)</div>
+               </div>`
+            : `<div class="stat-tile">
+                 <div class="stat-num" style="color:var(--navy);">${roomsWithLine}/12 ห้อง</div>
+                 <div class="stat-label">เชื่อมต่อกลุ่ม LINE ห้องแล้ว</div>
+               </div>`
+        }
+      </div>
+
+      <!-- Cute Animated 12-Room Schoolgirl Dashboard Grid -->
+      <div class="card" id="sec-rooms">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+          <div>
+            <h3 style="font-size:1.15rem;">👧 แดชบอร์ดทั้ง 12 ห้อง (ม.6.1 – ม.6.12) น่ารักสดใสเคลื่อนไหวได้!</h3>
+            <p style="font-size:0.84rem;color:var(--ink-muted);margin:0;">แตะที่การ์ดนักเรียนสาวแต่ละห้องเพื่อเข้าดูเพื่อน เพิ่มสมาชิก หรือส่งคำขอเข้าเยี่ยมห้อง</p>
+          </div>
+          <span class="badge-soft badge-coral">รวม ${dash.totalMembers} สมาชิก</span>
+        </div>
+
+        <div class="room-cute-grid">
+          ${dash.roomRows
+            .map((r) => {
+              const widthPct = Math.max(14, Math.round((r.totalProfiles / maxMembersInRoom) * 100));
+              const isLeader = r.room.id === dash.topRoom?.room.id;
+              const unlocked = canAccessRoom(state, me, r.room.id);
+              const reps = getRoomReps(state, r.room.id);
+              return `
+                <div class="room-cute-card ${isLeader ? 'is-leader' : ''}" data-open-room="${r.room.id}">
+                  ${isLeader ? '<span class="badge-soft badge-coral" style="position:absolute;top:8px;right:8px;font-size:0.68rem;padding:2px 7px;">🏆 อันดับ 1</span>' : ''}
+                  ${!unlocked ? '<span style="position:absolute;top:8px;left:8px;font-size:0.85rem;" title="ล็อกห้อง (ขออนุญาตแอดมิน)">🔒</span>' : ''}
+                  <div style="margin-top:4px;">${renderRoomStudentAvatarSvg(r.room.id, 78)}</div>
+                  <strong style="font-family:var(--font-display);color:var(--navy);font-size:1.05rem;">ห้อง ${r.room.code}</strong>
+                  <div style="font-size:0.76rem;color:var(--ink-muted);">ตัวแทน: ${reps.length ? esc(reps[0].nickname) : 'รอแต่งตั้ง'}</div>
+                  <div class="leaderboard-bar-bg" style="width:100%;height:9px;">
+                    <div class="leaderboard-bar-fill" style="width:${widthPct}%;"></div>
+                  </div>
+                  <div style="display:flex;justify-content:space-between;width:100%;font-size:0.78rem;font-weight:700;">
+                    <span style="color:var(--coral);">สมาชิก ${r.totalProfiles} คน</span>
+                    <span style="color:var(--green);">ไปงาน ${r.going}</span>
+                  </div>
+                </div>
+              `;
+            })
+            .join('')}
+        </div>
+      </div>
+
+      <!-- Regional & Province Distribution (for Out-of-Province Reunions & Tours) -->
+      ${renderRegionalDistributionCard(dash)}
+
+      <!-- YEARBOOK FEELINGS & HAPPINESS WALL DASHBOARD (ความรู้สึกในหนังสือรุ่นสร้างความสุขให้กำลังใจกันทั้งรุ่น) -->
+      <div class="section-head" id="sec-feelings">
+        <div>
+          <h2 class="section-title">💝 แดชบอร์ดความสุข &amp; ความรู้สึกในหนังสือรุ่น (ทั้ง 12 ห้อง)</h2>
+          <p class="section-sub">เขียนความรู้สึกหรือคำให้กำลังใจลงหนังสือรุ่นแล้วขึ้นโชว์รวมกันตรงนี้ แตะการ์ดเพื่อดูหน้าเพื่อนและกดส่งกำลังใจ!</p>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-outline btn-sm" id="toggleAllFeelingsBtn">${showAllFeelings ? 'ย่อแสดง 4 คน' : `ดูทั้งหมด (${state.profiles.filter((p) => p.bioQuote).length})`}</button>
+          <button type="button" class="btn btn-primary btn-sm" id="writeMyFeelingBtn">✍️ เขียนความรู้สึกขึ้นแดชบอร์ด</button>
+        </div>
+      </div>
+      <div class="swipe-track" style="padding-bottom:14px;margin-bottom:16px;">
+        ${state.profiles
+          .filter((p) => p.bioQuote)
+          .slice(0, showAllFeelings ? 24 : 4)
+          .map(
+            (p) => `
+          <article class="card card-warm" style="scroll-snap-align:start;flex:0 0 290px;margin:0;display:flex;flex-direction:column;justify-content:space-between;border-top:4px solid var(--coral);">
+            <div>
+              <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
+                <div style="width:46px;height:46px;border-radius:50%;overflow:hidden;flex-shrink:0;background:${p.avatarTone || '#123370'};color:#FFF;display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-weight:700;border:2px solid var(--coral);">
+                  ${p.photoNowUrl ? `<img src="${p.photoNowUrl}" alt="${esc(p.nickname)}" style="width:100%;height:100%;object-fit:cover;" />` : esc((p.nickname || '?').slice(0, 2))}
+                </div>
+                <div>
+                  <strong style="color:var(--navy);font-family:var(--font-display);font-size:1rem;">“${esc(p.nickname)}”</strong>
+                  <div style="font-size:0.78rem;color:var(--ink-muted);">${getRoomCode(state, p.roomId)} • ${esc(p.province || 'พิษณุโลก')}</div>
+                </div>
+              </div>
+              <div class="yb-quote-box" style="margin-bottom:10px;font-size:0.92rem;">
+                ${p.feelingMood ? `<span style="font-style:normal;margin-right:4px;">${esc(p.feelingMood)}</span>` : ''}“${esc(p.bioQuote)}”
+              </div>
+            </div>
+            <div class="btn-row" style="justify-content:space-between;gap:6px;">
+              <button type="button" class="btn btn-outline btn-sm" data-dash-heart="${p.id}" style="min-height:36px;padding:4px 10px;">❤️ ให้กำลังใจ (${p.heartsCount || 0})</button>
+              <button type="button" class="btn btn-navy btn-sm" data-dash-view-yb="${p.id}" style="min-height:36px;padding:4px 10px;">👀 กดดูหนังสือรุ่น</button>
+            </div>
+          </article>`
+          )
+          .join('')}
+      </div>
+
+      <!-- GOOGLE MEET ONLINE MEETING & VIRTUAL TOAST HUB -->
+      <div class="section-head" id="sec-meet">
+        <div>
+          <h2 class="section-title">📹 ห้องประชุมออนไลน์ Google Meet ฉ.ส. 35</h2>
+          <p class="section-sub">ประชุมเตรียมงานกับตัวแทนทั้ง 12 ห้อง และเปิดกล้องไลฟ์ทักทายเพื่อนต่างจังหวัด/ต่างประเทศ</p>
+        </div>
+        ${isPresident(me) ? '<button type="button" class="btn btn-primary btn-sm" id="homeCreateMeetBtn">➕ สร้างนัดประชุม Google Meet</button>' : ''}
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-bottom:20px;">
+        ${(state.meetings || [])
+          .filter((mt) => mt.scope === 'all' || isPresident(me) || me.role === 'room_rep')
+          .map((mt) => {
+            const joined = (mt.attendeeIds || []).includes(me.id);
+            const meetLineText = `📹 นัดประชุมออนไลน์ ฉ.ส. 35\n${mt.title}\n📅 ${mt.dateLabel}\n🔗 กดเข้า Google Meet: ${mt.meetUrl}\n\nวาระ:\n${mt.agenda}`;
+            return `
+              <article class="card card-warm" style="margin:0;border-top:4px solid var(--purple);display:flex;flex-direction:column;justify-content:space-between;">
+                <div>
+                  <div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+                    <span class="badge-soft badge-navy">${esc(mt.scopeLabel)}</span>
+                    <span class="badge-soft badge-green">เข้าร่วม ${(mt.attendeeIds || []).length} คน</span>
+                  </div>
+                  <h3 style="font-size:1.08rem;margin-bottom:6px;">${esc(mt.title)}</h3>
+                  <div style="font-size:0.86rem;color:var(--coral);font-weight:700;margin-bottom:6px;">📅 ${esc(mt.dateLabel)}</div>
+                  <div style="font-size:0.86rem;color:var(--ink);white-space:pre-line;background:var(--surface);padding:10px 12px;border-radius:10px;border:1px solid var(--border);margin-bottom:8px;">${esc(mt.agenda)}</div>
+                  ${
+                    mt.minutesNote
+                      ? `<div style="font-size:0.82rem;color:var(--ink-muted);margin-bottom:10px;">📝 <strong>มติ/บันทึก:</strong> ${esc(mt.minutesNote)}</div>`
+                      : ''
+                  }
+                </div>
+                <div class="btn-row" style="gap:6px;">
+                  <a href="${esc(mt.meetUrl)}" target="_blank" rel="noopener" class="btn btn-primary btn-sm">📹 เข้า Google Meet</a>
+                  <button type="button" class="btn ${joined ? 'btn-green' : 'btn-outline'} btn-sm" data-rsvp-meet="${mt.id}">
+                    ${joined ? '✅ ลงชื่อแล้ว' : '🙋‍♀️ เข้าประชุม'}
+                  </button>
+                  <button type="button" class="btn btn-outline btn-sm" data-cal-meet="${mt.id}">📅 ปฏิทิน</button>
+                  <a href="https://line.me/R/msg/text/?${encodeURIComponent(meetLineText)}" target="_blank" rel="noopener" class="btn btn-line btn-sm">💬 ส่ง LINE</a>
+                  ${isPresident(me) ? `<button type="button" class="btn btn-outline btn-sm" data-edit-meet="${mt.id}">✏️ แก้ลิงก์/มติ</button>` : ''}
+                </div>
+              </article>
+            `;
+          })
+          .join('')}
+      </div>
+
+      <!-- Active Polls Summary Widget inside Dashboard -->
+      <div class="section-head" id="sec-polls">
+        <div>
+          <h2 class="section-title">🗳️ กำลังโหวตเรื่องอะไรอยู่ตอนนี้?</h2>
+          <p class="section-sub">แสดงหัวข้อโหวต ผลนำล่าสุด และวัน-เวลาปิดโหวตอัตโนมัติ</p>
+        </div>
+        <button class="btn btn-outline btn-sm" data-jump-tab="polls">ไปโหวต / ดูภาพประกอบทั้งหมด →</button>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px;margin-bottom:20px;">
+        ${state.polls
+          .map((poll) => {
+            const sched = getPollScheduleState(poll);
+            const totalVotes = poll.options.reduce((s, o) => s + o.votes.length, 0);
+            const topOpt = [...poll.options].sort((a, b) => b.votes.length - a.votes.length)[0];
+            const topPct = totalVotes ? Math.round((topOpt.votes.length / totalVotes) * 100) : 0;
+            return `
+              <article class="card" style="margin:0;display:flex;flex-direction:column;justify-content:space-between;">
+                <div>
+                  <div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
+                    <span class="badge-soft">${esc(poll.category)}</span>
+                    <span class="badge-soft ${sched.status === 'open' ? 'badge-green' : 'badge-coral'}" style="font-size:0.74rem;">${sched.status === 'open' ? '🟢 เปิดโหวต' : '🔴 ปิดแล้ว'}</span>
+                  </div>
+                  <h3 style="font-size:1.04rem;margin-bottom:8px;">${esc(poll.question)}</h3>
+                  <div style="background:var(--cream);padding:10px 12px;border-radius:10px;font-size:0.88rem;margin-bottom:8px;">
+                    <strong style="color:var(--navy);">🥇 อันดับ 1: ${esc(topOpt?.label || '-')}</strong><br/>
+                    <span style="color:var(--coral);font-weight:700;">${topPct}% (${topOpt?.votes.length || 0}/${totalVotes} เสียง)</span>
+                  </div>
+                  <div style="font-size:0.8rem;color:var(--ink-muted);">⏰ ${esc(sched.label)}</div>
+                </div>
+                <button class="btn ${sched.canVote ? 'btn-primary' : 'btn-outline'} btn-sm" data-jump-tab="polls" style="margin-top:12px;">
+                  ${sched.canVote ? '🗳️ เข้าไปดูรูป/วิดีโอ & โหวตเลย' : '📊 ดูผลโหวตสรุป'}
+                </button>
+              </article>
+            `;
+          })
+          .join('')}
+      </div>
+
+      <!-- Central PR Announcements & School Activities (with Delegate Posting + Comments/Consensus) -->
+      <div class="section-head" id="sec-pr">
+        <div>
+          <h2 class="section-title">📣 ประชาสัมพันธ์กลาง &amp; กิจกรรมโรงเรียนเฉลิมขวัญสตรี</h2>
+          <p class="section-sub">ประธานรุ่นและเพื่อนที่ได้รับมอบหมายร่วมลงข่าวได้ • เพื่อนทุกคนแสดงความเห็นและตกลงกันใต้ประกาศได้เลย</p>
+        </div>
+        <div class="btn-row">
+          ${
+            isPresident(me) || me.isPrDelegate
+              ? '<button type="button" class="btn btn-primary btn-sm" id="homePostAnnBtn">📢 โพสต์ประกาศ / กิจกรรมโรงเรียน</button>'
+              : ''
+          }
+          <a href="${esc(event.venueMapUrl)}" target="_blank" rel="noopener" class="btn btn-outline btn-sm">🗺️ แผนที่งานเลี้ยงรุ่น</a>
+        </div>
+      </div>
+      <div>
+        ${state.announcements
+          .slice(0, showAllAnnouncements ? 50 : 2)
+          .map((a) => {
+            const comments = a.comments || [];
+            const joinedList = a.participants || [];
+            const isJoined = joinedList.includes(me.id);
+            return `
+          <article class="card ${a.isPinned ? 'card-warm' : ''}">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+              <span class="badge-soft ${a.isPinned ? 'badge-coral' : 'badge-navy'}">${a.isPinned ? '📌 ' : ''}${esc(a.tag)}</span>
+              <span style="font-size:0.82rem;color:var(--ink-muted);">${esc(a.createdAt)}</span>
+            </div>
+            <h3 style="font-size:1.14rem;margin-bottom:6px;">${esc(a.title)}</h3>
+            <p style="margin-bottom:10px;color:var(--ink);white-space:pre-line;">${esc(a.body)}</p>
+            ${renderPaymentAttachmentBox(a.paymentInfo, a.title, a.id)}
+            <div class="btn-row" style="margin-bottom:12px;">
+              <button type="button" class="btn ${isJoined ? 'btn-green' : 'btn-outline'} btn-sm" data-join-ann="${a.id}">
+                ${isJoined ? `✅ ลงชื่อร่วมแล้ว (${joinedList.length} คน)` : `🙋‍♀️ ลงชื่อไปร่วมด้วย (${joinedList.length})`}
+              </button>
+              <button type="button" class="btn btn-outline btn-sm" data-share-ann="${a.id}">📋 คัดลอกส่ง LINE / FB</button>
+              <a href="https://line.me/R/msg/text/?${encodeURIComponent(`📣 ${a.title}\n${a.body}\n👉 ${location.href.split('#')[0]}`)}" target="_blank" rel="noopener" class="btn btn-line btn-sm">💬 ส่งเข้า LINE</a>
+              ${isPresident(me) ? `<button type="button" class="btn btn-primary btn-sm" data-email-ann="${a.id}">👑📧 ส่งอีเมลผู้ลงทะเบียน</button>` : ''}
+            </div>
+
+            <!-- Discussion / Consensus Thread under each Announcement -->
+            <div style="background:var(--cream);border:1px solid var(--border);border-radius:14px;padding:12px;">
+              <div style="font-family:var(--font-display);font-size:0.86rem;font-weight:700;color:var(--navy);margin-bottom:8px;">
+                💬 ความคิดเห็นและตกลงร่วมกัน (${comments.length})
+              </div>
+              ${
+                comments.length
+                  ? `<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px;">
+                      ${comments
+                        .map(
+                          (c) => `
+                        <div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:8px 10px;font-size:0.88rem;">
+                          <div style="display:flex;justify-content:space-between;gap:6px;font-size:0.78rem;color:var(--ink-muted);">
+                            <strong style="color:var(--navy);">${esc(c.authorName)}</strong>
+                            <span>${esc(c.createdAt)}</span>
+                          </div>
+                          <div>${esc(c.text)}</div>
+                        </div>`
+                        )
+                        .join('')}
+                    </div>`
+                  : '<p style="font-size:0.84rem;color:var(--ink-muted);margin-bottom:8px;">ยังไม่มีความคิดเห็น — พิมพ์ตกลงเวลานัดหรือเสนอไอเดียร่วมกันได้เลย!</p>'
+              }
+              <form class="ann-comment-form" data-ann-id="${a.id}" style="display:flex;gap:8px;flex-wrap:wrap;">
+                <input type="text" class="input" style="flex:1;min-width:200px;min-height:40px;padding:6px 12px;" required
+                  placeholder="แสดงความคิดเห็น / นัดแนะตกลงร่วมกัน..." />
+                <button type="submit" class="btn btn-navy btn-sm" style="min-height:40px;">ส่งความเห็น</button>
+              </form>
+            </div>
+          </article>
+        `;
+          })
+          .join('')}
+      </div>
+      ${
+        state.announcements.length > 2
+          ? `<div style="text-align:center;margin-top:8px;">
+               <button type="button" class="btn btn-outline btn-sm" id="toggleAllAnnBtn">
+                 ${showAllAnnouncements ? '▲ ย่อแสดงเฉพาะประกาศล่าสุด 2 รายการ' : `▼ ดูประกาศทั้งหมด (${state.announcements.length} รายการ)`}
+               </button>
+             </div>`
+          : ''
+      }
+    </section>
+  `;
+}
+
+function bindHomeEvents() {
+  document.querySelectorAll('[data-jump-tab]').forEach((b) => {
+    b.onclick = () => setTab(b.dataset.jumpTab);
+  });
+
+  document.querySelectorAll('[data-open-room]').forEach((card) => {
+    card.onclick = () => {
+      selectedRoomFilter = Number(card.dataset.openRoom);
+      setTab('yearbook');
+    };
+  });
+
+  document.querySelectorAll('[data-find-prov]').forEach((btn) => {
+    btn.onclick = () => {
+      selectedRoomFilter = 'all';
+      yearbookSearch = btn.dataset.findProv;
+      setTab('yearbook');
+    };
+  });
+
+  const quickAdd = document.getElementById('dashQuickAddMemberBtn');
+  if (quickAdd) {
+    quickAdd.onclick = () => openProfileEditorModal(null, getActiveProfile(state).roomId, false);
+  }
+
+  const onboardBtn = document.getElementById('homeOnboardBtn');
+  if (onboardBtn) onboardBtn.onclick = () => openOnboardingModal();
+
+  const healthJump = document.getElementById('homeJumpHealthQaBtn');
+  if (healthJump) {
+    healthJump.onclick = () => {
+      storiesSubTab = 'health_qa';
+      setTab('stories');
+    };
+  }
+
+  const toggleFeelBtn = document.getElementById('toggleAllFeelingsBtn');
+  if (toggleFeelBtn) {
+    toggleFeelBtn.onclick = () => {
+      showAllFeelings = !showAllFeelings;
+      render();
+    };
+  }
+  const toggleAnnBtn = document.getElementById('toggleAllAnnBtn');
+  if (toggleAnnBtn) {
+    toggleAnnBtn.onclick = () => {
+      showAllAnnouncements = !showAllAnnouncements;
+      render();
+    };
+  }
+
+  // Yearbook Feelings Wall interactions on Home Dashboard
+  const writeFeelBtn = document.getElementById('writeMyFeelingBtn');
+  if (writeFeelBtn) {
+    writeFeelBtn.onclick = () => {
+      const me = getActiveProfile(state);
+      openModal(`
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <h3>💝 เขียนความรู้สึกลงหนังสือรุ่น &amp; ขึ้นแดชบอร์ดกลุ่มรวม</h3>
+          <button class="icon-circle-btn" id="closeFeelModal">✕</button>
+        </div>
+        <p style="font-size:0.88rem;color:var(--ink-muted);">ฝากข้อความความสุข ความคิดถึง หรือกำลังใจถึงเพื่อน ฉ.ส. 35 ทั้ง 12 ห้อง ข้อความจะอัปเดตขึ้นแดชบอร์ดหน้าแรกทันที!</p>
+        <form id="myFeelingForm" class="form-grid" style="margin-top:10px;">
+          <div class="form-group">
+            <label>อารมณ์ความรู้สึกวันนี้</label>
+            <select class="input" id="flMood">
+              <option value="🌸">🌸 คิดถึงเพื่อนวันวาน</option>
+              <option value="💪">💪 ส่งกำลังใจให้กันวัยเก๋า</option>
+              <option value="🎉">🎉 ตื่นเต้นรอเจอวันเลี้ยงรุ่น</option>
+              <option value="🙏">🙏 ขอบคุณมิตรภาพ 35 ปี</option>
+              <option value="✈️">✈️ พร้อมจัดทริปเที่ยวด้วยกัน</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>ความรู้สึก / ข้อความให้กำลังใจเพื่อนรุ่น 35 *</label>
+            <textarea class="input" id="flQuote" required placeholder="พิมพ์ความรู้สึกถึงเพื่อนๆ ทั้ง 12 ห้อง...">${esc(me.bioQuote || '')}</textarea>
+          </div>
+          <div class="btn-row" style="justify-content:flex-end;">
+            <button type="button" class="btn btn-outline btn-sm" id="cancelFeelBtn">ยกเลิก</button>
+            <button type="submit" class="btn btn-primary btn-sm">💝 อัปเดตขึ้นแดชบอร์ดทันที</button>
+          </div>
+        </form>
+      `);
+      document.getElementById('closeFeelModal').onclick = closeModal;
+      document.getElementById('cancelFeelBtn').onclick = closeModal;
+      document.getElementById('myFeelingForm').onsubmit = (e) => {
+        e.preventDefault();
+        me.feelingMood = document.getElementById('flMood').value;
+        me.bioQuote = document.getElementById('flQuote').value.trim();
+        // Move updated profile to front so everyone sees the newest feeling right away
+        state.profiles = [me, ...state.profiles.filter((x) => x.id !== me.id)];
+        persist();
+        closeModal();
+        render();
+        celebrateBlossoms();
+        showToast('อัปเดตความรู้สึกขึ้นแดชบอร์ดหนังสือรุ่นกลุ่มรวมแล้ว! 💝');
+      };
+    };
+  }
+
+  document.querySelectorAll('[data-dash-heart]').forEach((btn) => {
+    btn.onclick = (ev) => {
+      const p = state.profiles.find((x) => x.id === btn.dataset.dashHeart);
+      if (!p) return;
+      p.heartsCount = (p.heartsCount || 0) + 1;
+      spawnHeartBurst(ev, '❤️');
+      persist();
+      render();
+      showToast(`ส่งกำลังใจให้ “${p.nickname}” เรียบร้อย ❤️`);
+    };
+  });
+
+  document.querySelectorAll('[data-dash-view-yb]').forEach((btn) => {
+    btn.onclick = () => {
+      const p = state.profiles.find((x) => x.id === btn.dataset.dashViewYb);
+      if (!p) return;
+      selectedRoomFilter = Number(p.roomId) || 'all';
+      yearbookSearch = p.nickname;
+      setTab('yearbook');
+    };
+  });
+
+  document.querySelectorAll('[data-share-ann]').forEach((btn) => {
+    btn.onclick = () => {
+      const a = state.announcements.find((x) => x.id === btn.dataset.shareAnn);
+      if (!a) return;
+      const p = a.paymentInfo;
+      const payText = p && (p.accountNo || p.promptpayId)
+        ? `\n\n💳 ข้อมูลโอนเงิน:\n🏦 ${p.bankName || '-'}\n👤 ชื่อบัญชี: ${p.accountHolder || '-'}\n🔢 เลขบัญชี: ${p.accountNo || '-'}${p.promptpayId ? `\n📱 พร้อมเพย์: ${p.promptpayId}` : ''}${p.amount ? `\n💰 ยอดโอน: ${Number(p.amount).toLocaleString('th-TH')} บาท` : ''}`
+        : '';
+      copyText(`📣 ${a.title}\n\n${a.body}${payText}\n\n👉 เปิดเว็บแอป ฉ.ส. 35 (มี QR สแกนได้เลย): ${location.href.split('#')[0]}`, 'คัดลอกประกาศพร้อมข้อมูลบัญชีส่งเข้า LINE / Facebook แล้ว!');
+    };
+  });
+  bindPaymentAttachmentButtons();
+  document.querySelectorAll('[data-email-ann]').forEach((btn) => {
+    btn.onclick = () => {
+      const a = state.announcements.find((x) => x.id === btn.dataset.emailAnn);
+      if (a) openAnnouncementEmailModal(a);
+    };
+  });
+
+  const homePostAnn = document.getElementById('homePostAnnBtn');
+  if (homePostAnn) homePostAnn.onclick = () => openNewAnnouncementModal();
+
+  // Google Meet Hub Handlers
+  const createMeetBtn = document.getElementById('homeCreateMeetBtn');
+  if (createMeetBtn) createMeetBtn.onclick = () => openMeetEditorModal(null);
+
+  document.querySelectorAll('[data-edit-meet]').forEach((btn) => {
+    btn.onclick = () => {
+      const mt = (state.meetings || []).find((x) => x.id === btn.dataset.editMeet);
+      if (mt) openMeetEditorModal(mt);
+    };
+  });
+
+  document.querySelectorAll('[data-rsvp-meet]').forEach((btn) => {
+    btn.onclick = (ev) => {
+      const mt = (state.meetings || []).find((x) => x.id === btn.dataset.rsvpMeet);
+      const me = getActiveProfile(state);
+      if (!mt) return;
+      mt.attendeeIds = mt.attendeeIds || [];
+      if (mt.attendeeIds.includes(me.id)) {
+        mt.attendeeIds = mt.attendeeIds.filter((id) => id !== me.id);
+        showToast('ยกเลิกการลงชื่อเข้าประชุมแล้ว');
+      } else {
+        mt.attendeeIds.push(me.id);
+        spawnHeartBurst(ev, '📹');
+        showToast('ลงชื่อเข้าประชุม Google Meet เรียบร้อยแล้ว!');
+      }
+      persist();
+      render();
+    };
+  });
+
+  document.querySelectorAll('[data-cal-meet]').forEach((btn) => {
+    btn.onclick = () => {
+      const mt = (state.meetings || []).find((x) => x.id === btn.dataset.calMeet);
+      if (!mt) return;
+      downloadIcsCalendarFile({
+        buddhistYear: 'Meet',
+        title: `📹 Google Meet: ${mt.title}`,
+        themeName: mt.scopeLabel,
+        eventDateIso: mt.dateIso,
+        venueName: mt.meetUrl,
+        feeMember: 0,
+        venueMapUrl: mt.meetUrl
+      });
+      showToast('ดาวน์โหลดนัดประชุม Google Meet ลงปฏิทิน (.ics) พร้อมเตือนอัตโนมัติแล้ว!');
+    };
+  });
+
+  document.querySelectorAll('[data-join-ann]').forEach((btn) => {
+    btn.onclick = (ev) => {
+      const a = state.announcements.find((x) => x.id === btn.dataset.joinAnn);
+      const me = getActiveProfile(state);
+      if (!a) return;
+      a.participants = a.participants || [];
+      if (a.participants.includes(me.id)) {
+        a.participants = a.participants.filter((id) => id !== me.id);
+        showToast('ยกเลิกการลงชื่อร่วมกิจกรรมแล้ว');
+      } else {
+        a.participants.push(me.id);
+        spawnHeartBurst(ev, '🙌');
+        showToast('ลงชื่อร่วมกิจกรรมเรียบร้อยแล้ว! เจอกันนะเพื่อน 🏫');
+      }
+      persist();
+      render();
+    };
+  });
+
+  document.querySelectorAll('.ann-comment-form').forEach((form) => {
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      const a = state.announcements.find((x) => x.id === form.dataset.annId);
+      const inp = form.querySelector('input');
+      const text = inp.value.trim();
+      if (!a || !text) return;
+      const me = getActiveProfile(state);
+      a.comments = a.comments || [];
+      a.comments.push({
+        id: `ac-${Date.now()}`,
+        authorName: `${me.nickname} (${getRoomCode(state, me.roomId)})`,
+        text,
+        createdAt: 'เมื่อสักครู่'
+      });
+      persist();
+      render();
+      showToast('เพิ่มความคิดเห็นใต้ประกาศแล้ว!');
+    };
+  });
+
+  const calBtn = document.getElementById('homeAddCalBtn');
+  if (calBtn) calBtn.onclick = () => openCalendarQuickModal(getActiveEvent(state));
+
+  // Swipe carousel
+  const track = document.getElementById('homeSwipeTrack');
+  const dots = document.querySelectorAll('#homeSwipeDots .swipe-dot');
+  const scrollToSlide = (idx) => {
+    if (!track) return;
+    const slides = track.querySelectorAll('.swipe-slide');
+    if (slides[idx]) track.scrollTo({ left: slides[idx].offsetLeft - 4, behavior: 'smooth' });
+  };
+  dots.forEach((d) => (d.onclick = () => scrollToSlide(Number(d.dataset.slideIdx))));
+  let currentIdx = 0;
+  const prev = document.getElementById('swipePrevBtn');
+  const next = document.getElementById('swipeNextBtn');
+  if (prev) prev.onclick = () => scrollToSlide((currentIdx + 2) % 3);
+  if (next) next.onclick = () => scrollToSlide((currentIdx + 1) % 3);
+  if (track) {
+    track.addEventListener(
+      'scroll',
+      () => {
+        const w = track.firstElementChild?.clientWidth || 320;
+        currentIdx = Math.min(2, Math.max(0, Math.round(track.scrollLeft / w)));
+        dots.forEach((d, i) => d.classList.toggle('active', i === currentIdx));
+      },
+      { passive: true }
+    );
+  }
+
+  startCountdown(getActiveEvent(state).eventDateIso);
+}
+
+function startCountdown(targetIso) {
+  if (countdownInterval) clearInterval(countdownInterval);
+  const update = () => {
+    const dEl = document.getElementById('cdDays');
+    if (!dEl) return;
+    const diff = Math.max(0, new Date(targetIso).getTime() - Date.now());
+    dEl.textContent = String(Math.floor(diff / 86400000));
+    document.getElementById('cdHours').textContent = String(Math.floor((diff % 86400000) / 3600000)).padStart(2, '0');
+    document.getElementById('cdMins').textContent = String(Math.floor((diff % 3600000) / 60000)).padStart(2, '0');
+    document.getElementById('cdSecs').textContent = String(Math.floor((diff % 60000) / 1000)).padStart(2, '0');
+  };
+  update();
+  countdownInterval = setInterval(update, 1000);
+}
+
+// ============================================================================
+// TAB 2: 12-ROOM DIGITAL YEARBOOK + ADD MEMBER TO ROOM + LINE GROUP + ROOM CHAT
+// ============================================================================
+
+function renderYearbook() {
+  const me = getActiveProfile(state);
+  const isAll = selectedRoomFilter === 'all';
+  const activeRoom = !isAll ? state.rooms.find((r) => r.id === Number(selectedRoomFilter)) : null;
+  const hasRoomAccess = activeRoom ? canAccessRoom(state, me, activeRoom.id) : true;
+  const existingReq = activeRoom && !hasRoomAccess ? getRoomAccessRequest(state, me.id, activeRoom.id) : null;
+  const canEditActiveRoom = activeRoom ? canManageRoom(me, activeRoom.id) : isPresident(me);
+
+  const query = yearbookSearch.trim().toLowerCase();
+  const visibleProfiles = state.profiles.filter((p) => {
+    if (!canAccessRoom(state, me, p.roomId) && Number(p.roomId) !== 0 && p.id !== me.id) return false;
+    if (!isAll && Number(p.roomId) !== Number(selectedRoomFilter)) return false;
+    if (!p.isVerified && !canManageRoom(me, p.roomId) && p.id !== me.id) return false;
+    if (!query) return true;
+    const hay = `${p.nickname} ${p.maidenName} ${p.currentName} ${p.schoolAlias} ${p.province} ${p.occupation} ${getRoomCode(state, p.roomId)}`.toLowerCase();
+    return hay.includes(query);
+  });
+
+  const roomReps = activeRoom ? getRoomReps(state, activeRoom.id) : [];
+  const roomMsgs = activeRoom && hasRoomAccess
+    ? state.roomMessages.filter((m) => Number(m.roomId) === Number(activeRoom.id))
+    : [];
+  const activeRoomCount = activeRoom
+    ? state.profiles.filter((p) => Number(p.roomId) === activeRoom.id).length
+    : state.profiles.length;
+
+  const unknownRoomProfiles = state.profiles.filter((p) => Number(p.roomId) === 0);
+
+  return `
+    <section class="view-section">
+      <div class="section-head" style="margin-top:4px;">
+        <div>
+          <h2 class="section-title">📖 หนังสือรุ่นออนไลน์ &amp; ห้องเรียนทั้ง 12 ห้อง</h2>
+          <p class="section-sub">แต่ละห้องดูแลโดย <strong>ตัวแทนห้อง</strong> และล็อกความเป็นส่วนตัวระหว่างห้อง (หากต้องการเข้าห้องอื่นต้องขออนุญาตแอดมิน • คุยข้ามห้องได้ในแชทรวม)</p>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-outline btn-sm" id="ybOnboardForgotBtn">🤔 ลงทะเบียน / จำห้องไม่ได้</button>
+          <button class="btn btn-primary btn-sm" id="addFriendCardBtn">
+            ${activeRoom && hasRoomAccess ? `➕ เพิ่มสมาชิกเข้าห้อง ${activeRoom.code}` : `➕ เพิ่มสมาชิกเข้าห้อง ${getRoomCode(state, me.roomId)}`}
+          </button>
+        </div>
+      </div>
+
+      ${
+        unknownRoomProfiles.length
+          ? `<div class="card card-warm" style="border-color:var(--coral);">
+               <h3 style="font-size:1.05rem;color:var(--coral);margin-bottom:8px;">🔍 เพื่อนที่กด “จำห้องไม่ได้” (${unknownRoomProfiles.length} คน) — ช่วยกันดูหน่อยว่าอยู่ห้องไหน!</h3>
+               <div style="display:flex;flex-direction:column;gap:8px;">
+                 ${unknownRoomProfiles
+                   .map(
+                     (u) => `
+                   <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:#FFF;padding:10px 12px;border-radius:12px;border:1px solid var(--border);">
+                     <div>
+                       <strong>${esc(u.nickname)}</strong> (${esc(u.maidenName)}) • 📞 ${esc(u.phone || '-')} • LINE: ${esc(u.lineId || '-')}
+                     </div>
+                     <div style="display:flex;gap:6px;align-items:center;">
+                       <select class="input" data-assign-room-sel="${u.id}" style="min-height:36px;padding:4px 8px;width:110px;">
+                         ${state.rooms.map((r) => `<option value="${r.id}">${r.code}</option>`).join('')}
+                       </select>
+                       <button class="btn btn-navy btn-sm" data-assign-room-btn="${u.id}" style="min-height:36px;">ย้ายเข้าห้อง</button>
+                     </div>
+                   </div>`
+                   )
+                   .join('')}
+               </div>
+             </div>`
+          : ''
+      }
+
+      <!-- 12-Room Pills (Shows Lock Icon 🔒 on other rooms without Admin approval) -->
+      <div class="room-pills" role="tablist" aria-label="เลือกห้องเรียน">
+        <button class="room-pill ${isAll ? 'active' : ''}" data-room-select="all">🏫 ห้องที่ฉันเข้าได้</button>
+        ${state.rooms
+          .map((r) => {
+            const cnt = state.profiles.filter((p) => Number(p.roomId) === r.id).length;
+            const unlocked = canAccessRoom(state, me, r.id);
+            return `<button class="room-pill ${Number(selectedRoomFilter) === r.id ? 'active' : ''}" data-room-select="${r.id}">${unlocked ? '' : '🔒 '}${r.code} (${cnt})</button>`;
+          })
+          .join('')}
+      </div>
+
+      ${
+        activeRoom && !hasRoomAccess
+          ? `
+        <!-- LOCKED CROSS-ROOM GATE (Must Request Admin Permission; Free to Chat in Whole-Class Chat!) -->
+        <div class="card card-warm" style="text-align:center;padding:34px 22px;margin-top:14px;border:2px solid var(--coral);">
+          <div style="font-size:2.8rem;margin-bottom:8px;">🔒</div>
+          <span class="badge-soft badge-coral" style="margin-bottom:10px;">พื้นที่เฉพาะสมาชิกห้อง ${activeRoom.code}</span>
+          <h3 style="font-size:1.32rem;margin-bottom:8px;">ห้องอื่นไม่สามารถเข้าดูภายในห้อง ${activeRoom.code} ได้โดยตรง</h3>
+          <p style="color:var(--ink-muted);max-width:560px;margin:0 auto 12px;">
+            เพื่อความเป็นส่วนตัวของเพื่อนแต่ละห้อง เฉพาะสมาชิก <strong>${activeRoom.code}</strong>, ตัวแทนห้อง (<strong>${roomReps.length ? roomReps.map((r) => esc(r.nickname)).join(', ') : 'รอแต่งตั้ง'}</strong>) และประธานรุ่นเท่านั้นที่เข้าดูรายชื่อ กลุ่ม LINE และแชทในห้องนี้ได้ครับ
+          </p>
+          ${
+            existingReq?.status === 'pending'
+              ? `<div class="badge-soft" style="background:#FFF3CD;color:#856404;padding:10px 18px;font-size:0.94rem;margin-bottom:16px;">⏳ ส่งคำขอเข้าห้อง ${activeRoom.code} ถึงแอดมิน (ประธานรุ่น) แล้ว — รอการอนุมัติครับ</div>`
+              : existingReq?.status === 'rejected'
+              ? `<div class="badge-soft badge-coral" style="padding:10px 18px;font-size:0.92rem;margin-bottom:16px;">❌ คำขอเข้าห้อง ${activeRoom.code} ไม่ได้รับการอนุมัติจากแอดมิน</div>`
+              : `
+                <form id="requestRoomAccessForm" style="max-width:460px;margin:14px auto 18px;display:flex;flex-direction:column;gap:10px;">
+                  <input type="text" id="rarReasonInput" class="input" placeholder="ระบุเหตุผลสั้นๆ ถึงแอดมิน (เช่น ขอแวะทักทายเพื่อนเก่า ม.ต้น)" required />
+                  <button type="submit" class="btn btn-primary">📩 ขออนุญาตแอดมิน (ประธานรุ่น) เข้าเยี่ยมห้อง ${activeRoom.code}</button>
+                </form>
+              `
+          }
+          <div class="btn-row" style="justify-content:center;padding-top:12px;border-top:1px dashed var(--border);">
+            <button type="button" class="btn btn-navy btn-sm" id="lockedGoGlobalChatBtn">💬 ไปคุยกับเพื่อนทุกห้องใน “แชทรวมทั้งรุ่น 12 ห้อง”</button>
+            <button type="button" class="btn btn-outline btn-sm" id="lockedGoMyRoomBtn">🏠 กลับเข้าห้องของฉัน (${getRoomCode(state, me.roomId)})</button>
+          </div>
+        </div>
+      `
+          : `
+      <!-- Search -->
+      <div class="card" style="padding:12px 14px;margin-top:8px;">
+        <input type="search" id="yearbookSearchInput" class="input" value="${esc(yearbookSearch)}"
+          placeholder="🔍 ค้นหาชื่อเล่น, ชื่อ-สกุลเดิม, นามสกุลใหม่, ฉายา, จังหวัด หรืออาชีพ..." />
+      </div>
+
+      <!-- Dedicated Room Hub -->
+      ${
+        activeRoom
+          ? `
+        <div class="room-hub-banner">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:14px;">
+              <div style="flex-shrink:0;border-radius:50%;padding:3px;background:#FFFFFF;box-shadow:0 6px 18px rgba(0,0,0,0.28);">
+                ${renderRoomStudentAvatarSvg(activeRoom.id, 74)}
+              </div>
+              <div>
+                <span class="badge-gold">🏠 ห้อง ${activeRoom.code} • สมาชิก ${activeRoomCount} คน</span>
+                <h3 style="font-size:1.32rem;margin-bottom:4px;">${esc(activeRoom.motto)}</h3>
+                <p style="color:#DCE7FF;font-size:0.9rem;margin:0;">
+                  🤝 ตัวแทนห้องผู้ดูแล &amp; ส่ง LINE รวมห้อง: <strong>${roomReps.length ? roomReps.map((r) => esc(r.nickname)).join(', ') : 'รอประธานรุ่นแต่งตั้ง'}</strong>
+                </p>
+              </div>
+            </div>
+            <div class="btn-row">
+              ${
+                canEditActiveRoom
+                  ? `<button type="button" class="btn btn-primary btn-sm" id="hubAddMemberToRoomBtn">➕ เพิ่มสมาชิกเข้า ${activeRoom.code}</button>`
+                  : ''
+              }
+              ${
+                activeRoom.lineGroupUrl
+                  ? `<a href="${esc(activeRoom.lineGroupUrl)}" target="_blank" rel="noopener" class="btn btn-line btn-sm">💬 เข้ากลุ่ม LINE ${activeRoom.code}</a>
+                     <button type="button" class="btn btn-gold btn-sm" id="showRoomLineQrBtn">📱 QR กลุ่ม LINE</button>`
+                  : `<span class="badge-soft" style="background:rgba(255,255,255,0.18);color:#FFF;">รอตัวแทนห้องใส่ลิงก์กลุ่ม LINE</span>`
+              }
+            </div>
+          </div>
+
+          <div class="btn-row" style="margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,0.2);">
+            ${
+              canEditActiveRoom
+                ? `<button type="button" class="btn btn-gold btn-sm" id="editRoomLineBtn">✏️ ตัวแทนห้องแก้ลิงก์กลุ่ม LINE ${activeRoom.code}</button>
+                   <button type="button" class="btn btn-outline btn-sm" id="copyRoomSummaryBtn" style="background:#FFF;">📋 ตัวแทนห้องส่งสรุป LINE รวมห้อง</button>`
+                : `<span style="font-size:0.84rem;color:#DCE7FF;">🔒 การตั้งค่ากลุ่ม LINE และส่งสรุปรวมห้องสงวนสิทธิ์เฉพาะตัวแทนห้อง ${activeRoom.code}</span>`
+            }
+            <button type="button" class="btn btn-outline btn-sm" id="copyRoomInviteBtn" style="background:#FFF;">🔗 คัดลอกลิงก์ชวนเพื่อน ${activeRoom.code}</button>
+            <button type="button" class="btn btn-outline btn-sm" id="jumpRoomStoriesBtn" style="background:#FFF;">📖 อ่านเรื่องเล่าห้อง ${activeRoom.code}</button>
+          </div>
+        </div>
+
+        <!-- Classroom Photo Gallery Strip (Click any classmate photo to zoom!) -->
+        <div class="card" style="padding:14px 16px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+            <h3 style="font-size:1.06rem;">🖼️ รวมภาพเพื่อนสมาชิกห้อง ${activeRoom.code} (แตะที่รูปเพื่อดูภาพใหญ่ &amp; ประวัติ)</h3>
+            <span class="badge-soft badge-navy">${visibleProfiles.length} คน</span>
+          </div>
+          <div class="story-rings-strip" style="margin-bottom:0;padding-bottom:4px;">
+            ${visibleProfiles
+              .map(
+                (m) => `
+              <button type="button" class="story-ring-item" data-zoom-member="${m.id}" title="ดูภาพของ ${esc(m.nickname)}">
+                <div class="story-ring-outer" style="width:68px;height:68px;">
+                  <div class="story-ring-inner" style="overflow:hidden;padding:0;background:${m.avatarTone || '#123370'};color:#FFF;">
+                    ${
+                      m.photoNowUrl
+                        ? `<img src="${m.photoNowUrl}" alt="${esc(m.nickname)}" style="width:100%;height:100%;object-fit:cover;" />`
+                        : `<span>${esc((m.nickname || '?').slice(0, 2))}</span>`
+                    }
+                  </div>
+                </div>
+                <span style="font-family:var(--font-display);font-size:0.78rem;font-weight:600;max-width:72px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(m.nickname)}</span>
+              </button>`
+              )
+              .join('')}
+          </div>
+        </div>
+
+        <!-- Internal Classroom Group Chat (แชทรวมคุยกันภายในห้อง ม.6.x) -->
+        <div class="card card-warm">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+            <div>
+              <h3 style="font-size:1.12rem;">💬 แชทรวมประจำห้อง ${activeRoom.code} (คุยกัน แนะนำตัว &amp; นัดพบเฉพาะห้อง)</h3>
+              <p style="font-size:0.86rem;color:var(--ink-muted);margin:0;">เพื่อนในห้อง ${activeRoom.code} เข้ามาแชทคุยกัน แนะนำตัว หรือชวนกันเข้ากลุ่ม LINE ห้องได้เลย</p>
+            </div>
+            <span class="badge-soft badge-green">${roomMsgs.length} ข้อความ</span>
+          </div>
+
+          <div class="lounge-messages">
+            ${
+              roomMsgs.length
+                ? roomMsgs
+                    .map(
+                      (m) => `
+                  <div class="lounge-msg ${m.type === 'line_invite' ? 'type-line' : m.type === 'intro' ? 'type-intro' : ''}">
+                    <div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:4px;font-size:0.84rem;">
+                      <strong style="color:var(--navy);">${esc(m.authorName)}</strong>
+                      <span style="color:var(--ink-muted);">${esc(m.createdAt)}</span>
+                    </div>
+                    <p style="margin:0;font-size:0.95rem;">${esc(m.content)}</p>
+                    ${
+                      m.audioDataUrl
+                        ? `<div style="margin-top:8px;">
+                             <audio controls preload="none" src="${m.audioDataUrl}" style="width:100%;max-width:340px;height:40px;"></audio>
+                             <div style="font-size:0.74rem;color:var(--ink-muted);">🎙️ ข้อความเสียง ${esc(m.audioDuration || '')} (${m.audioKb || 30} KB • ล้างอัตโนมัติทุก ${state.chatRetentionDays || 90} วัน)</div>
+                           </div>`
+                        : ''
+                    }
+                  </div>`
+                    )
+                    .join('')
+                : `<p style="color:var(--ink-muted);text-align:center;padding:10px 0;">ยังไม่มีข้อความในห้อง ${activeRoom.code} — ทักทายเพื่อนเป็นคนแรกเลย!</p>`
+            }
+          </div>
+
+          <form id="roomLoungeForm" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <select id="loungeMsgType" class="input" style="max-width:210px;min-height:42px;">
+              <option value="intro">👋 แนะนำตัวเพื่อนร่วมห้อง</option>
+              <option value="chat">💬 คุยกันภายในห้อง</option>
+              <option value="line_invite">📱 ชวนเข้ากลุ่ม LINE ห้อง</option>
+            </select>
+            <input type="text" id="loungeMsgInput" class="input" style="flex:1;min-width:200px;min-height:42px;"
+              placeholder="พิมพ์ข้อความคุยกับเพื่อน ${activeRoom.code}..." required />
+            <button type="submit" class="btn btn-navy btn-sm">ส่งข้อความ</button>
+            <button type="button" id="roomVoiceRecBtn" class="btn btn-primary btn-sm" title="อัดเสียงทักทายเพื่อนในห้อง (สูงสุด 30 วินาที)">🎙️ อัดเสียงส่งห้อง</button>
+          </form>
+          <div id="voiceRecStatusBar" style="display:none;margin-top:10px;padding:10px 14px;border-radius:12px;background:var(--coral-soft);border:1.5px solid var(--coral);align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <strong style="color:var(--coral);" id="voiceRecTimerLbl">🔴 กำลังอัดเสียง 00:00 / 00:30 ...</strong>
+            <div class="btn-row" style="gap:8px;">
+              <button type="button" id="voiceStopSendBtn" class="btn btn-green btn-sm" style="min-height:38px;">⏹️ หยุดและส่งเสียง</button>
+              <button type="button" id="voiceCancelBtn" class="btn btn-outline btn-sm" style="min-height:38px;">ยกเลิก</button>
+            </div>
+          </div>
+        </div>
+      `
+          : ''
+      }
+
+      <!-- Yearbook Cards -->
+      <div class="yearbook-grid">
+        ${
+          visibleProfiles.length
+            ? visibleProfiles.map((p) => renderYearbookCard(p, me)).join('')
+            : `<div class="card" style="grid-column:1/-1;text-align:center;padding:30px;">
+                 <h3>ยังไม่มีรายชื่อเพื่อนที่ตรงกับคำค้นหา</h3>
+                 <p style="color:var(--ink-muted);">กดปุ่ม “เพิ่มสมาชิกเข้าห้อง” ด้านบนเพื่อเริ่มบันทึกเพื่อนร่วมห้องกันเลย!</p>
+               </div>`
+        }
+      </div>
+      `
+      }
+    </section>
+  `;
+}
+
+function renderYearbookCard(p, me) {
+  const roomCode = getRoomCode(state, p.roomId);
+  const canSeePrivate = p.id === me.id || canManageRoom(me, p.roomId);
+  const canEdit = p.id === me.id || canManageRoom(me, p.roomId);
+  const reg = getRegistrationFor(state, p.id);
+  const roleBadge =
+    p.role === 'president'
+      ? '<span class="badge-soft badge-navy">👑 ประธานรุ่น</span>'
+      : p.role === 'room_rep'
+      ? '<span class="badge-soft badge-green">🤝 ตัวแทนห้อง</span>'
+      : '';
+  const expertBadge = p.expertBadge ? `<span class="badge-soft badge-green">${esc(p.expertBadge)}</span>` : '';
+  const rsvpBadge = reg?.rsvpStatus === 'going' ? '<span class="badge-soft badge-coral">🎟️ ไปเลี้ยงรุ่น</span>' : '';
+  const initials = (p.nickname || '?').slice(0, 2);
+
+  return `
+    <article class="yb-card">
+      <div class="yb-card-ribbon"></div>
+      <div class="yb-card-body">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+          <span class="badge-soft">${roomCode}</span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            ${!p.isVerified ? '<span class="badge-soft badge-coral">⏳ รอยืนยันสิทธิ์</span>' : ''}
+            ${roleBadge}
+            ${expertBadge}
+            ${rsvpBadge}
+          </div>
+        </div>
+
+        <div class="yb-photo-stage" data-flip-card="${p.id}" role="button" tabindex="0">
+          <div class="yb-photo-flipper">
+            <div class="yb-photo-face" style="background:linear-gradient(135deg,#FFFFFF 0%,#EAF0FB 100%);">
+              ${
+                p.photoNowUrl
+                  ? `<img src="${p.photoNowUrl}" alt="รูปปัจจุบัน ${esc(p.nickname)}" />`
+                  : `<div class="yb-avatar-circle" style="background:${p.avatarTone || '#123370'};">${esc(initials)}</div>
+                     <strong style="color:var(--navy);font-family:var(--font-display);font-size:1.1rem;">${esc(p.nickname)} (${roomCode})</strong>
+                     <span style="font-size:0.78rem;color:var(--ink-muted);">รูปปัจจุบัน • แตะเพื่อพลิกดูวันวาน 2535</span>`
+              }
+              <span class="yb-photo-tag">🔄 แตะพลิกดูปี 2535</span>
+            </div>
+            <div class="yb-photo-face yb-photo-back" style="background:linear-gradient(135deg,#123370 0%,#1E4A99 100%);color:#FFF;">
+              ${
+                p.photoThenUrl
+                  ? `<img src="${p.photoThenUrl}" alt="รูปสมัย ม.6 ปี 2535 ${esc(p.nickname)}" />`
+                  : `<div class="yb-avatar-circle" style="background:#D62828;border-color:#FFF;">2535</div>
+                     <strong style="color:#FFF;font-family:var(--font-display);">ความทรงจำ ม.6 ปี 2535</strong>
+                     <span style="font-size:0.82rem;color:#DCE7FF;">ฉายา: “${esc(p.schoolAlias || 'เพื่อนรักรุ่น 35')}”</span>`
+              }
+              <span class="yb-photo-tag">📸 วันวาน 2535</span>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <h3 style="font-size:1.3rem;">“${esc(p.nickname)}”</h3>
+          <div style="font-weight:600;color:var(--ink);">${esc(p.currentName || p.maidenName)}</div>
+          ${
+            p.maidenName && p.currentName && p.maidenName !== p.currentName
+              ? `<div style="font-size:0.84rem;color:var(--ink-muted);">ชื่อเดิมสมัยเรียน: ${esc(p.maidenName)}</div>`
+              : ''
+          }
+          ${p.schoolAlias ? `<div style="font-size:0.85rem;color:var(--coral);margin-top:2px;">✨ ฉายาสมัย ม.6: ${esc(p.schoolAlias)}</div>` : ''}
+        </div>
+
+        <div class="yb-meta-list">
+          <div>📍 <strong>อยู่ที่:</strong> ${esc(p.province || '-')}</div>
+          <div>💼 <strong>ปัจจุบัน / ฝากร้าน:</strong> ${esc(p.occupation || '-')}</div>
+        </div>
+
+        ${p.bioQuote ? `<div class="yb-quote-box">“${esc(p.bioQuote)}”</div>` : ''}
+
+        <div class="btn-row" style="margin-top:auto;padding-top:6px;">
+          ${
+            (p.showPhone || canSeePrivate) && p.phone
+              ? `<a href="tel:${esc(p.phone.replace(/[^0-9+]/g, ''))}" class="btn btn-outline btn-sm">📞 ${esc(p.phone)}</a>`
+              : `<span class="badge-soft" style="font-size:0.78rem;">🔒 ซ่อนเบอร์โทร (PDPA)</span>`
+          }
+          ${
+            (p.showLine || canSeePrivate) && p.lineId
+              ? `<button type="button" class="btn btn-line btn-sm" data-copy-line="${esc(p.lineId)}">💬 LINE: ${esc(p.lineId)}</button>`
+              : ''
+          }
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:10px;border-top:1px solid var(--border);flex-wrap:wrap;">
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="btn btn-outline btn-sm" data-heart-profile="${p.id}">❤️ ${p.heartsCount || 0}</button>
+            <button type="button" class="btn btn-outline btn-sm" data-write-note="${p.id}">✍️ เฟรนด์ชิป (${(p.friendshipNotes || []).length})</button>
+          </div>
+          ${canEdit ? `<button type="button" class="btn btn-outline btn-sm" data-edit-profile="${p.id}">✏️ แก้ไข</button>` : ''}
+        </div>
+      </div>
+    </article>
+  `;
+}
+
+function bindYearbookEvents() {
+  document.querySelectorAll('[data-room-select]').forEach((btn) => {
+    btn.onclick = () => {
+      selectedRoomFilter = btn.dataset.roomSelect === 'all' ? 'all' : Number(btn.dataset.roomSelect);
+      render();
+    };
+  });
+
+  const search = document.getElementById('yearbookSearchInput');
+  if (search) {
+    search.oninput = (e) => {
+      yearbookSearch = e.target.value;
+      render();
+      const el = document.getElementById('yearbookSearchInput');
+      if (el) {
+        el.focus();
+        el.setSelectionRange(el.value.length, el.value.length);
+      }
+    };
+  }
+
+  const lockedRoom = selectedRoomFilter !== 'all';
+  const defaultRm = lockedRoom ? Number(selectedRoomFilter) : getActiveProfile(state).roomId;
+  document.getElementById('addFriendCardBtn').onclick = () => openProfileEditorModal(null, defaultRm, lockedRoom);
+  const ybOnboard = document.getElementById('ybOnboardForgotBtn');
+  if (ybOnboard) ybOnboard.onclick = () => openOnboardingModal();
+
+  document.querySelectorAll('[data-assign-room-btn]').forEach((btn) => {
+    btn.onclick = () => {
+      const uid = btn.dataset.assignRoomBtn;
+      const sel = document.querySelector(`[data-assign-room-sel="${uid}"]`);
+      const p = state.profiles.find((x) => x.id === uid);
+      if (!p || !sel) return;
+      p.roomId = Number(sel.value);
+      p.isVerified = true;
+      persist();
+      selectedRoomFilter = p.roomId;
+      render();
+      showToast(`ย้ายเพื่อน “${p.nickname}” เข้าห้อง ${getRoomCode(state, p.roomId)} และอัปเดตสถิติแล้ว!`);
+    };
+  });
+
+  const hubAdd = document.getElementById('hubAddMemberToRoomBtn');
+  if (hubAdd) hubAdd.onclick = () => openProfileEditorModal(null, defaultRm, true);
+
+  document.querySelectorAll('[data-flip-card]').forEach((s) => (s.onclick = () => s.classList.toggle('flipped')));
+  document.querySelectorAll('[data-zoom-member]').forEach((btn) => {
+    btn.onclick = () => {
+      const m = state.profiles.find((x) => x.id === btn.dataset.zoomMember);
+      if (!m) return;
+      openModal(`
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <h3>📸 ภาพเพื่อนห้อง ${getRoomCode(state, m.roomId)} — “${esc(m.nickname)}”</h3>
+          <button class="icon-circle-btn" id="closeZoomMem">✕</button>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:14px;">
+          <div style="text-align:center;background:var(--cream);padding:12px;border-radius:14px;border:1px solid var(--border);">
+            <div style="font-size:0.82rem;font-weight:700;color:var(--navy);margin-bottom:8px;">📸 ภาพปัจจุบัน</div>
+            ${
+              m.photoNowUrl
+                ? `<img src="${m.photoNowUrl}" alt="${esc(m.nickname)}" style="width:100%;max-height:240px;object-fit:cover;border-radius:12px;" />`
+                : `<div class="yb-avatar-circle" style="background:${m.avatarTone || '#123370'};margin:24px auto;width:96px;height:96px;font-size:2rem;">${esc((m.nickname || '?').slice(0, 2))}</div><div style="font-size:0.82rem;color:var(--ink-muted);">ยังไม่ได้อัปโหลดภาพปัจจุบัน</div>`
+            }
+          </div>
+          <div style="text-align:center;background:var(--cream);padding:12px;border-radius:14px;border:1px solid var(--border);">
+            <div style="font-size:0.82rem;font-weight:700;color:var(--coral);margin-bottom:8px;">🎞️ ภาพวันวาน ม.6 ปี 2535</div>
+            ${
+              m.photoThenUrl
+                ? `<img src="${m.photoThenUrl}" alt="${esc(m.nickname)} 2535" style="width:100%;max-height:240px;object-fit:cover;border-radius:12px;" />`
+                : `<div class="yb-avatar-circle" style="background:#D62828;margin:24px auto;width:96px;height:96px;font-size:1.5rem;">2535</div><div style="font-size:0.82rem;color:var(--ink-muted);">ฉายา: ${esc(m.schoolAlias || 'เพื่อนรุ่น 35')}</div>`
+            }
+          </div>
+        </div>
+        <div style="font-size:0.94rem;margin-bottom:10px;">
+          <strong>${esc(m.currentName || m.maidenName)}</strong> (ชื่อเดิม: ${esc(m.maidenName)})<br/>
+          📍 ${esc(m.province || '-')} • 💼 ${esc(m.occupation || '-')}
+        </div>
+        ${m.bioQuote ? `<div class="yb-quote-box">“${esc(m.bioQuote)}”</div>` : ''}
+      `);
+      document.getElementById('closeZoomMem').onclick = closeModal;
+    };
+  });
+  document.querySelectorAll('[data-copy-line]').forEach((b) => {
+    b.onclick = () => copyText(b.dataset.copyLine, `คัดลอก LINE ID “${b.dataset.copyLine}” แล้ว!`);
+  });
+  document.querySelectorAll('[data-heart-profile]').forEach((b) => {
+    b.onclick = (ev) => {
+      const p = state.profiles.find((x) => x.id === b.dataset.heartProfile);
+      if (!p) return;
+      p.heartsCount = (p.heartsCount || 0) + 1;
+      spawnHeartBurst(ev, '❤️');
+      persist();
+      render();
+      showToast(`ส่งหัวใจคิดถึงให้ “${p.nickname}” แล้ว ❤️`);
+    };
+  });
+  document.querySelectorAll('[data-write-note]').forEach((b) => {
+    b.onclick = () => openFriendshipNoteModal(b.dataset.writeNote);
+  });
+  document.querySelectorAll('[data-edit-profile]').forEach((b) => {
+    b.onclick = () => {
+      const p = state.profiles.find((x) => x.id === b.dataset.editProfile);
+      if (p) openProfileEditorModal(p, p.roomId, false);
+    };
+  });
+
+  const activeRoom = selectedRoomFilter !== 'all' ? state.rooms.find((r) => r.id === Number(selectedRoomFilter)) : null;
+  const me = getActiveProfile(state);
+
+  const reqForm = document.getElementById('requestRoomAccessForm');
+  if (reqForm && activeRoom) {
+    reqForm.onsubmit = (e) => {
+      e.preventDefault();
+      const reason = document.getElementById('rarReasonInput').value.trim();
+      state.roomAccessRequests = state.roomAccessRequests || [];
+      state.roomAccessRequests = state.roomAccessRequests.filter(
+        (x) => !(x.profileId === me.id && Number(x.targetRoomId) === activeRoom.id)
+      );
+      state.roomAccessRequests.unshift({
+        id: `rar-${Date.now()}`,
+        profileId: me.id,
+        targetRoomId: activeRoom.id,
+        reason,
+        status: 'pending',
+        requestedAt: 'เมื่อสักครู่'
+      });
+      persist();
+      render();
+      showToast(`ส่งคำขออนุญาตเข้าห้อง ${activeRoom.code} ถึงแอดมิน (ประธานรุ่น) เรียบร้อยแล้ว! 📩`);
+    };
+  }
+  const goGlobal = document.getElementById('lockedGoGlobalChatBtn');
+  if (goGlobal) {
+    goGlobal.onclick = () => {
+      storiesSubTab = 'global_chat';
+      setTab('stories');
+    };
+  }
+  const goMyRoom = document.getElementById('lockedGoMyRoomBtn');
+  if (goMyRoom) {
+    goMyRoom.onclick = () => {
+      selectedRoomFilter = Number(me.roomId) || 1;
+      render();
+    };
+  }
+
+  if (activeRoom && canAccessRoom(state, me, activeRoom.id)) {
+    const qrBtn = document.getElementById('showRoomLineQrBtn');
+    if (qrBtn) {
+      qrBtn.onclick = () => {
+        openModal(`
+          <div style="text-align:center;">
+            <span class="badge-soft badge-green">กลุ่ม LINE ประจำห้อง ${activeRoom.code}</span>
+            <h3 style="margin:8px 0 4px;">${esc(activeRoom.lineGroupName || `กลุ่ม LINE ${activeRoom.code}`)}</h3>
+            <p style="font-size:0.9rem;color:var(--ink-muted);">ให้เพื่อนใช้แอป LINE สแกน QR นี้เพื่อเข้ากลุ่มห้อง ${activeRoom.code} ได้ทันที</p>
+            <div class="qr-frame" style="margin:12px auto;">${renderQrSvg(activeRoom.lineGroupUrl, 5, 3)}</div>
+            <div class="btn-row" style="justify-content:center;margin-top:14px;">
+              <a href="${esc(activeRoom.lineGroupUrl)}" target="_blank" rel="noopener" class="btn btn-line btn-sm">เปิดใน LINE</a>
+              <button class="btn btn-outline btn-sm" id="copyLineUrlModalBtn">คัดลอกลิงก์</button>
+              <button class="btn btn-navy btn-sm" id="closeQrModalBtn">ปิด</button>
+            </div>
+          </div>
+        `);
+        document.getElementById('copyLineUrlModalBtn').onclick = () => copyText(activeRoom.lineGroupUrl, 'คัดลอกลิงก์กลุ่ม LINE แล้ว!');
+        document.getElementById('closeQrModalBtn').onclick = closeModal;
+      };
+    }
+
+    const editLineBtn = document.getElementById('editRoomLineBtn');
+    if (editLineBtn) editLineBtn.onclick = () => openRoomLineEditorModal(activeRoom);
+
+    const copySumBtn = document.getElementById('copyRoomSummaryBtn');
+    if (copySumBtn) {
+      copySumBtn.onclick = () => copyText(buildLineRoomSummaryText(state, activeRoom.id), `คัดลอกสรุปรายชื่อ ${activeRoom.code} ส่งเข้า LINE แล้ว!`);
+    }
+
+    const copyInvBtn = document.getElementById('copyRoomInviteBtn');
+    if (copyInvBtn) {
+      copyInvBtn.onclick = () => {
+        copyText(
+          `🌸 ชวนเพื่อน ฉ.ส. 35 ห้อง ${activeRoom.code} เข้าบ้านกลางรุ่นเรา!\nมาเพิ่มชื่อในห้อง โหวตสถานที่จัดงาน และเข้ากลุ่ม LINE ห้องกันนะ\n${location.href.split('#')[0]}#room-${activeRoom.id}`,
+          `คัดลอกข้อความชวนเพื่อน ${activeRoom.code} แล้ว!`
+        );
+      };
+    }
+
+    const jumpStories = document.getElementById('jumpRoomStoriesBtn');
+    if (jumpStories) {
+      jumpStories.onclick = () => {
+        storiesSubTab = 'stories';
+        storyRoomFilter = String(activeRoom.id);
+        setTab('stories');
+      };
+    }
+
+    const loungeForm = document.getElementById('roomLoungeForm');
+    if (loungeForm) {
+      loungeForm.onsubmit = (e) => {
+        e.preventDefault();
+        const input = document.getElementById('loungeMsgInput');
+        const type = document.getElementById('loungeMsgType').value;
+        const text = input.value.trim();
+        if (!text) return;
+        const me = getActiveProfile(state);
+        state.roomMessages.push({
+          id: `rm-${Date.now()}`,
+          roomId: activeRoom.id,
+          authorId: me.id,
+          authorName: `${me.nickname} (${getRoomCode(state, me.roomId)})`,
+          type,
+          content: text,
+          createdAt: 'เมื่อสักครู่',
+          createdAtMs: Date.now()
+        });
+        persist();
+        render();
+        showToast(`ส่งข้อความเข้ากระดานห้อง ${activeRoom.code} แล้ว!`);
+      };
+    }
+
+    // Voice Note Recorder for Classroom Chat (30s max, ultra-lightweight ~24kbps Opus/MP4)
+    const recBtn = document.getElementById('roomVoiceRecBtn');
+    const statusBar = document.getElementById('voiceRecStatusBar');
+    const timerLbl = document.getElementById('voiceRecTimerLbl');
+    const stopSendBtn = document.getElementById('voiceStopSendBtn');
+    const cancelRecBtn = document.getElementById('voiceCancelBtn');
+
+    const cleanupMic = () => {
+      if (voiceTimerInterval) clearInterval(voiceTimerInterval);
+      voiceTimerInterval = null;
+      if (activeMicStream) {
+        activeMicStream.getTracks().forEach((t) => t.stop());
+        activeMicStream = null;
+      }
+      activeRecorder = null;
+      if (statusBar) statusBar.style.display = 'none';
+      if (recBtn) recBtn.disabled = false;
+    };
+
+    if (recBtn && statusBar) {
+      recBtn.onclick = async () => {
+        if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+          showToast('เบราว์เซอร์นี้ไม่รองรับการอัดเสียง แนะนำเปิดผ่าน Chrome / Safari ครับ');
+          return;
+        }
+        try {
+          activeMicStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+            ? 'audio/webm;codecs=opus'
+            : MediaRecorder.isTypeSupported('audio/mp4')
+            ? 'audio/mp4'
+            : '';
+          const opts = mimeType ? { mimeType, audioBitsPerSecond: 24000 } : { audioBitsPerSecond: 24000 };
+          activeRecorder = new MediaRecorder(activeMicStream, opts);
+          const chunks = [];
+          let seconds = 0;
+          let shouldSave = true;
+
+          activeRecorder.ondataavailable = (ev) => {
+            if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+          };
+          activeRecorder.onstop = () => {
+            const finalSeconds = seconds;
+            cleanupMic();
+            if (!shouldSave || !chunks.length) return;
+            const blob = new Blob(chunks, { type: mimeType || 'audio/webm' });
+            const reader = new FileReader();
+            reader.onloadend = () => {
+              const dataUrl = reader.result;
+              const kb = Math.max(1, Math.round(blob.size / 1024));
+              const me = getActiveProfile(state);
+              const caption = document.getElementById('loungeMsgInput')?.value.trim() || `🎙️ ส่งข้อความเสียงทักทายเพื่อนห้อง ${activeRoom.code}`;
+              state.roomMessages.push({
+                id: `rm-${Date.now()}`,
+                roomId: activeRoom.id,
+                authorId: me.id,
+                authorName: `${me.nickname} (${getRoomCode(state, me.roomId)})`,
+                type: 'chat',
+                content: caption,
+                audioDataUrl: dataUrl,
+                audioDuration: `0:${String(finalSeconds).padStart(2, '0')} นาที`,
+                audioKb: kb,
+                createdAt: 'เมื่อสักครู่',
+                createdAtMs: Date.now()
+              });
+              persist();
+              render();
+              showToast(`ส่งข้อความเสียงเข้าห้อง ${activeRoom.code} แล้ว (${kb} KB) 🎙️`);
+            };
+            reader.readAsDataURL(blob);
+          };
+
+          activeRecorder.start();
+          recBtn.disabled = true;
+          statusBar.style.display = 'flex';
+          timerLbl.textContent = '🔴 กำลังอัดเสียง 00:00 / 00:30 ...';
+
+          voiceTimerInterval = setInterval(() => {
+            seconds += 1;
+            timerLbl.textContent = `🔴 กำลังอัดเสียง 00:${String(seconds).padStart(2, '0')} / 00:30 ...`;
+            if (seconds >= 30 && activeRecorder?.state === 'recording') {
+              activeRecorder.stop();
+            }
+          }, 1000);
+
+          stopSendBtn.onclick = () => {
+            shouldSave = true;
+            if (activeRecorder?.state === 'recording') activeRecorder.stop();
+          };
+          cancelRecBtn.onclick = () => {
+            shouldSave = false;
+            if (activeRecorder?.state === 'recording') activeRecorder.stop();
+            else cleanupMic();
+            showToast('ยกเลิกการอัดเสียงแล้ว');
+          };
+        } catch {
+          cleanupMic();
+          showToast('กรุณาอนุญาตการใช้ไมโครโฟนบนเบราว์เซอร์เพื่ออัดเสียงทักทายเพื่อนครับ 🎙️');
+        }
+      };
+    }
+  }
+}
+
+// ============================================================================
+// TAB 3: STORIES (PER ROOM & ALL) + WHOLE-CLASS CHAT (แชทรวมทั้งรุ่น 12 ห้อง)
+// ============================================================================
+
+function renderStoriesAndChat() {
+  const me = getActiveProfile(state);
+  const canModerate = isPresident(me) || me.role === 'room_rep';
+
+  const visibleStories = state.stories.filter((s) => {
+    if (storyRoomFilter === 'all') return true;
+    return String(s.roomId) === String(storyRoomFilter);
+  });
+
+  return `
+    <section class="view-section">
+      <div class="section-head" style="margin-top:4px;">
+        <div>
+          <h2 class="section-title">💬 เรื่องเล่าสู่กันฟัง &amp; แชทรวมทั้งรุ่น ฉ.ส. 35</h2>
+          <p class="section-sub">โพสต์เรื่องเล่าความหลังแยกห้องได้ เก็บไว้ไม่หายตามแชทไหล และคุยรวมข้ามทั้ง 12 ห้อง</p>
+        </div>
+      </div>
+
+      <!-- 3 Large Gen-X Sub-Tabs: Stories | Global Chat | Doctor & Nurse Health Q&A -->
+      <div class="subtab-bar">
+        <button class="subtab-btn ${storiesSubTab === 'stories' ? 'active' : ''}" id="subStoriesBtn">📖 เรื่องเล่าสู่กันฟัง (${state.stories.length})</button>
+        <button class="subtab-btn ${storiesSubTab === 'global_chat' ? 'active' : ''}" id="subGlobalChatBtn">💬 แชทรวม 12 ห้อง (${state.globalChat.length})</button>
+        <button class="subtab-btn ${storiesSubTab === 'health_qa' ? 'active' : ''}" id="subHealthQaBtn">🩺 ถาม-ตอบสุขภาพวัยเก๋า (${(state.healthQA || []).length})</button>
+      </div>
+
+      ${
+        storiesSubTab === 'stories'
+          ? `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+          <div class="room-pills" style="flex:1;">
+            <button class="room-pill ${storyRoomFilter === 'all' ? 'active' : ''}" data-story-room="all">🏫 ทุกห้อง</button>
+            <button class="room-pill ${storyRoomFilter === '0' ? 'active' : ''}" data-story-room="0">✨ เรื่องรวมทั้งรุ่น</button>
+            ${state.rooms
+              .map((r) => `<button class="room-pill ${storyRoomFilter === String(r.id) ? 'active' : ''}" data-story-room="${r.id}">${r.code}</button>`)
+              .join('')}
+          </div>
+          <button class="btn btn-primary btn-sm" id="newStoryBtn">✍️ โพสต์เรื่องเล่าสู่กันฟัง</button>
+        </div>
+
+        <div>
+          ${
+            visibleStories.length
+              ? visibleStories
+                  .map((s) => {
+                    const roomTag = s.roomId ? getRoomCode(state, s.roomId) : 'รวมทั้งรุ่น ฉ.ส. 35';
+                    return `
+                      <article class="story-polaroid">
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                            <span class="badge-soft badge-navy">${roomTag}</span>
+                            <span class="badge-soft badge-coral">${esc(s.tag)}</span>
+                          </div>
+                          <div style="display:flex;align-items:center;gap:8px;">
+                            <span style="font-size:0.82rem;color:var(--ink-muted);">${esc(s.authorName)} • ${esc(s.createdAt)}</span>
+                            ${canModerate ? `<button class="btn btn-outline btn-sm" data-del-story="${s.id}" style="min-height:32px;padding:2px 8px;">🗑️ ซ่อน</button>` : ''}
+                          </div>
+                        </div>
+                        <h3 style="font-size:1.18rem;margin-bottom:6px;">${esc(s.title)}</h3>
+                        ${s.photoUrl ? `<img src="${s.photoUrl}" alt="${esc(s.title)}" style="max-height:280px;border-radius:12px;margin:10px 0;border:3px solid #EBF0FA;" />` : ''}
+                        <p style="margin:0;white-space:pre-line;">${esc(s.body)}</p>
+                        <div class="reaction-row">
+                          <button class="react-chip" data-react-story="${s.id}" data-react-key="heart">❤️ คิดถึง (${s.reactions.heart || 0})</button>
+                          <button class="react-chip" data-react-story="${s.id}" data-react-key="laugh">😂 ขำน้ำตาไหล (${s.reactions.laugh || 0})</button>
+                          <button class="react-chip" data-react-story="${s.id}" data-react-key="fire">🔥 ตัวแม่ (${s.reactions.fire || 0})</button>
+                          <button class="react-chip" data-react-story="${s.id}" data-react-key="teacher">🙏 กราบครู (${s.reactions.teacher || 0})</button>
+                        </div>
+                      </article>
+                    `;
+                  })
+                  .join('')
+              : `<div class="card" style="text-align:center;padding:28px;">
+                   <h3>ยังไม่มีเรื่องเล่าในห้องนี้</h3>
+                   <p style="color:var(--ink-muted);">เริ่มเล่าความหลังสมัย ม.6 ปี 2535 ให้เพื่อนๆ อ่านกันเป็นคนแรกเลย!</p>
+                 </div>`
+          }
+        </div>
+      `
+          : ''
+      }
+      ${
+        storiesSubTab === 'global_chat'
+          ? `
+        <!-- Whole-Class Global Chat -->
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+            <div>
+              <h3 style="font-size:1.15rem;">💬 แชทรวมทั้งรุ่น ฉ.ส. 35 (คุยข้ามทั้ง 12 ห้อง)</h3>
+              <p style="font-size:0.86rem;color:var(--ink-muted);margin:0;">โพสต์ขึ้นทันทีเพื่อให้บรรยากาศคึกคัก โดยมีประธานรุ่นและตัวแทนห้องช่วยดูแลความเรียบร้อย</p>
+            </div>
+          </div>
+
+          <!-- 1-Tap 90s Greeting Chips -->
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+            <button type="button" class="react-chip" data-quick-greet="👋 รายงานตัวครับ/ค่ะ คิดถึงเพื่อน ฉ.ส. 35 ทุกคนมาก!">👋 รายงานตัวคิดถึงทุกคน</button>
+            <button type="button" class="react-chip" data-quick-greet="🎉 ปีนี้เจอกันงานเลี้ยงรุ่นแน่นอน เคลียร์คิวรอแล้ว!">🎉 เจอกันงานเลี้ยงรุ่นแน่นอน</button>
+            <button type="button" class="react-chip" data-quick-greet="✈️ จบทริปเลี้ยงรุ่นแล้ว จัดทริปเที่ยววัยเก๋ากันต่อเลยนะเพื่อนๆ!">✈️ ชวนเที่ยววัยเก๋า</button>
+          </div>
+
+          <div class="lounge-messages" style="max-height:420px;">
+            ${state.globalChat
+              .map(
+                (c) => `
+              <div class="lounge-msg">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;font-size:0.84rem;flex-wrap:wrap;">
+                  <div>
+                    <strong style="color:var(--navy);">${esc(c.authorName)}</strong>
+                    <span class="badge-soft" style="font-size:0.72rem;margin-left:6px;">${esc(c.topic)}</span>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:6px;">
+                    <span style="color:var(--ink-muted);">${esc(c.createdAt)}</span>
+                    ${canModerate ? `<button class="btn btn-outline btn-sm" data-del-gchat="${c.id}" style="min-height:28px;padding:1px 8px;font-size:0.75rem;">ลบ</button>` : ''}
+                  </div>
+                </div>
+                <p style="margin:0;">${esc(c.content)}</p>
+              </div>`
+              )
+              .join('')}
+          </div>
+
+          <form id="globalChatForm" style="display:flex;gap:8px;flex-wrap:wrap;">
+            <select id="gcTopic" class="input" style="max-width:210px;min-height:44px;">
+              <option value="ทักทายทั้ง 12 ห้อง">👋 ทักทายทั้ง 12 ห้อง</option>
+              <option value="ตามหาเพื่อนต่างจังหวัด">🔍 ตามหาเพื่อนต่างจังหวัด</option>
+              <option value="นัดซ้อมโชว์ / กิจกรรม">🎤 นัดซ้อมโชว์ / กิจกรรม</option>
+              <option value="ชวนเที่ยววัยเก๋า">✈️ ชวนเที่ยววัยเก๋า</option>
+            </select>
+            <input type="text" id="gcInput" class="input" style="flex:1;min-width:220px;min-height:44px;"
+              placeholder="พิมพ์ข้อความคุยรวมกับเพื่อนทั้ง 12 ห้อง..." required />
+            <button type="submit" class="btn btn-primary btn-sm">ส่งแชทรวม</button>
+          </form>
+          <p style="font-size:0.78rem;color:var(--ink-muted);margin:10px 0 0;">🧹 ระบบล้างข้อความแชทเก่าอัตโนมัติทุก <strong>${state.chatRetentionDays || 90} วัน (3 เดือน)</strong> เพื่อประหยัดพื้นที่ฟรีของรุ่น</p>
+        </div>
+      `
+          : ''
+      }
+      ${
+        storiesSubTab === 'health_qa'
+          ? `
+        <div class="card card-warm">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
+            <div>
+              <h3 style="font-size:1.2rem;">🩺 มุมสนุกสนานเตรียมวัยเกษียณ &amp; ถาม-ตอบเพื่อนหมอ–พยาบาล–เภสัช</h3>
+              <p style="font-size:0.88rem;color:var(--ink-muted);margin:0;">ตั้งคำถามเรื่องสุขภาพ ข้อเข่า การนอน วิตามิน หรือการเตรียมเกษียณ เพื่อนหมอ พยาบาล และสมาชิกทุกคนเข้ามาช่วยตอบกันได้ (เป็นการแลกเปลี่ยนเบื้องต้นฉันเพื่อนรัก)</p>
+            </div>
+            <button class="btn btn-primary btn-sm" id="askHealthQBtn">❓ ตั้งคำถามใหม่</button>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            ${state.profiles
+              .filter((p) => p.isHealthExpert)
+              .map((d) => `<span class="badge-soft badge-green">${esc(d.expertBadge || '🩺 สายสุขภาพ')} • ${esc(d.nickname)} (${getRoomCode(state, d.roomId)})</span>`)
+              .join('')}
+          </div>
+        </div>
+
+        ${(state.healthQA || [])
+          .map(
+            (q) => `
+          <article class="card">
+            <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+              <span class="badge-soft badge-navy">${esc(q.category)}</span>
+              <span style="font-size:0.82rem;color:var(--ink-muted);">ถามโดย ${esc(q.authorName)} • ${esc(q.createdAt)}</span>
+            </div>
+            <h3 style="font-size:1.12rem;margin-bottom:12px;">❓ ${esc(q.question)}</h3>
+
+            <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">
+              ${(q.answers || [])
+                .map(
+                  (a) => `
+                <div style="padding:12px 14px;border-radius:12px;background:${a.expertBadge ? '#E8F7F1' : 'var(--cream)'};border:1px solid ${a.expertBadge ? '#9AD8BF' : 'var(--border)'};">
+                  <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px;font-size:0.84rem;">
+                    <div>
+                      <strong style="color:var(--navy);">${esc(a.authorName)}</strong>
+                      ${a.expertBadge ? `<span class="badge-soft badge-green" style="margin-left:6px;font-size:0.74rem;">${esc(a.expertBadge)}</span>` : ''}
+                    </div>
+                    <span style="color:var(--ink-muted);">${esc(a.createdAt)}</span>
+                  </div>
+                  <p style="margin:0;">${esc(a.text)}</p>
+                </div>`
+                )
+                .join('')}
+            </div>
+
+            <form class="health-reply-form" data-qa-id="${q.id}" style="display:flex;gap:8px;flex-wrap:wrap;">
+              <input type="text" class="input" style="flex:1;min-width:220px;min-height:42px;" required
+                placeholder="ร่วมตอบคำถามหรือแบ่งปันประสบการณ์ให้เพื่อน..." />
+              <button type="submit" class="btn btn-green btn-sm">💬 ตอบคำถาม</button>
+            </form>
+          </article>`
+          )
+          .join('')}
+      `
+          : ''
+      }
+    </section>
+  `;
+}
+
+function bindStoriesEvents() {
+  const me = getActiveProfile(state);
+  document.getElementById('subStoriesBtn').onclick = () => {
+    storiesSubTab = 'stories';
+    render();
+  };
+  document.getElementById('subGlobalChatBtn').onclick = () => {
+    storiesSubTab = 'global_chat';
+    render();
+  };
+  document.getElementById('subHealthQaBtn').onclick = () => {
+    storiesSubTab = 'health_qa';
+    render();
+  };
+
+  if (storiesSubTab === 'stories') {
+    document.querySelectorAll('[data-story-room]').forEach((b) => {
+      b.onclick = () => {
+        storyRoomFilter = b.dataset.storyRoom;
+        render();
+      };
+    });
+
+    document.querySelectorAll('[data-react-story]').forEach((b) => {
+      b.onclick = () => {
+        const s = state.stories.find((x) => x.id === b.dataset.reactStory);
+        if (!s) return;
+        const k = b.dataset.reactKey;
+        s.reactions[k] = (s.reactions[k] || 0) + 1;
+        persist();
+        render();
+      };
+    });
+
+    document.querySelectorAll('[data-del-story]').forEach((b) => {
+      b.onclick = () => {
+        state.stories = state.stories.filter((x) => x.id !== b.dataset.delStory);
+        persist();
+        render();
+        showToast('ซ่อนเรื่องเล่าดังกล่าวแล้ว (โดยผู้ดูแล)');
+      };
+    });
+
+    document.getElementById('newStoryBtn').onclick = () => {
+      let tempStoryImg = '';
+      openModal(`
+        <h3>✍️ โพสต์เรื่องเล่าสู่กันฟัง (เก็บความทรงจำ ฉ.ส. 35)</h3>
+        <form id="postStoryForm" class="form-grid" style="margin-top:12px;">
+          <div class="form-group">
+            <label>โพสต์ลงห้องไหน?</label>
+            <select class="input" id="stRoom">
+              <option value="0">✨ เรื่องเล่ารวมทั้งรุ่น (เห็นครบทั้ง 12 ห้อง)</option>
+              ${state.rooms
+                .map((r) => `<option value="${r.id}" ${Number(me.roomId) === r.id ? 'selected' : ''}>ห้อง ${r.code}</option>`)
+                .join('')}
+            </select>
+          </div>
+          <div class="form-group">
+            <label>เลือกแท็กความหลัง</label>
+            <select class="input" id="stTag">
+              <option value="#รูปเก่าเล่าใหม่">#รูปเก่าเล่าใหม่</option>
+              <option value="#ครูที่คิดถึง">#ครูที่คิดถึง</option>
+              <option value="#ความลับม6">#ความลับม6</option>
+              <option value="#วีรกรรมหลังห้อง">#วีรกรรมหลังห้อง</option>
+            </select>
+          </div>
+          <div class="form-group"><label>หัวข้อเรื่องเล่า *</label><input class="input" id="stTitle" required placeholder="เช่น จำได้ไหมวันสอบปลายภาคปี 35..." /></div>
+          <div class="form-group"><label>เนื้อหาเรื่องเล่า *</label><textarea class="input" id="stBody" required placeholder="เล่าสู่กันฟังแบบเป็นกันเองเลยเพื่อน..."></textarea></div>
+          <div class="form-group">
+            <label>📸 แนบรูปภาพประกอบ (ไม่บังคับ • ย่ออัตโนมัติ &lt;150KB)</label>
+            <input type="file" accept="image/*" id="stPhotoFile" class="input" style="padding:8px;" />
+            <small id="stPhotoInfo" style="color:var(--green);"></small>
+          </div>
+          <div class="btn-row" style="justify-content:flex-end;">
+            <button type="button" class="btn btn-outline btn-sm" id="cancelStBtn">ยกเลิก</button>
+            <button type="submit" class="btn btn-primary btn-sm">🌸 โพสต์เรื่องเล่าทันที</button>
+          </div>
+        </form>
+      `);
+      document.getElementById('cancelStBtn').onclick = closeModal;
+      document.getElementById('stPhotoFile').onchange = async (e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        const res = await compressImageFile(f, 900, 0.7);
+        tempStoryImg = res.dataUrl;
+        document.getElementById('stPhotoInfo').textContent = `ย่อรูปสำเร็จ (${res.approxKb} KB) ✓`;
+      };
+      document.getElementById('postStoryForm').onsubmit = (e) => {
+        e.preventDefault();
+        state.stories.unshift({
+          id: `st-${Date.now()}`,
+          roomId: Number(document.getElementById('stRoom').value),
+          authorId: me.id,
+          authorName: `${me.nickname} (${getRoomCode(state, me.roomId)})`,
+          tag: document.getElementById('stTag').value,
+          title: document.getElementById('stTitle').value.trim(),
+          body: document.getElementById('stBody').value.trim(),
+          photoUrl: tempStoryImg,
+          reactions: { heart: 1, laugh: 0, fire: 0, teacher: 0 },
+          createdAt: 'เมื่อสักครู่'
+        });
+        persist();
+        closeModal();
+        render();
+        showToast('โพสต์เรื่องเล่าสู่กันฟังเรียบร้อยแล้ว!');
+      };
+    };
+  } else if (storiesSubTab === 'global_chat') {
+    document.querySelectorAll('[data-quick-greet]').forEach((b) => {
+      b.onclick = () => {
+        state.globalChat.push({
+          id: `gc-${Date.now()}`,
+          authorId: me.id,
+          authorName: `${me.nickname} (${getRoomCode(state, me.roomId)})`,
+          topic: 'ทักทายทั้ง 12 ห้อง',
+          content: b.dataset.quickGreet,
+          createdAt: 'เมื่อสักครู่',
+          createdAtMs: Date.now()
+        });
+        persist();
+        render();
+      };
+    });
+
+    document.querySelectorAll('[data-del-gchat]').forEach((b) => {
+      b.onclick = () => {
+        state.globalChat = state.globalChat.filter((x) => x.id !== b.dataset.delGchat);
+        persist();
+        render();
+        showToast('ลบข้อความเรียบร้อย (โดยผู้ดูแล)');
+      };
+    });
+
+    const gcForm = document.getElementById('globalChatForm');
+    if (gcForm) {
+      gcForm.onsubmit = (e) => {
+        e.preventDefault();
+        const text = document.getElementById('gcInput').value.trim();
+        if (!text) return;
+        state.globalChat.push({
+          id: `gc-${Date.now()}`,
+          authorId: me.id,
+          authorName: `${me.nickname} (${getRoomCode(state, me.roomId)})`,
+          topic: document.getElementById('gcTopic').value,
+          content: text,
+          createdAt: 'เมื่อสักครู่',
+          createdAtMs: Date.now()
+        });
+        persist();
+        render();
+      };
+    }
+  } else if (storiesSubTab === 'health_qa') {
+    const askBtn = document.getElementById('askHealthQBtn');
+    if (askBtn) {
+      askBtn.onclick = () => {
+        openModal(`
+          <h3>❓ ตั้งคำถามสุขภาพ / เตรียมวัยเกษียณ</h3>
+          <form id="newQaForm" class="form-grid" style="margin-top:12px;">
+            <div class="form-group">
+              <label>หมวดหมู่</label>
+              <select class="input" id="qaCat">
+                <option value="🦴 ข้อเข่า & การออกกำลังกายวัย 50+">🦴 ข้อเข่า &amp; การออกกำลังกายวัย 50+</option>
+                <option value="😴 การนอนหลับ & วิตามินวัยเตรียมเกษียณ">😴 การนอนหลับ &amp; วิตามินวัยเตรียมเกษียณ</option>
+                <option value="❤️ ความดัน เบาหวาน & ตรวจสุขภาพประจำปี">❤️ ความดัน เบาหวาน &amp; ตรวจสุขภาพประจำปี</option>
+                <option value="💰 เตรียมความพร้อม & กิจกรรมสนุกหลังเกษียณ">💰 เตรียมความพร้อม &amp; กิจกรรมสนุกหลังเกษียณ</option>
+              </select>
+            </div>
+            <div class="form-group"><label>คำถามที่อยากปรึกษาเพื่อนๆ / เพื่อนหมอ-พยาบาล *</label><textarea class="input" id="qaText" required placeholder="พิมพ์คำถามแบบเป็นกันเองได้เลยเพื่อน..."></textarea></div>
+            <div class="btn-row" style="justify-content:flex-end;">
+              <button type="button" class="btn btn-outline btn-sm" id="cancelQaBtn">ยกเลิก</button>
+              <button type="submit" class="btn btn-primary btn-sm">🩺 ส่งคำถาม</button>
+            </div>
+          </form>
+        `);
+        document.getElementById('cancelQaBtn').onclick = closeModal;
+        document.getElementById('newQaForm').onsubmit = (e) => {
+          e.preventDefault();
+          state.healthQA = state.healthQA || [];
+          state.healthQA.unshift({
+            id: `qa-${Date.now()}`,
+            category: document.getElementById('qaCat').value,
+            question: document.getElementById('qaText').value.trim(),
+            authorName: `${me.nickname} (${getRoomCode(state, me.roomId)})`,
+            createdAt: 'เมื่อสักครู่',
+            answers: []
+          });
+          persist();
+          closeModal();
+          render();
+          showToast('ส่งคำถามเข้ามุมสุขภาพวัยเก๋าแล้ว!');
+        };
+      };
+    }
+
+    document.querySelectorAll('.health-reply-form').forEach((form) => {
+      form.onsubmit = (e) => {
+        e.preventDefault();
+        const qa = (state.healthQA || []).find((x) => x.id === form.dataset.qaId);
+        const inp = form.querySelector('input');
+        const text = inp.value.trim();
+        if (!qa || !text) return;
+        qa.answers = qa.answers || [];
+        qa.answers.push({
+          id: `ans-${Date.now()}`,
+          authorName: `${me.nickname} (${getRoomCode(state, me.roomId)})`,
+          expertBadge: me.expertBadge || '',
+          text,
+          createdAt: 'เมื่อสักครู่'
+        });
+        persist();
+        render();
+        showToast('ส่งคำตอบให้เพื่อนเรียบร้อยแล้ว! 🩺');
+      };
+    });
+  }
+}
+
+// ============================================================================
+// TAB 4: SCHEDULED VISUAL POLLS (Photos + "ดีอย่างไร" + Video Links + Timer)
+// ============================================================================
+
+function renderPolls() {
+  const me = getActiveProfile(state);
+  return `
+    <section class="view-section">
+      <div class="section-head" style="margin-top:4px;">
+        <div>
+          <h2 class="section-title">🗳️ โหวตพร้อมภาพ-วิดีโอ &amp; กำหนดวัน-เวลาปิดโหวต</h2>
+          <p class="section-sub">ทุกตัวเลือกใส่ภาพประกอบ คำบรรยาย “ดีอย่างไร” และลิงก์วิดีโอรีวิวได้ เพื่อให้เพื่อนเห็นภาพจริงก่อนตัดสินใจโหวต</p>
+        </div>
+        ${isPresident(me) ? '<button class="btn btn-primary btn-sm" id="newPollBtn">➕ สร้างโพล &amp; ตั้งเวลาปิดโหวต</button>' : ''}
+      </div>
+
+      ${state.polls
+        .map((poll) => {
+          const sched = getPollScheduleState(poll);
+          const totalVotes = poll.options.reduce((s, o) => s + o.votes.length, 0);
+          const sorted = [...poll.options].sort((a, b) => b.votes.length - a.votes.length);
+          const winner = sorted[0];
+
+          return `
+            <article class="card">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <span class="badge-soft badge-navy">${esc(poll.category)}</span>
+                  <span class="badge-soft ${sched.status === 'open' ? 'badge-green' : 'badge-coral'}">${esc(sched.label)}</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <span style="font-size:0.84rem;color:var(--ink-muted);">รวม ${totalVotes} เสียง</span>
+                  ${
+                    isPresident(me)
+                      ? `<button class="btn btn-outline btn-sm" data-edit-poll-time="${poll.id}" style="min-height:34px;padding:4px 10px;">⏰ ตั้งเวลาเปิด/ปิด</button>
+                         <button class="btn btn-outline btn-sm" data-toggle-poll="${poll.id}" style="min-height:34px;padding:4px 10px;">${poll.manualClosed ? 'เปิดโหวต' : 'ปิดทันที'}</button>`
+                      : ''
+                  }
+                </div>
+              </div>
+
+              <h3 style="font-size:1.22rem;margin-bottom:6px;">${esc(poll.question)}</h3>
+              <p style="font-size:0.84rem;color:var(--ink-muted);margin-bottom:14px;">
+                📅 ช่วงเปิดโหวต: <strong>${formatThaiDateTime(poll.opensAt)}</strong> ถึง <strong>${formatThaiDateTime(poll.closesAt)}</strong>
+              </p>
+
+              ${
+                sched.status === 'closed' && winner
+                  ? `<div class="card card-warm" style="padding:12px 14px;border-color:var(--green);margin-bottom:14px;">
+                       <strong style="color:var(--green);">🏆 สรุปผลโหวตอันดับ 1 (ปิดโหวตแล้ว): ${esc(winner.label)}</strong>
+                       <span style="margin-left:8px;color:var(--navy);">(${winner.votes.length} จาก ${totalVotes} เสียง)</span>
+                     </div>`
+                  : ''
+              }
+
+              <div>
+                ${poll.options
+                  .map((opt) => {
+                    const voted = opt.votes.includes(me.id);
+                    const pct = totalVotes > 0 ? Math.round((opt.votes.length / totalVotes) * 100) : 0;
+                    return `
+                      <div class="poll-option ${voted ? 'selected' : ''}" data-vote-poll="${poll.id}" data-vote-opt="${opt.id}" role="button" tabindex="0">
+                        <div style="display:grid;grid-template-columns:${opt.photoUrl ? '110px 1fr' : '1fr'};gap:14px;align-items:start;">
+                          ${
+                            opt.photoUrl
+                              ? `<img src="${esc(opt.photoUrl)}" alt="${esc(opt.label)}" style="width:110px;height:86px;object-fit:cover;border-radius:10px;border:1.5px solid var(--border);" />`
+                              : ''
+                          }
+                          <div>
+                            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+                              <div>
+                                <strong style="color:var(--navy);font-size:1.04rem;">${voted ? '✅ ' : '⚪ '}${esc(opt.label)}</strong>
+                                ${opt.proposedBy ? `<span style="font-size:0.78rem;color:var(--ink-muted);margin-left:6px;">(เสนอโดย ${esc(opt.proposedBy)})</span>` : ''}
+                              </div>
+                              <div style="text-align:right;white-space:nowrap;">
+                                <strong style="font-family:var(--font-display);color:var(--coral);font-size:1.08rem;">${pct}%</strong>
+                                <div style="font-size:0.78rem;color:var(--ink-muted);">${opt.votes.length} เสียง</div>
+                              </div>
+                            </div>
+                            ${opt.detail ? `<p style="font-size:0.9rem;color:var(--ink);margin:6px 0 6px;">${esc(opt.detail)}</p>` : ''}
+                            ${
+                              opt.videoUrl
+                                ? `<a href="${esc(opt.videoUrl)}" target="_blank" rel="noopener" class="btn btn-outline btn-sm" data-stop-prop="1" style="min-height:34px;padding:4px 12px;margin-top:2px;">🎬 ดูวิดีโอ / รีวิวสถานที่นี้</a>`
+                                : ''
+                            }
+                            <div class="poll-bar-bg"><div class="poll-bar-fill" style="width:${pct}%;"></div></div>
+                          </div>
+                        </div>
+                      </div>
+                    `;
+                  })
+                  .join('')}
+              </div>
+
+              ${
+                sched.canVote && poll.allowSuggestions !== false
+                  ? `<div style="margin-top:12px;">
+                       <button type="button" class="btn btn-outline btn-sm" data-suggest-opt="${poll.id}">💡 เสนอตัวเลือกเพิ่ม (แนบรูป / วิดีโอ / คำบรรยายว่าดีอย่างไร)</button>
+                     </div>`
+                  : ''
+              }
+            </article>
+          `;
+        })
+        .join('')}
+    </section>
+  `;
+}
+
+function bindPollsEvents() {
+  const me = getActiveProfile(state);
+
+  // Stop link click inside poll option from triggering vote
+  document.querySelectorAll('[data-stop-prop]').forEach((a) => {
+    a.onclick = (e) => e.stopPropagation();
+  });
+
+  document.querySelectorAll('[data-vote-poll]').forEach((el) => {
+    el.onclick = () => {
+      const poll = state.polls.find((p) => p.id === el.dataset.votePoll);
+      if (!poll) return;
+      const sched = getPollScheduleState(poll);
+      if (!sched.canVote) {
+        showToast(sched.status === 'upcoming' ? 'ยังไม่ถึงเวลาเปิดโหวตครับ' : 'โพลนี้ปิดรับโหวตแล้วครับ');
+        return;
+      }
+      poll.options.forEach((o) => (o.votes = o.votes.filter((uid) => uid !== me.id)));
+      const chosen = poll.options.find((o) => o.id === el.dataset.voteOpt);
+      if (chosen) chosen.votes.push(me.id);
+      persist();
+      render();
+      showToast(`โหวต “${chosen.label}” เรียบร้อยแล้ว! 🗳️`);
+    };
+  });
+
+  document.querySelectorAll('[data-toggle-poll]').forEach((btn) => {
+    btn.onclick = () => {
+      const poll = state.polls.find((p) => p.id === btn.dataset.togglePoll);
+      if (!poll) return;
+      poll.manualClosed = !poll.manualClosed;
+      persist();
+      render();
+      showToast(poll.manualClosed ? 'ปิดโหวตเรียบร้อยแล้ว' : 'เปิดโหวตอีกครั้งตามช่วงเวลาที่ตั้งไว้');
+    };
+  });
+
+  // Edit Poll Open/Close Schedule
+  document.querySelectorAll('[data-edit-poll-time]').forEach((btn) => {
+    btn.onclick = () => {
+      const poll = state.polls.find((p) => p.id === btn.dataset.editPollTime);
+      if (!poll) return;
+      openModal(`
+        <h3>⏰ ตั้งค่าช่วงวัน-เวลาเปิดและปิดโหวต</h3>
+        <p style="font-size:0.9rem;color:var(--ink-muted);">${esc(poll.question)}</p>
+        <form id="pollTimeForm" class="form-grid" style="margin-top:12px;">
+          <div class="form-group"><label>วัน-เวลาเปิดโหวต</label><input class="input" type="datetime-local" id="ptOpen" value="${esc(poll.opensAt || '')}" required /></div>
+          <div class="form-group"><label>วัน-เวลาปิดโหวตอัตโนมัติ</label><input class="input" type="datetime-local" id="ptClose" value="${esc(poll.closesAt || '')}" required /></div>
+          <div class="btn-row" style="justify-content:flex-end;">
+            <button type="button" class="btn btn-outline btn-sm" id="cancelPtBtn">ยกเลิก</button>
+            <button type="submit" class="btn btn-primary btn-sm">💾 บันทึกเวลาโหวต</button>
+          </div>
+        </form>
+      `);
+      document.getElementById('cancelPtBtn').onclick = closeModal;
+      document.getElementById('pollTimeForm').onsubmit = (e) => {
+        e.preventDefault();
+        poll.opensAt = document.getElementById('ptOpen').value;
+        poll.closesAt = document.getElementById('ptClose').value;
+        poll.manualClosed = false;
+        persist();
+        closeModal();
+        render();
+        showToast('อัปเดตช่วงวัน-เวลาเปิด/ปิดโหวตเรียบร้อยแล้ว!');
+      };
+    };
+  });
+
+  // Friend Suggests New Poll Option WITH Photo, Description ("ดีอย่างไร") & Video URL
+  document.querySelectorAll('[data-suggest-opt]').forEach((btn) => {
+    btn.onclick = () => {
+      const poll = state.polls.find((p) => p.id === btn.dataset.suggestOpt);
+      if (!poll) return;
+      let tempOptImg = '';
+      openModal(`
+        <h3>💡 เสนอตัวเลือกเพิ่มพร้อมรูป/วิดีโอ</h3>
+        <p style="font-size:0.88rem;color:var(--ink-muted);">หัวข้อ: ${esc(poll.question)}</p>
+        <form id="suggestOptForm" class="form-grid" style="margin-top:10px;">
+          <div class="form-group"><label>ชื่อร้าน / สถานที่ / ตัวเลือกที่เสนอ *</label><input class="input" id="soLabel" required placeholder="เช่น ร้านอาหารริมน่านการ์เด้น" /></div>
+          <div class="form-group"><label>คำบรรยาย (ดีอย่างไร? บรรยากาศ/ราคา/ที่จอดรถ) *</label><textarea class="input" id="soDetail" required placeholder="เช่น อาหารอร่อย ห้องแอร์จุได้ 150 คน จอดรถสะดวกมาก..."></textarea></div>
+          <div class="form-group">
+            <label>📸 แนบรูปภาพสถานที่/ตัวอย่าง (ย่ออัตโนมัติ &lt;150KB)</label>
+            <input type="file" accept="image/*" id="soPhotoFile" class="input" style="padding:8px;" />
+            <small id="soPhotoInfo" style="color:var(--green);"></small>
+          </div>
+          <div class="form-group"><label>🎬 ลิงก์วิดีโอรีวิว / YouTube / TikTok / Facebook (ไม่บังคับ)</label><input class="input" type="url" id="soVideo" placeholder="https://youtu.be/... หรือลิงก์รีวิว" /></div>
+          <div class="btn-row" style="justify-content:flex-end;">
+            <button type="button" class="btn btn-outline btn-sm" id="cancelSoBtn">ยกเลิก</button>
+            <button type="submit" class="btn btn-primary btn-sm">➕ เพิ่มตัวเลือกเข้าโพล</button>
+          </div>
+        </form>
+      `);
+      document.getElementById('cancelSoBtn').onclick = closeModal;
+      document.getElementById('soPhotoFile').onchange = async (e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        const res = await compressImageFile(f, 800, 0.72);
+        tempOptImg = res.dataUrl;
+        document.getElementById('soPhotoInfo').textContent = `ย่อรูปเรียบร้อย (${res.approxKb} KB) ✓`;
+      };
+      document.getElementById('suggestOptForm').onsubmit = (e) => {
+        e.preventDefault();
+        poll.options.push({
+          id: `opt-${Date.now()}`,
+          label: document.getElementById('soLabel').value.trim(),
+          detail: document.getElementById('soDetail').value.trim(),
+          photoUrl: tempOptImg,
+          videoUrl: document.getElementById('soVideo').value.trim(),
+          proposedBy: `${me.nickname} (${getRoomCode(state, me.roomId)})`,
+          votes: [me.id]
+        });
+        persist();
+        closeModal();
+        render();
+        showToast('เพิ่มตัวเลือกพร้อมรายละเอียดเข้าโพลเรียบร้อยแล้ว!');
+      };
+    };
+  });
+
+  // President Creates New Scheduled Poll with Option Details
+  const newBtn = document.getElementById('newPollBtn');
+  if (newBtn) {
+    newBtn.onclick = () => {
+      openModal(`
+        <h3>🗳️ สร้างโพลใหม่ &amp; ตั้งวัน-เวลาปิดโหวต</h3>
+        <form id="createPollForm" class="form-grid two-col" style="margin-top:12px;">
+          <div class="form-group"><label>หมวดหมู่</label><input class="input" id="cpCat" value="สถานที่ / กิจกรรม" required /></div>
+          <div class="form-group"><label>คำถามโหวต *</label><input class="input" id="cpQ" required placeholder="เช่น เลือกร้านเลี้ยงรุ่นปีนี้ที่ไหนดี?" /></div>
+          <div class="form-group"><label>วัน-เวลาเปิดโหวต *</label><input class="input" type="datetime-local" id="cpOpen" value="2026-12-30T09:00" required /></div>
+          <div class="form-group"><label>วัน-เวลาปิดโหวตอัตโนมัติ *</label><input class="input" type="datetime-local" id="cpClose" value="2027-01-31T23:59" required /></div>
+          <div class="form-group" style="grid-column:1/-1;"><label>ตัวเลือกที่ 1 *</label><input class="input" id="cpO1" required placeholder="ชื่อตัวเลือกที่ 1" /></div>
+          <div class="form-group" style="grid-column:1/-1;"><label>คำบรรยายตัวเลือกที่ 1 (ดีอย่างไร)</label><input class="input" id="cpD1" placeholder="จุดเด่น / ราคา / บรรยากาศ" /></div>
+          <div class="form-group" style="grid-column:1/-1;"><label>ตัวเลือกที่ 2 *</label><input class="input" id="cpO2" required placeholder="ชื่อตัวเลือกที่ 2" /></div>
+          <div class="form-group" style="grid-column:1/-1;"><label>คำบรรยายตัวเลือกที่ 2 (ดีอย่างไร)</label><input class="input" id="cpD2" placeholder="จุดเด่น / ราคา / บรรยากาศ" /></div>
+          <label class="toggle-row" style="grid-column:1/-1;"><input type="checkbox" id="cpAllowSuggest" checked /> เปิดให้เพื่อนร่วมรุ่นเสนอตัวเลือกเพิ่มพร้อมรูป/วิดีโอได้</label>
+          <div class="btn-row" style="grid-column:1/-1;justify-content:flex-end;">
+            <button type="button" class="btn btn-outline btn-sm" id="cancelCpBtn">ยกเลิก</button>
+            <button type="submit" class="btn btn-primary btn-sm">เผยแพร่โพลทันที</button>
+          </div>
+        </form>
+      `);
+      document.getElementById('cancelCpBtn').onclick = closeModal;
+      document.getElementById('createPollForm').onsubmit = (e) => {
+        e.preventDefault();
+        state.polls.unshift({
+          id: `poll-${Date.now()}`,
+          category: document.getElementById('cpCat').value.trim(),
+          question: document.getElementById('cpQ').value.trim(),
+          opensAt: document.getElementById('cpOpen').value,
+          closesAt: document.getElementById('cpClose').value,
+          manualClosed: false,
+          allowSuggestions: document.getElementById('cpAllowSuggest').checked,
+          options: [
+            { id: 'o1', label: document.getElementById('cpO1').value.trim(), detail: document.getElementById('cpD1').value.trim(), photoUrl: '', videoUrl: '', proposedBy: 'ประธานรุ่น', votes: [] },
+            { id: 'o2', label: document.getElementById('cpO2').value.trim(), detail: document.getElementById('cpD2').value.trim(), photoUrl: '', videoUrl: '', proposedBy: 'ประธานรุ่น', votes: [] }
+          ]
+        });
+        persist();
+        closeModal();
+        render();
+        showToast('สร้างโพลพร้อมกำหนดวัน-เวลาปิดโหวตเรียบร้อย!');
+      };
+    };
+  }
+}
+
+// ============================================================================
+// TAB 5: REGISTER & PAYMENT + RETIREMENT TRAVEL CLUB & FRIENDS MAP
+// ============================================================================
+
+function renderRegisterAndTravel() {
+  return `
+    <section class="view-section">
+      <div class="subtab-bar" style="margin-top:4px;">
+        <button class="subtab-btn ${registerSubTab === 'rsvp' ? 'active' : ''}" id="subRsvpBtn">🎟️ ลงทะเบียน โอนเงิน &amp; E-Ticket</button>
+        <button class="subtab-btn ${registerSubTab === 'travel' ? 'active' : ''}" id="subTravelBtn">✈️ เที่ยววัยเก๋า • 🙏 งานบุญ/อาสา • พิกัดเพื่อน</button>
+      </div>
+      ${registerSubTab === 'rsvp' ? renderRsvpBody() : renderTravelBody()}
+    </section>
+  `;
+}
+
+function renderRsvpBody() {
+  const me = getActiveProfile(state);
+  const event = getActiveEvent(state);
+  const reg = getRegistrationFor(state, me.id, event.id) || {
+    rsvpStatus: 'going',
+    guestCount: 0,
+    dietaryNote: 'อาหารปกติ',
+    totalAmount: event.feeMember,
+    paymentStatus: 'unpaid',
+    slipDataUrl: ''
+  };
+  const computedTotal =
+    reg.rsvpStatus === 'going' ? Number(event.feeMember) + Number(reg.guestCount || 0) * Number(event.feeGuest) : 0;
+  const ppPayload = generatePromptPayPayload(event.promptpayId, computedTotal);
+
+  const payBadge =
+    reg.paymentStatus === 'verified'
+      ? '<span class="badge-soft badge-green">✅ ชำระเงินและยืนยันสิทธิ์แล้ว</span>'
+      : reg.paymentStatus === 'pending'
+      ? '<span class="badge-soft" style="background:#FFF3CD;color:#856404;">⏳ แนบสลิปแล้ว (รอตรวจสอบ)</span>'
+      : reg.paymentStatus === 'rejected'
+      ? '<span class="badge-soft badge-coral">❌ กรุณาแนบสลิปใหม่</span>'
+      : '<span class="badge-soft badge-coral">💳 รอโอนเงินล่วงหน้า</span>';
+
+  return `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+      <h2 class="section-title">🎟️ ลงทะเบียน &amp; แจ้งโอนล่วงหน้า</h2>
+      <select id="eventYearSelect" class="input" style="max-width:250px;">
+        ${state.events
+          .map((ev) => `<option value="${ev.id}" ${ev.id === event.id ? 'selected' : ''}>งานเลี้ยงรุ่นปี ${ev.buddhistYear} ${ev.isActive ? '(รอบปัจจุบัน)' : ''}</option>`)
+          .join('')}
+      </select>
+    </div>
+
+    <div class="card card-warm">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+        <span class="badge-gold">📅 ${esc(event.displayDate)}</span>
+        ${event.paymentDeadlineDisplay ? `<span class="badge-soft badge-coral">⏰ กำหนดโอน: ${esc(event.paymentDeadlineDisplay)}</span>` : ''}
+      </div>
+      <h3 style="font-size:1.25rem;margin-bottom:8px;">${esc(event.title)}</h3>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;background:#FFFFFF;padding:12px 14px;border-radius:12px;border:1px solid var(--border);margin-bottom:12px;font-size:0.92rem;">
+        <div>👗 <strong>ธีมงาน:</strong> ${esc(event.themeName || '-')}</div>
+        <div>📍 <strong>สถานที่:</strong> ${esc(event.venueName || '-')}</div>
+        <div>💰 <strong>การเก็บเงิน:</strong> เพื่อน <strong>${event.feeMember.toLocaleString('th-TH')} บ.</strong> • ผู้ติดตาม <strong>${event.feeGuest.toLocaleString('th-TH')} บ.</strong></div>
+        <div>💳 <strong>วิธีจ่าย:</strong> ${esc(event.paymentMethodNote || 'โอน PromptPay QR หรือเลขบัญชีกลางแล้วแนบสลิป')}</div>
+      </div>
+      <div class="btn-row">
+        <a href="${esc(buildGoogleCalendarUrl(event))}" target="_blank" rel="noopener" class="btn btn-navy btn-sm">📅 เพิ่มลง Google Calendar (Android)</a>
+        <button type="button" class="btn btn-outline btn-sm" id="downloadIcsBtn">🍎 เพิ่มลงปฏิทิน iPhone / มือถือ (.ics เตือนอัตโนมัติ)</button>
+        ${event.venueMapUrl ? `<a href="${esc(event.venueMapUrl)}" target="_blank" rel="noopener" class="btn btn-outline btn-sm">🗺️ Google Maps</a>` : ''}
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+        <h3>1. ยืนยันการร่วมงานของ “${esc(me.nickname)} (${getRoomCode(state, me.roomId)})”</h3>
+        ${payBadge}
+      </div>
+      <form id="rsvpForm" class="form-grid two-col">
+        <div class="form-group">
+          <label>ชื่อเล่น * (แสดงบนป้ายชื่อหน้างาน &amp; บัตร E-Ticket)</label>
+          <input class="input" id="rsvpNickname" required value="${esc(me.nickname || '')}" placeholder="เช่น น้อย, เปิ้ล, หมวย, นก" />
+        </div>
+        <div class="form-group">
+          <label>ห้องเรียน</label>
+          <input class="input" value="${getRoomCode(state, me.roomId)} — ${esc(me.currentName || me.maidenName)}" readonly style="background:var(--cream);" />
+        </div>
+        <div class="form-group">
+          <label>สถานะการเข้าร่วม</label>
+          <select class="input" id="rsvpStatus">
+            <option value="going" ${reg.rsvpStatus === 'going' ? 'selected' : ''}>✅ สะดวกไปร่วมงานแน่นอน</option>
+            <option value="maybe" ${reg.rsvpStatus === 'maybe' ? 'selected' : ''}>🤔 รอเช็กคิว (ยังไม่แน่ใจ)</option>
+            <option value="not_going" ${reg.rsvpStatus === 'not_going' ? 'selected' : ''}>🙏 ปีนี้ติดภารกิจไม่สะดวกไป</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>จำนวนผู้ติดตาม</label>
+          <select class="input" id="rsvpGuests">
+            ${[0, 1, 2, 3, 4].map((n) => `<option value="${n}" ${Number(reg.guestCount) === n ? 'selected' : ''}>${n === 0 ? 'ไปคนเดียว (0 ท่าน)' : `พาผู้ติดตาม ${n} ท่าน (+${(n * event.feeGuest).toLocaleString('th-TH')} บาท)`}</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-group" style="grid-column:1/-1;">
+          <label>อาหารพิเศษ / หมายเหตุเพิ่มเติม</label>
+          <input class="input" id="rsvpDiet" value="${esc(reg.dietaryNote || '')}" placeholder="เช่น อาหารปกติ, มังสวิรัติ, อิสลาม" />
+        </div>
+        <div style="grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;padding:14px;border-radius:14px;background:var(--cream);">
+          <div>
+            <div style="font-size:0.86rem;color:var(--ink-muted);">ยอดค่าลงทะเบียนล่วงหน้า</div>
+            <div style="font-family:var(--font-display);font-size:1.55rem;font-weight:700;color:var(--coral);">${computedTotal.toLocaleString('th-TH')} บาท</div>
+          </div>
+          <button type="submit" class="btn btn-primary">💾 บันทึกการลงทะเบียน</button>
+        </div>
+      </form>
+    </div>
+
+    ${
+      reg.rsvpStatus === 'going'
+        ? `
+      <div class="card">
+        <h3 style="margin-bottom:6px;">2. โอนเงินเข้าบัญชีกลาง (QR โอนเงิน + ธนาคาร + ชื่อ-สกุล + เลขบัญชี)</h3>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px;align-items:start;margin-top:12px;">
+          <div style="text-align:center;">
+            <div class="qr-frame" style="width:100%;max-width:340px;">
+              ${event.customQrDataUrl ? `<img src="${event.customQrDataUrl}" alt="QR บัญชีกลาง" style="width:210px;height:210px;object-fit:contain;" />` : renderQrSvg(ppPayload, 5, 3)}
+              <div style="margin-top:10px;font-family:var(--font-display);font-weight:700;color:var(--coral);font-size:1.18rem;">ยอด ${computedTotal.toLocaleString('th-TH')} บาท</div>
+              <div style="font-size:0.9rem;color:var(--navy);font-weight:700;margin-top:4px;">🏦 ${esc(event.bankName || 'ธนาคารกรุงไทย')}</div>
+              <div style="font-size:0.88rem;color:var(--ink);">👤 ${esc(event.bankAccountHolder || event.promptpayAccountName)}</div>
+              ${event.bankAccountNo ? `<div style="font-size:1.05rem;color:var(--coral);font-weight:700;margin-top:2px;">🔢 เลขบัญชี: ${esc(event.bankAccountNo)}</div>` : ''}
+              <div style="font-size:0.84rem;color:var(--ink-muted);">📱 พร้อมเพย์: ${esc(event.promptpayId)}</div>
+            </div>
+            <div class="btn-row" style="justify-content:center;margin-top:12px;">
+              <button type="button" class="btn btn-navy btn-sm" id="downloadQrBtn">💾 บันทึก QR พร้อมเพย์</button>
+              ${event.bankAccountNo ? `<button type="button" class="btn btn-primary btn-sm" id="copyBankAcctBtn">📋 คัดลอกเลขบัญชี</button>` : ''}
+              <button type="button" class="btn btn-outline btn-sm" id="copyPpBtn">📋 คัดลอกพร้อมเพย์</button>
+            </div>
+          </div>
+          <div>
+            <h4 style="margin-bottom:8px;">3. แนบสลิปโอนเงิน (ย่อภาพอัตโนมัติ &lt;180KB)</h4>
+            <p style="font-size:0.88rem;color:var(--ink-muted);">แนบไวบน 4G และเช็กกันส่งสลิปซ้ำให้อัตโนมัติ</p>
+            <input type="file" accept="image/*" id="slipFileInput" class="input" style="padding:10px;margin-bottom:10px;" />
+            ${reg.slipDataUrl ? `<img src="${reg.slipDataUrl}" alt="สลิปโอนเงิน" style="max-height:220px;border-radius:12px;border:1.5px solid var(--border);margin-bottom:8px;" />` : ''}
+            ${reg.slipKb ? `<div class="badge-soft badge-green">แนบสลิปแล้ว (${reg.slipKb} KB) • ${esc(reg.updatedAt)}</div>` : ''}
+          </div>
+        </div>
+      </div>
+
+      <div class="card card-navy" style="text-align:center;">
+        <img src="${getLogoSrc()}" alt="ตราโรงเรียนเฉลิมขวัญสตรี ฉ.ส. 35" style="width:60px;height:60px;border-radius:50%;margin:0 auto 8px;border:2px solid #FFF;background:#FFF;object-fit:contain;padding:2px;" />
+        <span class="badge-gold">🎫 บัตรเข้างานส่วนตัว (My E-Ticket)</span>
+        <h3 style="font-size:1.4rem;margin:6px 0;">“${esc(me.nickname)}” — ${getRoomCode(state, me.roomId)}</h3>
+        <p style="color:#DCE7FF;margin-bottom:14px;">${esc(me.currentName || me.maidenName)} • ผู้เข้าร่วม ${1 + Number(reg.guestCount || 0)} ท่าน</p>
+        <button type="button" class="btn btn-primary" id="downloadETicketBtn">📥 บันทึกรูปบัตร E-Ticket ส่งอวดใน LINE ห้อง!</button>
+      </div>
+    `
+        : ''
+    }
+  `;
+}
+
+function renderTravelBody() {
+  const me = getActiveProfile(state);
+  const event = getActiveEvent(state);
+  const dash = getClassDashboardStats(state);
+  const filteredCare = state.carePosts.filter((c) => careFilter === 'all' || c.category === careFilter);
+
+  return `
+    <!-- MERIT, VOLUNTEER & HELP RALLY HUB (เรียกระดมพลงานบุญ งานอาสา ประกาศขอความช่วยเหลือ) -->
+    <div class="section-head" style="margin-top:4px;">
+      <div>
+        <h2 class="section-title">🙏 ศูนย์ระดมพลงานบุญ • งานอาสา &amp; ขอความช่วยเหลือ ฉ.ส. 35</h2>
+        <p class="section-sub">เรียกระดมพลเพื่อนทั้ง 12 ห้อง แนบ QR ร่วมทำบุญ พร้อมปุ่มส่ง LINE และส่งอีเมลหากันได้ทันที</p>
+      </div>
+      <button class="btn btn-primary btn-sm" id="createRallyBtn">📣 เปิดระดมพลงานบุญ / อาสา / ขอความช่วยเหลือ</button>
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:16px;margin-bottom:24px;">
+      ${(state.rallies || [])
+        .map((rl) => {
+          const joined = (rl.volunteerIds || []).includes(me.id);
+          const count = (rl.volunteerIds || []).length;
+          const target = Math.max(1, Number(rl.targetVolunteers || 10));
+          const pct = Math.min(100, Math.round((count / target) * 100));
+          const volNames = (rl.volunteerIds || [])
+            .map((pid) => {
+              const p = state.profiles.find((x) => x.id === pid);
+              return p ? `${p.nickname}(${getRoomCode(state, p.roomId).replace('ม.', '')})` : '';
+            })
+            .filter(Boolean);
+          const lineMsg = `${rl.typeLabel}\n📣 ${rl.title}\n📅 ${rl.dateLabel}\n📍 ${rl.location}\n\n${rl.description}\n\n👉 ลงชื่ออาสา/ดูรายละเอียดที่เว็บ ฉ.ส. 35: ${location.href.split('#')[0]}`;
+          return `
+            <article class="card card-warm" style="margin:0;border-top:5px solid ${rl.type === 'sos' ? '#D62828' : 'var(--green)'};display:flex;flex-direction:column;justify-content:space-between;">
+              <div>
+                <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                  <span class="badge-soft ${rl.type === 'sos' ? 'badge-coral' : 'badge-green'}">${esc(rl.typeLabel)}</span>
+                  <span class="badge-soft badge-navy">อาสา ${count}/${target} คน</span>
+                </div>
+                <h3 style="font-size:1.14rem;margin-bottom:6px;">${esc(rl.title)}</h3>
+                <div style="font-size:0.88rem;color:var(--ink-muted);margin-bottom:8px;">
+                  📅 ${esc(rl.dateLabel)}<br/>
+                  📍 ${esc(rl.location)}<br/>
+                  👤 ผู้ประสานงาน: ${esc(rl.organizer)} ${rl.contactLine ? `(LINE: ${esc(rl.contactLine)})` : ''}
+                </div>
+                <p style="font-size:0.92rem;">${esc(rl.description)}</p>
+                ${renderPaymentAttachmentBox(rl.paymentInfo, rl.title, rl.id)}
+                <div class="progress-bar"><div class="progress-fill" style="width:${Math.max(10, pct)}%;"></div></div>
+                <div style="font-size:0.8rem;color:var(--navy);margin-bottom:12px;">
+                  <strong>เพื่อนที่ลงชื่อร่วมพลแล้ว:</strong> ${volNames.length ? esc(volNames.join(', ')) : 'รอเพื่อนร่วมบุญคนแรก!'}
+                </div>
+              </div>
+              <div class="btn-row">
+                <button type="button" class="btn ${joined ? 'btn-green' : 'btn-primary'} btn-sm" data-toggle-rally="${rl.id}">
+                  ${joined ? '✅ ลงชื่อร่วมพลแล้ว' : '🙋‍♀️ ลงชื่ออาสา / ร่วมบุญ'}
+                </button>
+                <a href="https://line.me/R/msg/text/?${encodeURIComponent(lineMsg)}" target="_blank" rel="noopener" class="btn btn-line btn-sm">💬 ส่ง LINE ชวนเพื่อน</a>
+                <button type="button" class="btn btn-outline btn-sm" data-email-rally="${rl.id}">📧 ส่งอีเมลระดมพล</button>
+              </div>
+            </article>
+          `;
+        })
+        .join('')}
+    </div>
+
+    <!-- Retirement Travel Club -->
+    <div class="section-head">
+      <div>
+        <h2 class="section-title">✈️ ชมรมเที่ยววัยเก๋า &amp; ทริปหลังเกษียณ ฉ.ส. 35</h2>
+        <p class="section-sub">ชวนเพื่อนทุกห้องไปเที่ยวด้วยกันแบบเดินชิลล์ สบายๆ ผูกพันกันได้ตลอดทั้งปี</p>
+      </div>
+      <button class="btn btn-primary btn-sm" id="proposeTripBtn">➕ เสนอทริปใหม่ชวนเพื่อน</button>
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-bottom:24px;">
+      ${state.trips
+        .map((t) => {
+          const joined = t.joinedProfileIds.includes(me.id);
+          const names = t.joinedProfileIds
+            .map((pid) => {
+              const p = state.profiles.find((x) => x.id === pid);
+              return p ? `${p.nickname}(${getRoomCode(state, p.roomId).replace('ม.', '')})` : '';
+            })
+            .filter(Boolean);
+          return `
+            <article class="card card-warm" style="display:flex;flex-direction:column;justify-content:space-between;margin:0;">
+              <div>
+                <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                  <span class="badge-soft badge-green">${esc(t.pace)}</span>
+                  <span class="badge-soft">${t.joinedProfileIds.length}/${t.maxSeats} ที่นั่ง</span>
+                </div>
+                <h3 style="font-size:1.15rem;margin-bottom:8px;">${esc(t.title)}</h3>
+                <div style="font-size:0.9rem;color:var(--ink-muted);margin-bottom:8px;">
+                  📅 <strong>วันเดินทาง:</strong> ${esc(t.dateLabel)}<br/>
+                  💰 <strong>งบประมาณ:</strong> ${esc(t.budget)}<br/>
+                  🧭 <strong>หัวหน้าทริป:</strong> ${esc(t.hostName)}
+                </div>
+                <p style="font-size:0.92rem;">${esc(t.description)}</p>
+                ${renderPaymentAttachmentBox(t.paymentInfo, t.title, t.id)}
+                <div style="font-size:0.82rem;color:var(--navy);background:rgba(18,51,112,0.06);padding:8px 10px;border-radius:10px;margin-bottom:12px;">
+                  <strong>เพื่อนที่สนใจแล้ว:</strong> ${names.length ? esc(names.join(', ')) : 'ยังไม่มีผู้ลงชื่อ'}
+                </div>
+              </div>
+              <div class="btn-row">
+                <button type="button" class="btn ${joined ? 'btn-green' : 'btn-primary'} btn-sm" data-toggle-trip="${t.id}">
+                  ${joined ? '✅ ลงชื่อสนใจแล้ว' : '🙋‍♀️ สนใจไปด้วย!'}
+                </button>
+                ${t.lineGroupUrl ? `<a href="${esc(t.lineGroupUrl)}" target="_blank" rel="noopener" class="btn btn-line btn-sm">💬 กลุ่ม LINE ทริป</a>` : ''}
+                <button type="button" class="btn btn-outline btn-sm" data-trip-cal="${t.id}">📅 ลงปฏิทิน</button>
+              </div>
+            </article>
+          `;
+        })
+        .join('')}
+    </div>
+
+    <!-- Opt-In Regional & Province Map (Friends Across Thailand) -->
+    ${renderRegionalDistributionCard(dash)}
+
+    <!-- Care & Friends-Help-Friends -->
+    <div class="section-head">
+      <div>
+        <h2 class="section-title">💐 สายใยรุ่น 35: ฝากร้านหลังเกษียณ • ข่าวมงคล • ห่วงใย</h2>
+      </div>
+      <button class="btn btn-navy btn-sm" id="addCarePostBtn">✍️ โพสต์แบ่งปัน / ฝากร้านเพื่อน</button>
+    </div>
+    <div class="room-pills" style="margin-bottom:12px;">
+      <button class="room-pill ${careFilter === 'all' ? 'active' : ''}" data-care-filter="all">ทั้งหมด</button>
+      <button class="room-pill ${careFilter === 'shop' ? 'active' : ''}" data-care-filter="shop">🛍️ ฝากร้านเพื่อน</button>
+      <button class="room-pill ${careFilter === 'milestone' ? 'active' : ''}" data-care-filter="milestone">🎉 ข่าวมงคล/เกษียณ</button>
+      <button class="room-pill ${careFilter === 'care' ? 'active' : ''}" data-care-filter="care">💐 ห่วงใย/เยี่ยมไข้</button>
+    </div>
+    ${filteredCare
+      .map(
+        (c) => `
+      <article class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+          <span class="badge-soft">${esc(c.categoryLabel)}</span>
+          <span style="font-size:0.82rem;color:var(--ink-muted);">${esc(c.authorName)} • ${esc(c.createdAt)}</span>
+        </div>
+        <h3 style="font-size:1.12rem;margin-bottom:6px;">${esc(c.title)}</h3>
+        <p>${esc(c.content)}</p>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <span style="font-size:0.86rem;color:var(--green);font-weight:600;">${esc(c.contactInfo)}</span>
+          <button type="button" class="btn btn-outline btn-sm" data-heart-care="${c.id}">❤️ ส่งกำลังใจ (${c.hearts})</button>
+        </div>
+      </article>`
+      )
+      .join('')}
+
+    <!-- Calendar & Email Reminder Schedule -->
+    <div class="section-head">
+      <div><h2 class="section-title">📅 ปฏิทิน &amp; แผนเตือนนัดเลี้ยงรุ่น 5 จังหวะ</h2></div>
+      <button class="btn btn-primary btn-sm" id="openEmailComposerFromTravel">📧 เปิดหน้าส่งอีเมลเตือนนัด</button>
+    </div>
+    <div class="card">
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>จังหวะแจ้งเตือน</th><th>ช่องทางหลัก</th><th>สิ่งที่ส่งให้เพื่อน 12 ห้อง</th></tr></thead>
+          <tbody>
+            ${REMINDER_TIMELINE.map((r) => `<tr><td><strong>${esc(r.stage)}</strong></td><td><span class="badge-soft">${esc(r.channel)}</span></td><td>${esc(r.action)}</td></tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+      <div class="btn-row" style="margin-top:14px;">
+        <a href="${esc(buildGoogleCalendarUrl(event))}" target="_blank" rel="noopener" class="btn btn-navy btn-sm">📅 เพิ่มลง Google Calendar</a>
+        <button type="button" class="btn btn-outline btn-sm" id="travelDownloadIcsBtn">🍎 ดาวน์โหลดไฟล์ปฏิทิน (.ics)</button>
+      </div>
+    </div>
+  `;
+}
+
+function bindRegisterAndTravelEvents() {
+  document.getElementById('subRsvpBtn').onclick = () => {
+    registerSubTab = 'rsvp';
+    render();
+  };
+  document.getElementById('subTravelBtn').onclick = () => {
+    registerSubTab = 'travel';
+    render();
+  };
+
+  if (registerSubTab === 'rsvp') {
+    bindRsvpBodyEvents();
+  } else {
+    bindTravelBodyEvents();
+  }
+}
+
+function bindRsvpBodyEvents() {
+  const me = getActiveProfile(state);
+  const event = getActiveEvent(state);
+
+  const yearSel = document.getElementById('eventYearSelect');
+  if (yearSel) {
+    yearSel.onchange = (e) => {
+      state.activeEventId = e.target.value;
+      persist();
+      render();
+    };
+  }
+
+  const icsBtn = document.getElementById('downloadIcsBtn');
+  if (icsBtn) {
+    icsBtn.onclick = () => {
+      downloadIcsCalendarFile(event);
+      showToast('ดาวน์โหลดไฟล์ปฏิทิน (.ics) พร้อมเตือนอัตโนมัติ 7 วัน / 1 วัน / 3 ชม. แล้ว!');
+    };
+  }
+
+  const form = document.getElementById('rsvpForm');
+  if (form) {
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      const nickVal = document.getElementById('rsvpNickname')?.value.trim();
+      if (nickVal) {
+        me.nickname = nickVal;
+        updateHeaderRoleBadge();
+      }
+      const rsvpStatus = document.getElementById('rsvpStatus').value;
+      const guestCount = Number(document.getElementById('rsvpGuests').value);
+      const dietaryNote = document.getElementById('rsvpDiet').value.trim();
+      const totalAmount = rsvpStatus === 'going' ? Number(event.feeMember) + guestCount * Number(event.feeGuest) : 0;
+
+      let reg = getRegistrationFor(state, me.id, event.id);
+      if (!reg) {
+        reg = { id: `reg-${Date.now()}`, eventId: event.id, profileId: me.id, paymentStatus: 'unpaid', slipDataUrl: '', slipKb: 0, slipHash: '' };
+        state.registrations.push(reg);
+      }
+      Object.assign(reg, { rsvpStatus, guestCount, dietaryNote, totalAmount, updatedAt: 'เมื่อสักครู่' });
+      persist();
+      render();
+      if (rsvpStatus === 'going') celebrateBlossoms();
+      showToast('บันทึกการลงทะเบียนเรียบร้อยแล้ว! 🎉');
+    };
+  }
+
+  const dlQrBtn = document.getElementById('downloadQrBtn');
+  if (dlQrBtn) {
+    dlQrBtn.onclick = () => {
+      const reg = getRegistrationFor(state, me.id, event.id);
+      downloadPromptPayQrImage({
+        target: event.promptpayId,
+        accountName: event.bankAccountHolder || event.promptpayAccountName,
+        bankName: event.bankName,
+        accountNo: event.bankAccountNo,
+        amount: reg ? reg.totalAmount : event.feeMember,
+        eventTitle: event.title
+      });
+      showToast('บันทึกรูป QR พร้อมเพย์และข้อมูลบัญชีแล้ว นำไปสแกนในแอปธนาคารได้เลย!');
+    };
+  }
+
+  const copyBank = document.getElementById('copyBankAcctBtn');
+  if (copyBank) copyBank.onclick = () => copyText(event.bankAccountNo, `คัดลอกเลขบัญชี ${event.bankAccountNo} (${event.bankName}) แล้ว!`);
+
+  const copyPp = document.getElementById('copyPpBtn');
+  if (copyPp) copyPp.onclick = () => copyText(event.promptpayId, `คัดลอกเลขพร้อมเพย์ ${event.promptpayId} แล้ว!`);
+
+  const slipInput = document.getElementById('slipFileInput');
+  if (slipInput) {
+    slipInput.onchange = async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        showToast('กำลังย่อขนาดสลิปให้เบาและเร็ว...');
+        const compressed = await compressImageFile(file, 1080, 0.74);
+        const hash = await hashStringSha256(compressed.dataUrl.slice(0, 6000));
+        const dup = state.registrations.find(
+          (r) => r.eventId === event.id && r.profileId !== me.id && r.slipHash === hash && r.paymentStatus !== 'rejected'
+        );
+        if (dup) {
+          showToast('⚠️ ตรวจพบสลิปนี้ถูกแนบไปแล้ว กรุณาตรวจสอบอีกครั้ง');
+          return;
+        }
+        let reg = getRegistrationFor(state, me.id, event.id);
+        if (!reg) {
+          reg = { id: `reg-${Date.now()}`, eventId: event.id, profileId: me.id, rsvpStatus: 'going', guestCount: 0, dietaryNote: '', totalAmount: event.feeMember };
+          state.registrations.push(reg);
+        }
+        Object.assign(reg, { slipDataUrl: compressed.dataUrl, slipKb: compressed.approxKb, slipHash: hash, paymentStatus: 'pending', updatedAt: 'เมื่อสักครู่' });
+        persist();
+        render();
+        celebrateBlossoms();
+        showToast(`แนบสลิปสำเร็จ (${compressed.approxKb} KB) รอประธานรุ่น/ตัวแทนห้องยืนยันครับ`);
+      } catch (err) {
+        showToast(err.message || 'ไม่สามารถอ่านรูปสลิปได้');
+      }
+    };
+  }
+
+  const ticketBtn = document.getElementById('downloadETicketBtn');
+  if (ticketBtn) {
+    ticketBtn.onclick = () => {
+      const reg = getRegistrationFor(state, me.id, event.id);
+      downloadETicketPng({ member: me, roomCode: getRoomCode(state, me.roomId), event, rsvp: reg, payment: { status: reg?.paymentStatus || 'unpaid' } });
+      showToast('ดาวน์โหลดรูปบัตร E-Ticket แล้ว นำไปแชร์ลงกลุ่ม LINE ห้องได้เลย!');
+    };
+  }
+}
+
+function bindTravelBodyEvents() {
+  const me = getActiveProfile(state);
+  const event = getActiveEvent(state);
+
+  // Merit / Volunteer / SOS Rally Handlers
+  document.querySelectorAll('[data-toggle-rally]').forEach((btn) => {
+    btn.onclick = (ev) => {
+      const rl = (state.rallies || []).find((x) => x.id === btn.dataset.toggleRally);
+      if (!rl) return;
+      rl.volunteerIds = rl.volunteerIds || [];
+      if (rl.volunteerIds.includes(me.id)) {
+        rl.volunteerIds = rl.volunteerIds.filter((id) => id !== me.id);
+        showToast('ยกเลิกการลงชื่ออาสาแล้ว');
+      } else {
+        rl.volunteerIds.push(me.id);
+        spawnHeartBurst(ev, '🙏');
+        showToast('อนุโมทนาและขอบคุณที่ร่วมระดมพลกับเพื่อน ฉ.ส. 35 ครับ! 🙏');
+      }
+      persist();
+      render();
+    };
+  });
+
+  document.querySelectorAll('[data-email-rally]').forEach((btn) => {
+    btn.onclick = () => {
+      const rl = (state.rallies || []).find((x) => x.id === btn.dataset.emailRally);
+      if (!rl) return;
+      if (isPresident(me)) {
+        openAnnouncementEmailModal({
+          title: `${rl.typeLabel}: ${rl.title}`,
+          body: `📅 ${rl.dateLabel}\n📍 ${rl.location}\nผู้ประสานงาน: ${rl.organizer}\n\n${rl.description}`,
+          paymentInfo: rl.paymentInfo
+        });
+      } else {
+        const subject = `[ระดมพล ฉ.ส. 35] ${rl.title}`;
+        const body = `สวัสดีเพื่อนๆ ฉ.ส. 35\n\n${rl.typeLabel}: ${rl.title}\n📅 ${rl.dateLabel}\n📍 ${rl.location}\n\n${rl.description}\n\n👉 ลงชื่อร่วมบุญ/อาสาได้ที่เว็บ ฉ.ส. 35: ${location.href.split('#')[0]}`;
+        window.location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+        showToast('เปิดหน้าอีเมลพร้อมข้อความระดมพลแล้ว (สำหรับส่งทั้งรุ่นทั้งหมดใช้สิทธิ์ประธานรุ่น)');
+      }
+    };
+  });
+
+  const createRallyBtn = document.getElementById('createRallyBtn');
+  if (createRallyBtn) {
+    createRallyBtn.onclick = () => {
+      let tempRlQr = '';
+      openModal(`
+        <h3>🙏 เปิดระดมพลงานบุญ / งานอาสา / ขอความช่วยเหลือ ฉ.ส. 35</h3>
+        <form id="newRallyForm" class="form-grid two-col" style="margin-top:12px;">
+          <div class="form-group">
+            <label>ประเภทการระดมพล</label>
+            <select class="input" id="rlType">
+              <option value="merit">🙏 งานบุญ / ผ้าป่าการศึกษา / โรงทาน</option>
+              <option value="volunteer">🤝 งานอาสา / ช่วยเหลือสังคม</option>
+              <option value="sos">🆘 ประกาศขอความช่วยเหลือด่วน (เพื่อนช่วยเพื่อน)</option>
+            </select>
+          </div>
+          <div class="form-group"><label>เป้าหมายจำนวนเพื่อนอาสา (คน)</label><input class="input" type="number" id="rlTarget" value="20" min="1" /></div>
+          <div class="form-group" style="grid-column:1/-1;"><label>หัวข้อระดมพล / เรื่องที่ขอความช่วยเหลือ *</label><input class="input" id="rlTitle" required placeholder="เช่น ขอรับบริจาคโลหิต / ชวนร่วมตั้งโรงทาน / งานบุญ..." /></div>
+          <div class="form-group"><label>วัน-เวลานัดหมาย *</label><input class="input" id="rlDate" required placeholder="เช่น อาทิตย์ที่ 14 มี.ค. 2570 • 09:00 น." /></div>
+          <div class="form-group"><label>สถานที่ / ช่องทางประสาน *</label><input class="input" id="rlLoc" required placeholder="สถานที่นัดพบ หรือ โรงพยาบาล" /></div>
+          <div class="form-group" style="grid-column:1/-1;"><label>รายละเอียด &amp; สิ่งที่ต้องการให้เพื่อนช่วย *</label><textarea class="input" id="rlDesc" required></textarea></div>
+          <div style="grid-column:1/-1;padding:12px;border-radius:12px;background:var(--cream);border:1px solid var(--border);">
+            <strong style="color:var(--navy);display:block;margin-bottom:8px;">💳 แนบ QR &amp; เลขบัญชีร่วมทำบุญ/ช่วยเหลือ (ไม่บังคับ)</strong>
+            <div class="form-grid two-col">
+              <div class="form-group"><label>ธนาคาร</label><select class="input" id="rlBank"><option value="">-- ไม่ระบุ --</option>${THAI_BANKS.map((b) => `<option value="${b}">${b}</option>`).join('')}</select></div>
+              <div class="form-group"><label>ชื่อ–นามสกุล บัญชี</label><input class="input" id="rlHolder" /></div>
+              <div class="form-group"><label>เลขที่บัญชีธนาคาร</label><input class="input" id="rlAcct" /></div>
+              <div class="form-group"><label>เลขพร้อมเพย์ (สร้าง QR อัตโนมัติ)</label><input class="input" id="rlPp" /></div>
+              <div class="form-group" style="grid-column:1/-1;"><label>หรืออัปโหลดรูป QR ร่วมทำบุญ</label><input type="file" accept="image/*" id="rlQrFile" class="input" style="padding:8px;" /><small id="rlQrInfo" style="color:var(--green);"></small></div>
+            </div>
+          </div>
+          <div class="btn-row" style="grid-column:1/-1;justify-content:flex-end;">
+            <button type="button" class="btn btn-outline btn-sm" id="cancelRlFormBtn">ยกเลิก</button>
+            <button type="submit" class="btn btn-primary btn-sm">🙏 ประกาศระดมพลทันที</button>
+          </div>
+        </form>
+      `);
+      document.getElementById('cancelRlFormBtn').onclick = closeModal;
+      document.getElementById('rlQrFile').onchange = async (e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        const res = await compressImageFile(f, 640, 0.78);
+        tempRlQr = res.dataUrl;
+        document.getElementById('rlQrInfo').textContent = `แนบ QR แล้ว (${res.approxKb} KB) ✓`;
+      };
+      document.getElementById('newRallyForm').onsubmit = (e) => {
+        e.preventDefault();
+        const type = document.getElementById('rlType').value;
+        const typeLabels = {
+          merit: '🙏 งานบุญ / ผ้าป่าการศึกษา',
+          volunteer: '🤝 งานอาสา / ช่วยเหลือชุมชน',
+          sos: '🆘 ประกาศขอความช่วยเหลือด่วน'
+        };
+        const acct = document.getElementById('rlAcct').value.trim();
+        const pp = document.getElementById('rlPp').value.trim();
+        const payInfo = acct || pp || tempRlQr
+          ? {
+              bankName: document.getElementById('rlBank').value,
+              accountHolder: document.getElementById('rlHolder').value.trim(),
+              accountNo: acct,
+              promptpayId: pp,
+              amount: 0,
+              qrImageUrl: tempRlQr
+            }
+          : null;
+        state.rallies = state.rallies || [];
+        state.rallies.unshift({
+          id: `rally-${Date.now()}`,
+          type,
+          typeLabel: typeLabels[type],
+          title: document.getElementById('rlTitle').value.trim(),
+          dateLabel: document.getElementById('rlDate').value.trim(),
+          location: document.getElementById('rlLoc').value.trim(),
+          targetVolunteers: Number(document.getElementById('rlTarget').value || 20),
+          organizer: `${me.nickname} (${getRoomCode(state, me.roomId)})`,
+          contactLine: me.lineId || '',
+          description: document.getElementById('rlDesc').value.trim(),
+          paymentInfo: payInfo,
+          volunteerIds: [me.id]
+        });
+        persist();
+        closeModal();
+        render();
+        celebrateBlossoms();
+        showToast('เปิดประกาศระดมพลเพื่อน ฉ.ส. 35 เรียบร้อยแล้ว! 🙏');
+      };
+    };
+  }
+
+  document.querySelectorAll('[data-toggle-trip]').forEach((btn) => {
+    btn.onclick = () => {
+      const trip = state.trips.find((t) => t.id === btn.dataset.toggleTrip);
+      if (!trip) return;
+      if (trip.joinedProfileIds.includes(me.id)) {
+        trip.joinedProfileIds = trip.joinedProfileIds.filter((id) => id !== me.id);
+        showToast('ยกเลิกการลงชื่อทริปแล้ว');
+      } else {
+        trip.joinedProfileIds.push(me.id);
+        celebrateBlossoms();
+        showToast('ลงชื่อสนใจทริปแล้ว! เจอกันทริปวัยเก๋านะเพื่อน ✈️');
+      }
+      persist();
+      render();
+    };
+  });
+
+  document.querySelectorAll('[data-trip-cal]').forEach((btn) => {
+    btn.onclick = () => {
+      const trip = state.trips.find((t) => t.id === btn.dataset.tripCal);
+      if (!trip) return;
+      downloadIcsCalendarFile({
+        buddhistYear: 'Trip',
+        title: trip.title,
+        themeName: trip.pace,
+        eventDateIso: trip.dateIso,
+        venueName: trip.hostName,
+        feeMember: 0,
+        venueMapUrl: trip.lineGroupUrl
+      });
+      showToast('ดาวน์โหลดนัดทริปลงปฏิทิน (.ics) แล้ว!');
+    };
+  });
+
+  document.querySelectorAll('[data-find-prov]').forEach((btn) => {
+    btn.onclick = () => {
+      selectedRoomFilter = 'all';
+      yearbookSearch = btn.dataset.findProv;
+      setTab('yearbook');
+    };
+  });
+
+  document.getElementById('proposeTripBtn').onclick = () => {
+    let tempTripQr = '';
+    openModal(`
+      <h3>✈️ เสนอทริปเที่ยววัยเก๋าชวนเพื่อน 12 ห้อง</h3>
+      <form id="newTripForm" class="form-grid two-col" style="margin-top:12px;">
+        <div class="form-group" style="grid-column:1/-1;"><label>ชื่อทริป *</label><input class="input" id="ntTitle" required placeholder="เช่น ทริปเขาค้อ-ภูทับเบิก 2 วัน 1 คืน" /></div>
+        <div class="form-group"><label>ช่วงวันที่เดินทาง *</label><input class="input" id="ntDate" required placeholder="เช่น กุมภาพันธ์ 2570" /></div>
+        <div class="form-group"><label>งบประมาณโดยประมาณ</label><input class="input" id="ntBudget" placeholder="เช่น 3,500 บาท/ท่าน" /></div>
+        <div class="form-group"><label>สไตล์การเดินเที่ยว</label><input class="input" id="ntPace" value="เดินชิลล์วัยเก๋า 🌿 สบายๆ ไม่เร่งรีบ" /></div>
+        <div class="form-group"><label>ลิงก์กลุ่ม LINE ทริป (ถ้ามี)</label><input class="input" id="ntLine" placeholder="https://line.me/R/ti/g/..." /></div>
+        <div class="form-group" style="grid-column:1/-1;"><label>รายละเอียดชวนเพื่อน *</label><textarea class="input" id="ntDesc" required></textarea></div>
+        <div style="grid-column:1/-1;padding:12px;border-radius:12px;background:var(--cream);border:1px solid var(--border);">
+          <strong style="color:var(--navy);display:block;margin-bottom:8px;">💳 ข้อมูลโอนเงินมัดจำ/ค่าทริป &amp; QR Code (ไม่บังคับ)</strong>
+          <div class="form-grid two-col">
+            <div class="form-group"><label>ธนาคาร</label><select class="input" id="ntBank"><option value="">-- ไม่ระบุ --</option>${THAI_BANKS.map((b) => `<option value="${b}">${b}</option>`).join('')}</select></div>
+            <div class="form-group"><label>ชื่อ–นามสกุล เจ้าของบัญชี</label><input class="input" id="ntHolder" placeholder="ชื่อ-นามสกุลผู้รับโอน" /></div>
+            <div class="form-group"><label>เลขที่บัญชีธนาคาร</label><input class="input" id="ntAcct" placeholder="xxx-x-xxxxx-x" /></div>
+            <div class="form-group"><label>เบอร์พร้อมเพย์ (สร้าง QR อัตโนมัติ)</label><input class="input" id="ntPp" placeholder="08x-xxx-xxxx" /></div>
+            <div class="form-group"><label>ยอดโอน/มัดจำ (บาท)</label><input class="input" type="number" id="ntAmt" placeholder="เช่น 1500" /></div>
+            <div class="form-group"><label>หรืออัปโหลดรูป QR บัญชี</label><input type="file" accept="image/*" id="ntQrFile" class="input" style="padding:8px;" /><small id="ntQrInfo" style="color:var(--green);"></small></div>
+          </div>
+        </div>
+        <div class="btn-row" style="grid-column:1/-1;justify-content:flex-end;">
+          <button type="button" class="btn btn-outline btn-sm" id="cancelNtBtn">ยกเลิก</button>
+          <button type="submit" class="btn btn-primary btn-sm">✈️ ประกาศชวนเพื่อนเลย!</button>
+        </div>
+      </form>
+    `);
+    document.getElementById('cancelNtBtn').onclick = closeModal;
+    document.getElementById('ntQrFile').onchange = async (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      const res = await compressImageFile(f, 640, 0.78);
+      tempTripQr = res.dataUrl;
+      document.getElementById('ntQrInfo').textContent = `แนบ QR แล้ว (${res.approxKb} KB) ✓`;
+    };
+    document.getElementById('newTripForm').onsubmit = (e) => {
+      e.preventDefault();
+      const acct = document.getElementById('ntAcct').value.trim();
+      const pp = document.getElementById('ntPp').value.trim();
+      const payInfo = acct || pp || tempTripQr
+        ? {
+            bankName: document.getElementById('ntBank').value,
+            accountHolder: document.getElementById('ntHolder').value.trim(),
+            accountNo: acct,
+            promptpayId: pp,
+            amount: Number(document.getElementById('ntAmt').value || 0),
+            qrImageUrl: tempTripQr
+          }
+        : null;
+      state.trips.unshift({
+        id: `trip-${Date.now()}`,
+        title: document.getElementById('ntTitle').value.trim(),
+        dateLabel: document.getElementById('ntDate').value.trim(),
+        dateIso: '2027-02-14T08:00:00+07:00',
+        budget: document.getElementById('ntBudget').value.trim() || 'แชร์ตามจริง',
+        pace: document.getElementById('ntPace').value.trim(),
+        hostName: `${me.nickname} (${getRoomCode(state, me.roomId)})`,
+        maxSeats: 24,
+        lineGroupUrl: document.getElementById('ntLine').value.trim(),
+        description: document.getElementById('ntDesc').value.trim(),
+        paymentInfo: payInfo,
+        joinedProfileIds: [me.id]
+      });
+      persist();
+      closeModal();
+      render();
+      showToast('เพิ่มทริปพร้อมข้อมูลโอนเงินเรียบร้อยแล้ว!');
+    };
+  };
+  bindPaymentAttachmentButtons();
+  document.querySelectorAll('[data-email-ann]').forEach((btn) => {
+    btn.onclick = () => {
+      const a = state.announcements.find((x) => x.id === btn.dataset.emailAnn);
+      if (a) openAnnouncementEmailModal(a);
+    };
+  });
+
+  const homePostAnn = document.getElementById('homePostAnnBtn');
+  if (homePostAnn) homePostAnn.onclick = () => openNewAnnouncementModal();
+
+  // Google Meet Hub Handlers
+  const createMeetBtn = document.getElementById('homeCreateMeetBtn');
+  if (createMeetBtn) createMeetBtn.onclick = () => openMeetEditorModal(null);
+
+  document.querySelectorAll('[data-edit-meet]').forEach((btn) => {
+    btn.onclick = () => {
+      const mt = (state.meetings || []).find((x) => x.id === btn.dataset.editMeet);
+      if (mt) openMeetEditorModal(mt);
+    };
+  });
+
+  document.querySelectorAll('[data-rsvp-meet]').forEach((btn) => {
+    btn.onclick = (ev) => {
+      const mt = (state.meetings || []).find((x) => x.id === btn.dataset.rsvpMeet);
+      const me = getActiveProfile(state);
+      if (!mt) return;
+      mt.attendeeIds = mt.attendeeIds || [];
+      if (mt.attendeeIds.includes(me.id)) {
+        mt.attendeeIds = mt.attendeeIds.filter((id) => id !== me.id);
+        showToast('ยกเลิกการลงชื่อเข้าประชุมแล้ว');
+      } else {
+        mt.attendeeIds.push(me.id);
+        spawnHeartBurst(ev, '📹');
+        showToast('ลงชื่อเข้าประชุม Google Meet เรียบร้อยแล้ว!');
+      }
+      persist();
+      render();
+    };
+  });
+
+  document.querySelectorAll('[data-cal-meet]').forEach((btn) => {
+    btn.onclick = () => {
+      const mt = (state.meetings || []).find((x) => x.id === btn.dataset.calMeet);
+      if (!mt) return;
+      downloadIcsCalendarFile({
+        buddhistYear: 'Meet',
+        title: `📹 Google Meet: ${mt.title}`,
+        themeName: mt.scopeLabel,
+        eventDateIso: mt.dateIso,
+        venueName: mt.meetUrl,
+        feeMember: 0,
+        venueMapUrl: mt.meetUrl
+      });
+      showToast('ดาวน์โหลดนัดประชุม Google Meet ลงปฏิทิน (.ics) พร้อมเตือนอัตโนมัติแล้ว!');
+    };
+  });
+
+  document.querySelectorAll('[data-join-ann]').forEach((btn) => {
+    btn.onclick = (ev) => {
+      const a = state.announcements.find((x) => x.id === btn.dataset.joinAnn);
+      const me = getActiveProfile(state);
+      if (!a) return;
+      a.participants = a.participants || [];
+      if (a.participants.includes(me.id)) {
+        a.participants = a.participants.filter((id) => id !== me.id);
+        showToast('ยกเลิกการลงชื่อร่วมกิจกรรมแล้ว');
+      } else {
+        a.participants.push(me.id);
+        spawnHeartBurst(ev, '🙌');
+        showToast('ลงชื่อร่วมกิจกรรมเรียบร้อยแล้ว! เจอกันนะเพื่อน 🏫');
+      }
+      persist();
+      render();
+    };
+  });
+
+  document.querySelectorAll('.ann-comment-form').forEach((form) => {
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      const a = state.announcements.find((x) => x.id === form.dataset.annId);
+      const inp = form.querySelector('input');
+      const text = inp.value.trim();
+      if (!a || !text) return;
+      const me = getActiveProfile(state);
+      a.comments = a.comments || [];
+      a.comments.push({
+        id: `ac-${Date.now()}`,
+        authorName: `${me.nickname} (${getRoomCode(state, me.roomId)})`,
+        text,
+        createdAt: 'เมื่อสักครู่'
+      });
+      persist();
+      render();
+      showToast('เพิ่มความคิดเห็นใต้ประกาศแล้ว!');
+    };
+  });
+
+  document.querySelectorAll('[data-care-filter]').forEach((b) => {
+    b.onclick = () => {
+      careFilter = b.dataset.careFilter;
+      render();
+    };
+  });
+  document.querySelectorAll('[data-heart-care]').forEach((b) => {
+    b.onclick = () => {
+      const post = state.carePosts.find((c) => c.id === b.dataset.heartCare);
+      if (!post) return;
+      post.hearts += 1;
+      persist();
+      render();
+      showToast('ส่งกำลังใจให้เพื่อนเรียบร้อย ❤️');
+    };
+  });
+  document.getElementById('addCarePostBtn').onclick = () => {
+    const labels = { shop: '🛍️ เพื่อนช่วยเพื่อน / ฝากร้าน', milestone: '🎉 ข่าวมงคล / ยินดีกับเพื่อน', care: '💐 ส่งกำลังใจ / ข่าวห่วงใย' };
+    openModal(`
+      <h3>💐 โพสต์แบ่งปันเรื่องราว / ฝากร้านเพื่อน ฉ.ส. 35</h3>
+      <form id="careForm" class="form-grid" style="margin-top:12px;">
+        <div class="form-group">
+          <label>หมวดหมู่</label>
+          <select class="input" id="cfCat">
+            <option value="shop">🛍️ เพื่อนช่วยเพื่อน / ฝากร้าน</option>
+            <option value="milestone">🎉 ข่าวมงคล / เกษียณ</option>
+            <option value="care">💐 ข่าวห่วงใย / เยี่ยมไข้</option>
+          </select>
+        </div>
+        <div class="form-group"><label>หัวข้อ *</label><input class="input" id="cfTitle" required /></div>
+        <div class="form-group"><label>รายละเอียด *</label><textarea class="input" id="cfBody" required></textarea></div>
+        <div class="form-group"><label>ช่องทางติดต่อ</label><input class="input" id="cfContact" placeholder="LINE / เบอร์โทร" /></div>
+        <div class="btn-row" style="justify-content:flex-end;">
+          <button type="button" class="btn btn-outline btn-sm" id="cancelCfBtn">ยกเลิก</button>
+          <button type="submit" class="btn btn-primary btn-sm">โพสต์แบ่งปัน</button>
+        </div>
+      </form>
+    `);
+    document.getElementById('cancelCfBtn').onclick = closeModal;
+    document.getElementById('careForm').onsubmit = (e) => {
+      e.preventDefault();
+      const cat = document.getElementById('cfCat').value;
+      state.carePosts.unshift({
+        id: `care-${Date.now()}`,
+        category: cat,
+        categoryLabel: labels[cat],
+        title: document.getElementById('cfTitle').value.trim(),
+        content: document.getElementById('cfBody').value.trim(),
+        authorName: `${me.nickname} (${getRoomCode(state, me.roomId)})`,
+        contactInfo: document.getElementById('cfContact').value.trim(),
+        createdAt: 'เมื่อสักครู่',
+        hearts: 1
+      });
+      persist();
+      closeModal();
+      render();
+      showToast('โพสต์เรื่องราวเรียบร้อยแล้ว!');
+    };
+  };
+
+  document.getElementById('openEmailComposerFromTravel').onclick = () => openEmailReminderModal();
+  document.getElementById('travelDownloadIcsBtn').onclick = () => {
+    downloadIcsCalendarFile(event);
+    showToast('ดาวน์โหลดไฟล์ปฏิทิน (.ics) แล้ว!');
+  };
+}
+
+// ============================================================================
+// TAB 6: PRESIDENT SUPER ADMIN & 12-ROOM CO-REPS CONSOLE
+// ============================================================================
+
+function renderAdmin() {
+  const me = getActiveProfile(state);
+  const event = getActiveEvent(state);
+  const presidentMode = isPresident(me);
+  const isRep = me.role === 'room_rep';
+  const cloudCfg = loadCloudConfig();
+
+  if (!presidentMode && !isRep) {
+    return `
+      <section class="view-section">
+        <div class="card card-warm" style="text-align:center;padding:34px 20px;">
+          <h2>🔒 พื้นที่สำหรับประธานรุ่นและตัวแทนห้อง 12 ห้อง</h2>
+          <p style="color:var(--ink-muted);max-width:520px;margin:10px auto 18px;">
+            ขณะนี้คุณกำลังดูในมุมมอง <strong>เพื่อนร่วมรุ่น (${esc(me.nickname)})</strong> — กดปุ่มด้านล่างเพื่อสลับกลับเป็นโหมดประธานรุ่นได้ทันทีครับ
+          </p>
+          <button class="btn btn-primary" id="adminSwitchRolePrompt">👑 สลับกลับเป็นโหมดประธานรุ่น</button>
+        </div>
+      </section>
+    `;
+  }
+
+  const manageableProfiles = state.profiles.filter((p) => presidentMode || Number(p.roomId) === Number(me.roomId));
+  const unverifiedList = manageableProfiles.filter((p) => !p.isVerified);
+  const pendingSlips = state.registrations.filter((r) => {
+    if (r.eventId !== event.id || r.paymentStatus !== 'pending') return false;
+    const p = state.profiles.find((x) => x.id === r.profileId);
+    return p && (presidentMode || Number(p.roomId) === Number(me.roomId));
+  });
+  const pendingRoomRequests = presidentMode
+    ? (state.roomAccessRequests || []).filter((r) => r.status === 'pending')
+    : [];
+  const effectiveRoomFilter = presidentMode ? adminRoomFilter : String(me.roomId);
+
+  return `
+    <section class="view-section">
+      <div class="card card-navy">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+          <div>
+            <span class="badge-gold">${presidentMode ? '👑 ประธานรุ่น (Super Admin)' : `🤝 ตัวแทนห้อง ${getRoomCode(state, me.roomId)}`}</span>
+            <h2 style="font-size:1.4rem;margin:4px 0;">ศูนย์บริหารงานเลี้ยงรุ่น ฉ.ส. 35</h2>
+            <p style="color:#DCE7FF;font-size:0.9rem;margin:0;">
+              ${
+                presidentMode
+                  ? 'จัดการครบทั้ง 12 ห้อง: อัปโหลดโลโก้รุ่น, ประกาศแถบแดงทุกหน้า, แต่งตั้งตัวแทนห้องร่วมดูแล, ตรวจสลิป, ตั้งเวลาโหวต และเชื่อมต่อ Cloud ไม่กินพื้นที่เครื่อง'
+                  : `ดูแลเพื่อนห้อง ${getRoomCode(state, me.roomId)} ร่วมกัน: อนุมัติสมาชิก, เพิ่มลิงก์ LINE, ลงทะเบียนแทนเพื่อน และตรวจสลิปห้องตน`
+              }
+            </p>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-gold btn-sm" id="adminExportCsvBtn">📊 Export Excel (CSV)</button>
+            <button class="btn btn-primary btn-sm" id="adminProxyRegBtn">🤝 ลงทะเบียนแทนเพื่อน</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pending Queue -->
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px;margin-bottom:18px;">
+        ${
+          presidentMode
+            ? `
+          <div class="card" style="margin:0;border-color:var(--coral);">
+            <h3 style="margin-bottom:10px;">🔑 คำขออนุญาตเข้าเยี่ยมห้องอื่น (${pendingRoomRequests.length})</h3>
+            ${
+              pendingRoomRequests.length
+                ? pendingRoomRequests
+                    .map((req) => {
+                      const requester = state.profiles.find((x) => x.id === req.profileId);
+                      return `
+                        <div style="padding:10px;border-radius:12px;background:var(--cream);margin-bottom:8px;border:1px solid var(--border);">
+                          <div style="font-size:0.9rem;margin-bottom:4px;">
+                            <strong>${esc(requester?.nickname || 'เพื่อนร่วมรุ่น')}</strong> (${getRoomCode(state, requester?.roomId)}) → ขอเข้า <strong>${getRoomCode(state, req.targetRoomId)}</strong>
+                          </div>
+                          <div style="font-size:0.82rem;color:var(--ink-muted);margin-bottom:8px;">เหตุผล: “${esc(req.reason)}” • ${esc(req.requestedAt)}</div>
+                          <div class="btn-row" style="gap:6px;">
+                            <button class="btn btn-green btn-sm" data-approve-rar="${req.id}" style="min-height:34px;padding:4px 10px;">✅ อนุญาตเข้าห้อง</button>
+                            <button class="btn btn-outline btn-sm" data-reject-rar="${req.id}" style="min-height:34px;padding:4px 10px;">❌ ไม่อนุญาต</button>
+                          </div>
+                        </div>`;
+                    })
+                    .join('')
+                : '<p style="color:var(--green);margin:0;">ไม่มีคำขอเข้าห้องอื่นค้างอยู่ ✓</p>'
+            }
+          </div>
+        `
+            : ''
+        }
+        <div class="card" style="margin:0;">
+          <h3 style="margin-bottom:10px;">🛡️ เพื่อนใหม่รอยืนยันสิทธิ์ PDPA (${unverifiedList.length})</h3>
+          ${
+            unverifiedList.length
+              ? unverifiedList
+                  .map(
+                    (p) => `
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px;border-radius:12px;background:var(--cream);margin-bottom:8px;">
+                    <div><strong>${esc(p.nickname)}</strong> (${getRoomCode(state, p.roomId)})<br/><small style="color:var(--ink-muted);">${esc(p.maidenName)}</small></div>
+                    <button class="btn btn-green btn-sm" data-verify-member="${p.id}">✅ อนุมัติ</button>
+                  </div>`
+                  )
+                  .join('')
+              : '<p style="color:var(--green);margin:0;">ไม่มีรายการค้างอนุมัติ ✓</p>'
+          }
+        </div>
+        <div class="card" style="margin:0;">
+          <h3 style="margin-bottom:10px;">💳 สลิปโอนเงินรอตรวจสอบ (${pendingSlips.length})</h3>
+          ${
+            pendingSlips.length
+              ? pendingSlips
+                  .map((r) => {
+                    const p = state.profiles.find((x) => x.id === r.profileId);
+                    return `
+                      <div style="padding:12px;border-radius:12px;background:#FFF8F8;border:1px solid #F1C4C4;margin-bottom:8px;">
+                        <div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:6px;">
+                          <strong>${esc(p?.nickname)} (${getRoomCode(state, p?.roomId)})</strong>
+                          <strong style="color:var(--coral);">฿${Number(r.totalAmount).toLocaleString('th-TH')}</strong>
+                        </div>
+                        <div style="font-size:0.82rem;color:var(--ink-muted);margin-bottom:8px;">ผู้ติดตาม ${r.guestCount} คน • สลิป ${r.slipKb || 120} KB • ${esc(r.updatedAt)}</div>
+                        <div class="btn-row">
+                          <button class="btn btn-green btn-sm" data-approve-slip="${r.id}">✅ ยืนยันรับเงิน</button>
+                          <button class="btn btn-outline btn-sm" data-reject-slip="${r.id}">❌ แจ้งโอนใหม่</button>
+                        </div>
+                      </div>`;
+                  })
+                  .join('')
+              : '<p style="color:var(--green);margin:0;">ตรวจสลิปครบทุกรายการแล้ว ✓</p>'
+          }
+        </div>
+      </div>
+
+      ${
+        presidentMode
+          ? `
+        <div class="card card-warm">
+          <h3 style="margin-bottom:12px;">👑 เครื่องมือเฉพาะประธานรุ่น (Super Admin)</h3>
+          <div class="btn-row" style="margin-bottom:14px;">
+            <button class="btn btn-primary btn-sm" id="presLogoBtn">🖼️ อัปโหลดโลโก้ประจำรุ่น ฉ.ส. 35</button>
+            <button class="btn btn-navy btn-sm" id="presBroadcastBtn">📣 แก้แถบประกาศด่วน (เห็นทุกกลุ่ม)</button>
+            <button class="btn btn-outline btn-sm" id="presPrDelegateBtn">📢 มอบหมายเพื่อนช่วยประชาสัมพันธ์กิจกรรมโรงเรียน</button>
+            <button class="btn btn-navy btn-sm" id="presCreateMeetBtn">📹 นัดประชุม Google Meet 12 ห้อง</button>
+            <button class="btn btn-outline btn-sm" id="presAnnouncementBtn">📌 เพิ่มข่าวประชาสัมพันธ์</button>
+            <button class="btn btn-outline btn-sm" id="presEventSettingsBtn">⚙️ แก้ไขงานปี ${event.buddhistYear} (ธีม/วัน/กำหนดโอน)</button>
+            <button class="btn btn-navy btn-sm" id="presCreateEventBtn">➕ สร้างงานเลี้ยงรุ่นครั้งใหม่</button>
+            <button class="btn btn-outline btn-sm" id="presEmailBtn">📧 ส่งอีเมล &amp; ปฏิทินเตือนนัด</button>
+            <button class="btn btn-outline btn-sm" id="presCloudBtn">☁️ เชื่อม Cloud ฟรี ${cloudCfg.supabaseUrl ? '🟢' : ''}</button>
+          </div>
+          <!-- Future-Ready Merch Module Notice (OFF by default per President's instruction) -->
+          <div class="toggle-row" style="background:#FFFFFF;margin-bottom:10px;">
+            <div>
+              <strong style="color:var(--navy);">🛍️ โมดูลจำหน่ายเสื้อรุ่น / ของที่ระลึก (เตรียมไว้ในอนาคต)</strong>
+              <div style="font-size:0.84rem;color:var(--ink-muted);">ฐานข้อมูลเตรียมพร้อมไว้แล้วใน <code>supabase/schema.sql</code> — ปัจจุบันปิดไว้ยังไม่เปิดขายตามคำสั่งประธานรุ่น</div>
+            </div>
+            <span class="badge-soft">ปิดอยู่ (พร้อมเปิดในอนาคต)</span>
+          </div>
+
+          <!-- Auto-Prune Chat Every 3 Months (90 Days) to Save Storage Space -->
+          <div class="toggle-row" style="background:#FFFFFF;flex-wrap:wrap;">
+            <div>
+              <strong style="color:var(--navy);">🧹 ระบบล้างข้อมูลแชทอัตโนมัติ (ลดพื้นที่ Cloud ฟรี)</strong>
+              <div style="font-size:0.84rem;color:var(--ink-muted);">
+                ล้างเฉพาะแชทเก่า (ไม่ลบทำเนียบ 12 ห้อง, โพล หรือกระทู้สุขภาพ) • สถานะ: ${esc(state.lastPrunedAt || 'อัตโนมัติ')}
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <select id="chatRetentionSel" class="input" style="width:170px;min-height:38px;padding:4px 10px;">
+                <option value="30" ${Number(state.chatRetentionDays) === 30 ? 'selected' : ''}>ทุก 1 เดือน (30 วัน)</option>
+                <option value="60" ${Number(state.chatRetentionDays) === 60 ? 'selected' : ''}>ทุก 2 เดือน (60 วัน)</option>
+                <option value="90" ${Number(state.chatRetentionDays || 90) === 90 ? 'selected' : ''}>ทุก 3 เดือน (90 วัน) ✓</option>
+                <option value="180" ${Number(state.chatRetentionDays) === 180 ? 'selected' : ''}>ทุก 6 เดือน (180 วัน)</option>
+              </select>
+              <button type="button" class="btn btn-outline btn-sm" id="manualPruneChatBtn" style="min-height:38px;">🧹 รีเซตแชทตอนนี้</button>
+            </div>
+          </div>
+        </div>
+      `
+          : ''
+      }
+
+      <!-- 12-Room Summary & Co-Reps Table -->
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+          <h3>🏫 สรุป 12 ห้อง &amp; จัดการตัวแทนห้องร่วมดูแล</h3>
+          ${
+            presidentMode
+              ? `<select id="adminRoomFilterSel" class="input" style="max-width:200px;min-height:40px;">
+                   <option value="all" ${effectiveRoomFilter === 'all' ? 'selected' : ''}>แสดงครบทั้ง 12 ห้อง</option>
+                   ${state.rooms.map((r) => `<option value="${r.id}" ${effectiveRoomFilter === String(r.id) ? 'selected' : ''}>เฉพาะ ${r.code}</option>`).join('')}
+                 </select>`
+              : ''
+          }
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>ห้อง</th><th>สมาชิก</th><th>ตัวแทนห้อง (ดูแลร่วมกัน)</th><th>กลุ่ม LINE</th><th>ลงทะเบียน</th><th>ยอดโอน (เฉพาะผู้ดูแล)</th><th>เครื่องมือ</th></tr></thead>
+            <tbody>
+              ${state.rooms
+                .filter((r) => effectiveRoomFilter === 'all' || String(r.id) === effectiveRoomFilter)
+                .map((r) => {
+                  const sum = getRoomSummary(state, r.id);
+                  const reps = getRoomReps(state, r.id);
+                  return `
+                    <tr>
+                      <td><strong>${r.code}</strong></td>
+                      <td><strong>${sum.totalProfiles} คน</strong></td>
+                      <td>${reps.length ? reps.map((x) => esc(x.nickname)).join(', ') : '<span style="color:var(--coral);">รอแต่งตั้ง</span>'}</td>
+                      <td>${r.lineGroupUrl ? '<span class="badge-soft badge-green">เชื่อมแล้ว ✓</span>' : '<span class="badge-soft">ยังไม่ใส่</span>'}</td>
+                      <td><strong>${sum.going}</strong> (+${sum.guests})</td>
+                      <td style="color:var(--green);font-weight:700;">฿${sum.paidAmount.toLocaleString('th-TH')}</td>
+                      <td>
+                        <div class="btn-row" style="gap:6px;">
+                          <button class="btn btn-outline btn-sm" data-admin-copy-line="${r.id}" style="min-height:34px;padding:4px 10px;">📋 สรุป LINE</button>
+                          <button class="btn btn-outline btn-sm" data-admin-edit-line="${r.id}" style="min-height:34px;padding:4px 10px;">💬 แก้ LINE</button>
+                          ${presidentMode ? `<button class="btn btn-navy btn-sm" data-appoint-rep="${r.id}" style="min-height:34px;padding:4px 10px;">🤝 ตั้งตัวแทน</button>` : ''}
+                        </div>
+                      </td>
+                    </tr>`;
+                })
+                .join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  `;
+}
+
+function bindAdminEvents() {
+  const me = getActiveProfile(state);
+  const event = getActiveEvent(state);
+
+  const switchPrompt = document.getElementById('adminSwitchRolePrompt');
+  if (switchPrompt) {
+    switchPrompt.onclick = () => {
+      state.activeProfileId = 'p-president';
+      persist();
+      updateHeaderRoleBadge();
+      render();
+      showToast('สลับเป็นโหมด ประธานรุ่น (Super Admin) แล้ว 👑');
+    };
+    return;
+  }
+
+  document.getElementById('adminExportCsvBtn').onclick = () => {
+    exportReportCsv(state, isPresident(me) ? adminRoomFilter : String(me.roomId));
+    showToast('ส่งออกไฟล์ Excel (CSV ภาษาไทย) เรียบร้อยแล้ว!');
+  };
+  document.getElementById('adminProxyRegBtn').onclick = () => openProxyRegisterModal();
+
+  document.querySelectorAll('[data-verify-member]').forEach((btn) => {
+    btn.onclick = () => {
+      const p = state.profiles.find((x) => x.id === btn.dataset.verifyMember);
+      if (!p) return;
+      p.isVerified = true;
+      persist();
+      render();
+      showToast(`อนุมัติสิทธิ์เพื่อน “${p.nickname}” เรียบร้อย!`);
+    };
+  });
+
+  document.querySelectorAll('[data-approve-rar]').forEach((btn) => {
+    btn.onclick = () => {
+      const req = (state.roomAccessRequests || []).find((x) => x.id === btn.dataset.approveRar);
+      if (!req) return;
+      req.status = 'approved';
+      persist();
+      render();
+      showToast(`อนุมัติสิทธิ์เข้าเยี่ยมห้อง ${getRoomCode(state, req.targetRoomId)} เรียบร้อย! ✅`);
+    };
+  });
+  document.querySelectorAll('[data-reject-rar]').forEach((btn) => {
+    btn.onclick = () => {
+      const req = (state.roomAccessRequests || []).find((x) => x.id === btn.dataset.rejectRar);
+      if (!req) return;
+      req.status = 'rejected';
+      persist();
+      render();
+      showToast('ปฏิเสธคำขอเข้าห้องอื่นเรียบร้อยแล้ว');
+    };
+  });
+
+  document.querySelectorAll('[data-approve-slip]').forEach((btn) => {
+    btn.onclick = () => {
+      const r = state.registrations.find((x) => x.id === btn.dataset.approveSlip);
+      if (!r) return;
+      r.paymentStatus = 'verified';
+      r.updatedAt = 'ยืนยันแล้วเมื่อสักครู่';
+      persist();
+      render();
+      celebrateBlossoms();
+      showToast('ยืนยันการรับเงินเรียบร้อยแล้ว! ✅');
+    };
+  });
+  document.querySelectorAll('[data-reject-slip]').forEach((btn) => {
+    btn.onclick = () => {
+      const r = state.registrations.find((x) => x.id === btn.dataset.rejectSlip);
+      if (!r) return;
+      r.paymentStatus = 'rejected';
+      r.updatedAt = 'แจ้งโอนใหม่';
+      persist();
+      render();
+      showToast('เปลี่ยนสถานะเป็น “แจ้งโอนใหม่” แล้ว');
+    };
+  });
+
+  const filterSel = document.getElementById('adminRoomFilterSel');
+  if (filterSel) {
+    filterSel.onchange = (e) => {
+      adminRoomFilter = e.target.value;
+      render();
+    };
+  }
+
+  document.querySelectorAll('[data-admin-copy-line]').forEach((btn) => {
+    btn.onclick = () => copyText(buildLineRoomSummaryText(state, Number(btn.dataset.adminCopyLine)), 'คัดลอกสรุปห้องส่งเข้า LINE แล้ว!');
+  });
+  document.querySelectorAll('[data-admin-edit-line]').forEach((btn) => {
+    btn.onclick = () => {
+      const r = state.rooms.find((x) => x.id === Number(btn.dataset.adminEditLine));
+      if (r) openRoomLineEditorModal(r);
+    };
+  });
+  document.querySelectorAll('[data-appoint-rep]').forEach((btn) => {
+    btn.onclick = () => openAppointRoomRepsModal(Number(btn.dataset.appointRep));
+  });
+
+  if (isPresident(me)) {
+    document.getElementById('presLogoBtn').onclick = () => openLogoUploaderModal();
+    document.getElementById('presBroadcastBtn').onclick = () => openBroadcastEditorModal();
+    document.getElementById('presPrDelegateBtn').onclick = () => openPrDelegateModal();
+    document.getElementById('presCreateMeetBtn').onclick = () => openMeetEditorModal(null);
+    document.getElementById('presAnnouncementBtn').onclick = () => openNewAnnouncementModal();
+    document.getElementById('presEventSettingsBtn').onclick = () => openEventSettingsModal(event, false);
+    document.getElementById('presCreateEventBtn').onclick = () => openEventSettingsModal(null, true);
+    document.getElementById('presEmailBtn').onclick = () => openEmailReminderModal();
+    document.getElementById('presCloudBtn').onclick = () => openCloudConfigModal();
+
+    const retSel = document.getElementById('chatRetentionSel');
+    if (retSel) {
+      retSel.onchange = (e) => {
+        state.chatRetentionDays = Number(e.target.value);
+        pruneOldChats(state, false);
+        persist();
+        render();
+        showToast(`ตั้งค่ารีเซตแชทอัตโนมัติทุก ${state.chatRetentionDays} วันแล้ว!`);
+      };
+    }
+    const pruneBtn = document.getElementById('manualPruneChatBtn');
+    if (pruneBtn) {
+      pruneBtn.onclick = () => {
+        const removed = pruneOldChats(state, true);
+        persist();
+        render();
+        showToast(`รีเซตล้างแชทเรียบร้อยแล้ว (เคลียร์ ${removed} ข้อความ — ทำเนียบ 12 ห้องและโพลอยู่ครบ!) 🧹`);
+      };
+    }
+  }
+}
+
+// ============================================================================
+// First-Time Friendly Onboarding Modal (with "จำห้องตัวเองไม่ได้" button!)
+// ============================================================================
+
+function openOnboardingModal() {
+  let forgotRoom = false;
+  let obPhotoNow = '';
+  let obPhotoThen = '';
+
+  openModal(`
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <h3>👋 ยินดีต้อนรับเพื่อน ฉ.ส. 35! ลงทะเบียนเข้าห้องเรียน</h3>
+      <button class="icon-circle-btn" id="closeObModal">✕</button>
+    </div>
+    <p style="font-size:0.9rem;color:var(--ink-muted);">
+      กรอกข้อมูลและ <strong>อัปโหลดภาพตัวเอง</strong> เพื่อดึงเข้าห้อง <strong>ม.6.1–ม.6.12</strong> ให้เพื่อนร่วมห้องได้เห็นหน้ากันและคุยกันในแชทรวมของห้องครับ
+    </p>
+    <form id="onboardingForm" class="form-grid two-col" style="margin-top:10px;">
+      <div class="form-group">
+        <label>ชื่อเล่น * (จำง่ายสุด)</label>
+        <input class="input" id="obNick" required placeholder="เช่น น้อย, เปิ้ล, หมวย" />
+      </div>
+      <div class="form-group">
+        <label>ชื่อ-สกุลเดิมสมัย ม.6 *</label>
+        <input class="input" id="obMaiden" required placeholder="ชื่อ-นามสกุลตอนปี 2535" />
+      </div>
+      <div class="form-group" style="grid-column:1/-1;">
+        <label>ห้องเรียน ม.6 ของคุณ (ม.6.1 – ม.6.12)</label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <select class="input" id="obRoom" style="flex:1;min-width:180px;">
+            ${state.rooms.map((r) => `<option value="${r.id}">${r.code} — ${esc(r.motto)}</option>`).join('')}
+          </select>
+          <button type="button" class="btn btn-outline btn-sm" id="obForgotRoomBtn" style="border-color:var(--coral);color:var(--coral);">🤔 จำห้องตัวเองไม่ได้</button>
+        </div>
+        <small id="obForgotHint" style="display:none;color:var(--coral);font-weight:600;margin-top:4px;">
+          ✓ ไม่เป็นไรเลยเพื่อน! ระบบจะลงชื่อไว้ในกลุ่ม “รอเพื่อนช่วยดูห้อง” เดี๋ยวประธานรุ่นหรือเพื่อนๆ จะช่วยย้ายเข้าห้องเดิมให้ครับ
+        </small>
+      </div>
+      <div class="form-group">
+        <label>📸 ภาพตัวเองปัจจุบัน (เพื่อนในห้องจะเห็นรูปนี้!)</label>
+        <input type="file" accept="image/*" id="obPhotoNowFile" class="input" style="padding:8px;" />
+        <small id="obPhotoNowInfo" style="color:var(--green);">ย่อขนาดอัตโนมัติ &lt;150KB ไม่เปลืองพื้นที่</small>
+      </div>
+      <div class="form-group">
+        <label>🎞️ ภาพสมัย ม.6 ปี 2535 (ไม่บังคับ — เอาไว้พลิกดูสนุกๆ)</label>
+        <input type="file" accept="image/*" id="obPhotoThenFile" class="input" style="padding:8px;" />
+        <small id="obPhotoThenInfo" style="color:var(--ink-muted);">อัปโหลดทีหลังได้</small>
+      </div>
+      <div class="form-group">
+        <label>เบอร์โทรศัพท์ *</label>
+        <input class="input" type="tel" id="obPhone" required placeholder="08x-xxx-xxxx" />
+      </div>
+      <div class="form-group">
+        <label>LINE ID *</label>
+        <input class="input" id="obLine" required placeholder="ไอดีไลน์สำหรับติดต่อเพื่อน" />
+      </div>
+      <div class="form-group">
+        <label>อีเมล (รับปฏิทิน/เตือนนัดเลี้ยงรุ่น)</label>
+        <input class="input" type="email" id="obEmail" placeholder="name@gmail.com" />
+      </div>
+      <div class="form-group">
+        <label>จังหวัดที่อยู่ปัจจุบัน * (จัดกลุ่ม 6 ภูมิภาค สำหรับทริป/เลี้ยงรุ่นสัญจร)</label>
+        <select class="input" id="obProvince" required>
+          ${buildProvinceSelectOptions('พิษณุโลก')}
+        </select>
+      </div>
+      <div class="form-group" style="grid-column:1/-1;">
+        <label>อาชีพ / สายสุขภาพ (ถ้าเป็นหมอ-พยาบาล-เภสัช ระบุได้เลยนะ!)</label>
+        <input class="input" id="obOcc" placeholder="เช่น ข้าราชการ, พยาบาล, แพทย์, ธุรกิจส่วนตัว" />
+      </div>
+      <div class="btn-row" style="grid-column:1/-1;justify-content:flex-end;margin-top:6px;">
+        <button type="button" class="btn btn-outline btn-sm" id="cancelObBtn">ไว้ทีหลัง</button>
+        <button type="submit" class="btn btn-primary">🎉 ลงทะเบียนเข้าห้อง ฉ.ส. 35</button>
+      </div>
+    </form>
+  `);
+
+  document.getElementById('closeObModal').onclick = closeModal;
+  document.getElementById('cancelObBtn').onclick = closeModal;
+  document.getElementById('obPhotoNowFile').onchange = async (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    const res = await compressImageFile(f, 720, 0.74);
+    obPhotoNow = res.dataUrl;
+    document.getElementById('obPhotoNowInfo').textContent = `อัปโหลดและย่อภาพแล้ว (${res.approxKb} KB) ✓`;
+  };
+  document.getElementById('obPhotoThenFile').onchange = async (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    const res = await compressImageFile(f, 720, 0.74);
+    obPhotoThen = res.dataUrl;
+    document.getElementById('obPhotoThenInfo').textContent = `อัปโหลดภาพปี 2535 แล้ว (${res.approxKb} KB) ✓`;
+  };
+
+  const forgotBtn = document.getElementById('obForgotRoomBtn');
+  const roomSel = document.getElementById('obRoom');
+  const hint = document.getElementById('obForgotHint');
+
+  forgotBtn.onclick = () => {
+    forgotRoom = !forgotRoom;
+    roomSel.disabled = forgotRoom;
+    hint.style.display = forgotRoom ? 'block' : 'none';
+    forgotBtn.style.background = forgotRoom ? '#D62828' : '#FFFFFF';
+    forgotBtn.style.color = forgotRoom ? '#FFFFFF' : '#D62828';
+    forgotBtn.textContent = forgotRoom ? '✓ เลือก “จำห้องไม่ได้” แล้ว (แตะยกเลิก)' : '🤔 จำห้องตัวเองไม่ได้';
+  };
+
+  document.getElementById('onboardingForm').onsubmit = (e) => {
+    e.preventDefault();
+    const roomId = forgotRoom ? 0 : Number(roomSel.value);
+    const occ = document.getElementById('obOcc').value.trim();
+    const isMedical = /แพทย์|หมอ|พยาบาล|เภสัช/.test(occ);
+    const newId = `p-${Date.now()}`;
+    state.profiles.push({
+      id: newId,
+      roomId,
+      nickname: document.getElementById('obNick').value.trim(),
+      maidenName: document.getElementById('obMaiden').value.trim(),
+      currentName: document.getElementById('obMaiden').value.trim(),
+      schoolAlias: '',
+      phone: document.getElementById('obPhone').value.trim(),
+      lineId: document.getElementById('obLine').value.trim(),
+      email: document.getElementById('obEmail').value.trim(),
+      province: document.getElementById('obProvince').value.trim() || 'พิษณุโลก',
+      occupation: occ,
+      bioQuote: 'เพิ่งลงทะเบียนเข้าบ้าน ฉ.ส. 35 ดีใจที่ได้กลับมาเจอกันนะเพื่อนๆ!',
+      photoThenUrl: obPhotoThen,
+      photoNowUrl: obPhotoNow,
+      avatarTone: '#123370',
+      role: 'alumni',
+      isHealthExpert: isMedical,
+      expertBadge: isMedical ? '🩺 เพื่อนสายสุขภาพ' : '',
+      isVerified: true,
+      showPhone: true,
+      showLine: true,
+      heartsCount: 1,
+      friendshipNotes: []
+    });
+    persist();
+    closeModal();
+    selectedRoomFilter = forgotRoom ? 'all' : roomId;
+    setTab('yearbook');
+    celebrateBlossoms();
+    showToast(
+      forgotRoom
+        ? 'ลงทะเบียนเรียบร้อย! อยู่ในกลุ่ม “จำห้องไม่ได้” เดี๋ยวเพื่อนๆ ช่วยดูห้องให้ครับ'
+        : `ยินดีต้อนรับเข้าสู่ห้อง ${getRoomCode(state, roomId)}! สถิติกลุ่มรวมอัปเดตแล้ว 🎉`
+    );
+  };
+}
+
+// ============================================================================
+// Shared Modals (Logo Uploader, Broadcast Editor, Profile, Room LINE, Notes, etc.)
+// ============================================================================
+
+function openLogoUploaderModal() {
+  openModal(`
+    <h3>🖼️ เปลี่ยนโลโก้แอพและเพจ ฉ.ส. 35</h3>
+    <p style="font-size:0.9rem;color:var(--ink-muted);">เลือกรูปโลโก้ประจำรุ่นจากมือถือหรือคอมพิวเตอร์ รูปจะถูกย่อขนาดอัตโนมัติและเปลี่ยนโลโก้บนหัวเว็บ แบนเนอร์ และบัตร E-Ticket ทันทีครับ</p>
+    <div style="text-align:center;margin:14px 0;">
+      <img id="logoPreviewImg" src="${getLogoSrc()}" alt="ตัวอย่างโลโก้" style="width:110px;height:110px;border-radius:20px;border:3px solid var(--navy);margin:0 auto;object-fit:cover;background:#FFF;" />
+    </div>
+    <div class="form-group">
+      <label>เลือกรูปโลโก้รุ่น ฉ.ส. 35 (PNG / JPG)</label>
+      <input type="file" accept="image/*" id="customLogoFile" class="input" style="padding:10px;" />
+    </div>
+    <div class="btn-row" style="justify-content:space-between;margin-top:16px;">
+      <button type="button" class="btn btn-outline btn-sm" id="resetLogoBtn">ใช้ตราเริ่มต้น</button>
+      <button type="button" class="btn btn-navy btn-sm" id="closeLogoModalBtn">เสร็จสิ้น</button>
+    </div>
+  `);
+  document.getElementById('closeLogoModalBtn').onclick = closeModal;
+  document.getElementById('resetLogoBtn').onclick = () => {
+    state.customLogoDataUrl = '';
+    persist();
+    syncHeaderLogo();
+    render();
+    closeModal();
+    showToast('กลับไปใช้ตราเริ่มต้นแล้ว');
+  };
+  document.getElementById('customLogoFile').onchange = async (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    const res = await compressImageFile(f, 512, 0.85);
+    state.customLogoDataUrl = res.dataUrl;
+    persist();
+    syncHeaderLogo();
+    document.getElementById('logoPreviewImg').src = res.dataUrl;
+    render();
+    showToast(`เปลี่ยนโลโก้แอพและเพจเรียบร้อยแล้ว! (${res.approxKb} KB) ✨`);
+  };
+}
+
+function openBroadcastEditorModal() {
+  const bc = state.globalBroadcast || { headline: '', detail: '', isActive: true };
+  openModal(`
+    <h3>📣 แก้ไขแถบประกาศประชาสัมพันธ์กลาง (เห็นครบทุกกลุ่ม/ทุกหน้า)</h3>
+    <form id="bcEditForm" class="form-grid" style="margin-top:12px;">
+      <div class="form-group"><label>พาดหัวแถบประกาศด่วน *</label><input class="input" id="bcHead" value="${esc(bc.headline)}" required /></div>
+      <div class="form-group"><label>รายละเอียดเต็ม (เมื่อแตะอ่านหรือแชร์ลง 12 ห้อง) *</label><textarea class="input" id="bcDet" required>${esc(bc.detail)}</textarea></div>
+      <label class="toggle-row"><input type="checkbox" id="bcActive" ${bc.isActive ? 'checked' : ''} /> แสดงแถบประกาศบนสุดทุกหน้า</label>
+      <div class="btn-row" style="justify-content:flex-end;">
+        <button type="button" class="btn btn-outline btn-sm" id="cancelBcEdit">ยกเลิก</button>
+        <button type="submit" class="btn btn-primary btn-sm">📣 อัปเดตประกาศทุกหน้า</button>
+      </div>
+    </form>
+  `);
+  document.getElementById('cancelBcEdit').onclick = closeModal;
+  document.getElementById('bcEditForm').onsubmit = (e) => {
+    e.preventDefault();
+    state.globalBroadcast = {
+      id: `bc-${Date.now()}`,
+      headline: document.getElementById('bcHead').value.trim(),
+      detail: document.getElementById('bcDet').value.trim(),
+      isActive: document.getElementById('bcActive').checked,
+      updatedAt: 'อัปเดตเมื่อสักครู่ • โดย ประธานรุ่น ฉ.ส. 35'
+    };
+    persist();
+    closeModal();
+    render();
+    showToast('อัปเดตแถบประกาศเห็นครบทุกห้องแล้ว!');
+  };
+}
+
+function openRoomLineEditorModal(room) {
+  openModal(`
+    <h3>💬 ตั้งค่ากลุ่ม LINE ประจำห้อง ${room.code}</h3>
+    <form id="roomLineForm" class="form-grid" style="margin-top:12px;">
+      <div class="form-group"><label>ชื่อกลุ่ม LINE ห้อง ${room.code}</label><input class="input" id="rlName" value="${esc(room.lineGroupName)}" /></div>
+      <div class="form-group"><label>ลิงก์เชิญเข้ากลุ่ม LINE</label><input class="input" id="rlUrl" type="url" value="${esc(room.lineGroupUrl)}" placeholder="https://line.me/R/ti/g/..." /></div>
+      <div class="form-group"><label>คำขวัญ / คำแนะนำห้อง</label><input class="input" id="rlMotto" value="${esc(room.motto)}" /></div>
+      <div class="btn-row" style="justify-content:flex-end;">
+        <button type="button" class="btn btn-outline btn-sm" id="cancelRlBtn">ยกเลิก</button>
+        <button type="submit" class="btn btn-line btn-sm">💾 บันทึกลิงก์ LINE</button>
+      </div>
+    </form>
+  `);
+  document.getElementById('cancelRlBtn').onclick = closeModal;
+  document.getElementById('roomLineForm').onsubmit = (e) => {
+    e.preventDefault();
+    room.lineGroupName = document.getElementById('rlName').value.trim();
+    room.lineGroupUrl = document.getElementById('rlUrl').value.trim();
+    room.motto = document.getElementById('rlMotto').value.trim() || room.motto;
+    persist();
+    closeModal();
+    render();
+    showToast(`อัปเดตกลุ่ม LINE ห้อง ${room.code} แล้ว!`);
+  };
+}
+
+function openFriendshipNoteModal(profileId) {
+  const target = state.profiles.find((p) => p.id === profileId);
+  if (!target) return;
+  const notes = target.friendshipNotes || [];
+  openModal(`
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <h3>✍️ สมุดเฟรนด์ชิปของ “${esc(target.nickname)}”</h3>
+      <button class="icon-circle-btn" id="closeFnModal">✕</button>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px;max-height:260px;overflow-y:auto;margin-bottom:14px;">
+      ${
+        notes.length
+          ? notes.map((n) => `<div class="yb-quote-box" style="font-style:normal;"><div style="font-size:0.82rem;color:var(--ink-muted);"><strong>${esc(n.authorName)}</strong> • ${esc(n.createdAt)}</div><div>${esc(n.text)}</div></div>`).join('')
+          : '<p style="color:var(--ink-muted);">ยังไม่มีข้อความเฟรนด์ชิป — เขียนทักทายเพื่อนคนแรกเลย!</p>'
+      }
+    </div>
+    <form id="fnForm" class="form-grid">
+      <div class="form-group"><label>เขียนข้อความถึง ${esc(target.nickname)}</label><textarea class="input" id="fnText" required></textarea></div>
+      <button type="submit" class="btn btn-primary">🌸 แปะข้อความเฟรนด์ชิป</button>
+    </form>
+  `);
+  document.getElementById('closeFnModal').onclick = closeModal;
+  document.getElementById('fnForm').onsubmit = (e) => {
+    e.preventDefault();
+    const me = getActiveProfile(state);
+    target.friendshipNotes = target.friendshipNotes || [];
+    target.friendshipNotes.push({
+      id: `fn-${Date.now()}`,
+      authorName: `${me.nickname} (${getRoomCode(state, me.roomId)})`,
+      text: document.getElementById('fnText').value.trim(),
+      createdAt: 'เมื่อสักครู่'
+    });
+    persist();
+    closeModal();
+    render();
+    showToast(`แปะเฟรนด์ชิปให้ “${target.nickname}” แล้ว!`);
+  };
+}
+
+function openProfileEditorModal(existing, defaultRoomId = 1, lockRoom = false) {
+  const me = getActiveProfile(state);
+  const isNew = !existing;
+  let tempPhotoNow = existing?.photoNowUrl || '';
+  let tempPhotoThen = existing?.photoThenUrl || '';
+
+  openModal(`
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <h3>${isNew ? `➕ เพิ่มสมาชิกเข้าห้อง ${getRoomCode(state, defaultRoomId)}` : `✏️ แก้ไขการ์ดของ “${esc(existing.nickname)}”`}</h3>
+      <button class="icon-circle-btn" id="closeProfModal">✕</button>
+    </div>
+    <p style="font-size:0.86rem;color:var(--ink-muted);">เมื่อบันทึกแล้ว ตัวเลขสถิติสมาชิกของห้องจะอัปเดตในแดชบอร์ดสรุปรุ่นทันทีครับ</p>
+
+    <form id="profileEditorForm" class="form-grid two-col" style="margin-top:10px;">
+      <div class="form-group">
+        <label>ห้องเรียน *</label>
+        <select class="input" id="pfRoom" ${lockRoom && !isPresident(me) ? 'disabled' : ''}>
+          ${state.rooms.map((r) => `<option value="${r.id}" ${Number(existing?.roomId || defaultRoomId) === r.id ? 'selected' : ''}>${r.code}</option>`).join('')}
+        </select>
+      </div>
+      <div class="form-group"><label>ชื่อเล่น * (ตัวโตจำง่าย)</label><input class="input" id="pfNick" required value="${esc(existing?.nickname || '')}" placeholder="เช่น นก, ตุ๊กตา, เอ๋" /></div>
+      <div class="form-group"><label>ชื่อ-สกุลเดิมสมัย ม.6 *</label><input class="input" id="pfMaiden" required value="${esc(existing?.maidenName || '')}" /></div>
+      <div class="form-group"><label>ชื่อ-สกุลปัจจุบัน (ถ้าเปลี่ยน)</label><input class="input" id="pfCurrent" value="${esc(existing?.currentName || '')}" /></div>
+      <div class="form-group"><label>ฉายาสมัยเรียน ม.6</label><input class="input" id="pfAlias" value="${esc(existing?.schoolAlias || '')}" /></div>
+      <div class="form-group">
+        <label>จังหวัดที่อยู่ปัจจุบัน (แยก 6 ภูมิภาค)</label>
+        <select class="input" id="pfProvince">
+          ${buildProvinceSelectOptions(existing?.province || 'พิษณุโลก')}
+        </select>
+      </div>
+      <div class="form-group"><label>เบอร์โทรศัพท์</label><input class="input" id="pfPhone" value="${esc(existing?.phone || '')}" /></div>
+      <div class="form-group"><label>LINE ID</label><input class="input" id="pfLine" value="${esc(existing?.lineId || '')}" /></div>
+      <div class="form-group"><label>อีเมล (รับเตือนนัดเลี้ยงรุ่น)</label><input class="input" type="email" id="pfEmail" value="${esc(existing?.email || '')}" /></div>
+      <div class="form-group"><label>อาชีพ / ฝากร้านเพื่อน</label><input class="input" id="pfOcc" value="${esc(existing?.occupation || '')}" /></div>
+      <div class="form-group" style="grid-column:1/-1;"><label>ข้อความเฟรนด์ชิปถึงเพื่อน ฉ.ส. 35</label><textarea class="input" id="pfQuote">${esc(existing?.bioQuote || '')}</textarea></div>
+      <div class="form-group"><label>📸 รูปปัจจุบัน (ย่ออัตโนมัติ)</label><input type="file" accept="image/*" id="pfPhotoNow" class="input" style="padding:8px;" /><small id="pfPhotoNowStatus" style="color:var(--green);">${tempPhotoNow ? 'มีรูปแล้ว ✓' : 'ไม่บังคับ'}</small></div>
+      <div class="form-group"><label>🎞️ รูปสมัย ม.6 ปี 2535</label><input type="file" accept="image/*" id="pfPhotoThen" class="input" style="padding:8px;" /><small id="pfPhotoThenStatus" style="color:var(--green);">${tempPhotoThen ? 'มีรูปแล้ว ✓' : 'ไม่บังคับ'}</small></div>
+      <div class="toggle-row" style="grid-column:1/-1;">
+        <label style="margin:0;cursor:pointer;"><input type="checkbox" id="pfShowPhone" ${existing?.showPhone !== false ? 'checked' : ''} /> แสดงเบอร์โทรให้เพื่อนรุ่น 35</label>
+        <label style="margin:0;cursor:pointer;"><input type="checkbox" id="pfShowLine" ${existing?.showLine !== false ? 'checked' : ''} /> แสดง LINE ID</label>
+      </div>
+      <div class="btn-row" style="grid-column:1/-1;justify-content:flex-end;">
+        <button type="button" class="btn btn-outline btn-sm" id="cancelProfBtn">ยกเลิก</button>
+        <button type="submit" class="btn btn-primary">💾 บันทึกสมาชิกเข้าห้อง</button>
+      </div>
+    </form>
+  `);
+
+  document.getElementById('closeProfModal').onclick = closeModal;
+  document.getElementById('cancelProfBtn').onclick = closeModal;
+  document.getElementById('pfPhotoNow').onchange = async (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    const res = await compressImageFile(f, 720, 0.74);
+    tempPhotoNow = res.dataUrl;
+    document.getElementById('pfPhotoNowStatus').textContent = `ย่อรูปเรียบร้อย (${res.approxKb} KB) ✓`;
+  };
+  document.getElementById('pfPhotoThen').onchange = async (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    const res = await compressImageFile(f, 720, 0.74);
+    tempPhotoThen = res.dataUrl;
+    document.getElementById('pfPhotoThenStatus').textContent = `ย่อรูปเรียบร้อย (${res.approxKb} KB) ✓`;
+  };
+
+  document.getElementById('profileEditorForm').onsubmit = (e) => {
+    e.preventDefault();
+    const roomId = Number(document.getElementById('pfRoom').value);
+    const payload = {
+      roomId,
+      nickname: document.getElementById('pfNick').value.trim(),
+      maidenName: document.getElementById('pfMaiden').value.trim(),
+      currentName: document.getElementById('pfCurrent').value.trim() || document.getElementById('pfMaiden').value.trim(),
+      schoolAlias: document.getElementById('pfAlias').value.trim(),
+      province: document.getElementById('pfProvince').value.trim(),
+      phone: document.getElementById('pfPhone').value.trim(),
+      lineId: document.getElementById('pfLine').value.trim(),
+      email: document.getElementById('pfEmail').value.trim(),
+      occupation: document.getElementById('pfOcc').value.trim(),
+      bioQuote: document.getElementById('pfQuote').value.trim(),
+      photoNowUrl: tempPhotoNow,
+      photoThenUrl: tempPhotoThen,
+      showPhone: document.getElementById('pfShowPhone').checked,
+      showLine: document.getElementById('pfShowLine').checked
+    };
+
+    if (isNew) {
+      const autoVerified = canManageRoom(me, roomId);
+      const tones = ['#123370', '#D62828', '#1F7A5C', '#1E4A99', '#6B4E71'];
+      state.profiles.push({
+        id: `p-${Date.now()}`,
+        ...payload,
+        avatarTone: tones[state.profiles.length % tones.length],
+        role: 'alumni',
+        isVerified: autoVerified,
+        heartsCount: 1,
+        friendshipNotes: []
+      });
+      selectedRoomFilter = roomId;
+      celebrateBlossoms();
+      showToast(`เพิ่ม “${payload.nickname}” เข้าห้อง ${getRoomCode(state, roomId)} และอัปเดตสถิติรวมแล้ว!`);
+    } else {
+      Object.assign(existing, payload);
+      showToast(`อัปเดตข้อมูลของ “${payload.nickname}” เรียบร้อย!`);
+    }
+    persist();
+    closeModal();
+    render();
+  };
+}
+
+function openAppointRoomRepsModal(roomId) {
+  const room = state.rooms.find((r) => r.id === roomId);
+  const members = state.profiles.filter((p) => Number(p.roomId) === roomId && p.role !== 'president');
+  openModal(`
+    <h3>🤝 แต่งตั้งตัวแทนห้อง ${room.code} (ดูแลร่วมกันได้หลายคน)</h3>
+    <form id="appointRepForm" style="margin-top:12px;">
+      <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px;">
+        ${
+          members.length
+            ? members.map((m) => `<label class="toggle-row" style="cursor:pointer;"><span><strong>${esc(m.nickname)}</strong> — ${esc(m.currentName || m.maidenName)}</span><input type="checkbox" name="repIds" value="${m.id}" ${m.role === 'room_rep' ? 'checked' : ''} /></label>`).join('')
+            : '<p style="color:var(--ink-muted);">ยังไม่มีรายชื่อเพื่อนในห้องนี้</p>'
+        }
+      </div>
+      <div class="btn-row" style="justify-content:flex-end;">
+        <button type="button" class="btn btn-outline btn-sm" id="cancelRepModal">ยกเลิก</button>
+        <button type="submit" class="btn btn-primary btn-sm">💾 บันทึกสิทธิ์ตัวแทนห้อง</button>
+      </div>
+    </form>
+  `);
+  document.getElementById('cancelRepModal').onclick = closeModal;
+  document.getElementById('appointRepForm').onsubmit = (e) => {
+    e.preventDefault();
+    const checked = Array.from(document.querySelectorAll('input[name="repIds"]:checked')).map((el) => el.value);
+    members.forEach((m) => (m.role = checked.includes(m.id) ? 'room_rep' : 'alumni'));
+    persist();
+    closeModal();
+    render();
+    showToast(`อัปเดตตัวแทนห้อง ${room.code} เรียบร้อยแล้ว!`);
+  };
+}
+
+function openProxyRegisterModal() {
+  const me = getActiveProfile(state);
+  const event = getActiveEvent(state);
+  const eligible = state.profiles.filter((p) => isPresident(me) || Number(p.roomId) === Number(me.roomId));
+  openModal(`
+    <h3>🤝 ลงทะเบียนและบันทึกการโอนแทนเพื่อน</h3>
+    <form id="proxyRegForm" class="form-grid" style="margin-top:12px;">
+      <div class="form-group"><label>เลือกชื่อเพื่อน</label><select class="input" id="prMember">${eligible.map((p) => `<option value="${p.id}">${getRoomCode(state, p.roomId)} — ${esc(p.nickname)} (${esc(p.maidenName)})</option>`).join('')}</select></div>
+      <div class="form-group"><label>สถานะเข้าร่วม</label><select class="input" id="prStatus"><option value="going">✅ ไปร่วมงาน</option><option value="maybe">🤔 รอเช็กคิว</option><option value="not_going">🙏 ไม่สะดวก</option></select></div>
+      <div class="form-group"><label>จำนวนผู้ติดตาม</label><input class="input" type="number" min="0" max="5" id="prGuests" value="0" /></div>
+      <div class="form-group"><label>สถานะชำระเงิน</label><select class="input" id="prPay"><option value="verified">✅ โอน/จ่ายเรียบร้อยแล้ว</option><option value="pending">⏳ รอตรวจสลิป</option><option value="unpaid">💳 ยังไม่ชำระ</option></select></div>
+      <div class="btn-row" style="justify-content:flex-end;">
+        <button type="button" class="btn btn-outline btn-sm" id="cancelPrBtn">ยกเลิก</button>
+        <button type="submit" class="btn btn-primary btn-sm">💾 บันทึกแทนเพื่อน</button>
+      </div>
+    </form>
+  `);
+  document.getElementById('cancelPrBtn').onclick = closeModal;
+  document.getElementById('proxyRegForm').onsubmit = (e) => {
+    e.preventDefault();
+    const profileId = document.getElementById('prMember').value;
+    const rsvpStatus = document.getElementById('prStatus').value;
+    const guestCount = Number(document.getElementById('prGuests').value || 0);
+    const paymentStatus = document.getElementById('prPay').value;
+    const totalAmount = rsvpStatus === 'going' ? Number(event.feeMember) + guestCount * Number(event.feeGuest) : 0;
+    let reg = getRegistrationFor(state, profileId, event.id);
+    if (!reg) {
+      reg = { id: `reg-${Date.now()}`, eventId: event.id, profileId, slipDataUrl: '', slipKb: 0, slipHash: '' };
+      state.registrations.push(reg);
+    }
+    Object.assign(reg, { rsvpStatus, guestCount, totalAmount, paymentStatus, updatedAt: `บันทึกโดย ${me.nickname}` });
+    persist();
+    closeModal();
+    render();
+    showToast('บันทึกข้อมูลแทนเพื่อนเรียบร้อยแล้ว!');
+  };
+}
+
+function openMeetEditorModal(existing) {
+  const isNew = !existing;
+  const mt = existing || {
+    scope: 'reps',
+    title: '',
+    dateLabel: 'วันอาทิตย์ที่ 25 มกราคม 2570 • 20:00 น.',
+    dateIso: '2027-01-25T20:00:00+07:00',
+    meetUrl: '',
+    agenda: '',
+    minutesNote: ''
+  };
+  openModal(`
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <h3>📹 ${isNew ? 'สร้างนัดประชุม Google Meet ฉ.ส. 35' : 'แก้ไขนัดประชุม & บันทึกมติ Google Meet'}</h3>
+      <button class="icon-circle-btn" id="closeMeetModal">✕</button>
+    </div>
+    <p style="font-size:0.86rem;color:var(--ink-muted);">
+      ยังไม่มีลิงก์ห้องประชุม? กดปุ่มเปิด Google Meet เพื่อสร้างลิงก์จริงแล้วนำมาวางตรงนี้ได้เลยครับ:
+      <a href="https://meet.google.com/new" target="_blank" rel="noopener" style="color:var(--coral);font-weight:700;">🚀 เปิด meet.google.com/new ↗</a>
+    </p>
+    <form id="meetEditForm" class="form-grid" style="margin-top:10px;">
+      <div class="form-group">
+        <label>กลุ่มผู้เข้าประชุม</label>
+        <select class="input" id="mtScope">
+          <option value="reps" ${mt.scope === 'reps' ? 'selected' : ''}>🤝 ประชุมประธานรุ่น &amp; ตัวแทน 12 ห้อง (เฉพาะกรรมการ)</option>
+          <option value="all" ${mt.scope === 'all' ? 'selected' : ''}>🥂 ไลฟ์ทักทายทั้งรุ่น &amp; เพื่อนต่างแดน (เห็นทุกคน)</option>
+        </select>
+      </div>
+      <div class="form-group"><label>หัวข้อการประชุม / กิจกรรมออนไลน์ *</label><input class="input" id="mtTitle" value="${esc(mt.title)}" required placeholder="เช่น ประชุมตัวแทน 12 ห้อง สรุปสถานที่เลี้ยงรุ่น" /></div>
+      <div class="form-group"><label>วัน-เวลานัดประชุม *</label><input class="input" id="mtDateLbl" value="${esc(mt.dateLabel)}" required /></div>
+      <div class="form-group"><label>ลิงก์ Google Meet (https://meet.google.com/xxx-xxxx-xxx) *</label><input class="input" type="url" id="mtUrl" value="${esc(mt.meetUrl)}" required placeholder="https://meet.google.com/abc-defg-hij" /></div>
+      <div class="form-group"><label>วาระการประชุม / รายละเอียด *</label><textarea class="input" id="mtAgenda" required>${esc(mt.agenda)}</textarea></div>
+      <div class="form-group"><label>📝 บันทึกมติที่ประชุม (มาเติมหลังประชุมเสร็จได้)</label><textarea class="input" id="mtMinutes" placeholder="สรุปมติจากการประชุมให้เพื่อนที่ไม่ได้เข้าอ่านย้อนหลัง...">${esc(mt.minutesNote || '')}</textarea></div>
+      <div class="btn-row" style="justify-content:flex-end;">
+        <button type="button" class="btn btn-outline btn-sm" id="cancelMeetBtn">ยกเลิก</button>
+        <button type="submit" class="btn btn-primary btn-sm">💾 บันทึกนัด Google Meet</button>
+      </div>
+    </form>
+  `);
+  document.getElementById('closeMeetModal').onclick = closeModal;
+  document.getElementById('cancelMeetBtn').onclick = closeModal;
+  document.getElementById('meetEditForm').onsubmit = (e) => {
+    e.preventDefault();
+    const scope = document.getElementById('mtScope').value;
+    const payload = {
+      scope,
+      scopeLabel: scope === 'reps' ? '🤝 ประชุมประธานรุ่น & ตัวแทน 12 ห้อง' : '🥂 ไลฟ์ทักทายทั้งรุ่น & เพื่อนต่างแดน',
+      title: document.getElementById('mtTitle').value.trim(),
+      dateLabel: document.getElementById('mtDateLbl').value.trim(),
+      dateIso: mt.dateIso || '2027-01-25T20:00:00+07:00',
+      meetUrl: document.getElementById('mtUrl').value.trim(),
+      agenda: document.getElementById('mtAgenda').value.trim(),
+      minutesNote: document.getElementById('mtMinutes').value.trim(),
+      hostName: 'ประธานรุ่น ฉ.ส. 35'
+    };
+    if (isNew) {
+      state.meetings = state.meetings || [];
+      state.meetings.unshift({ id: `meet-${Date.now()}`, ...payload, attendeeIds: [getActiveProfile(state).id] });
+      showToast('สร้างนัดประชุม Google Meet ขึ้นหน้าแรกเรียบร้อยแล้ว! 📹');
+    } else {
+      Object.assign(existing, payload);
+      showToast('อัปเดตลิงก์และมติการประชุม Google Meet แล้ว!');
+    }
+    persist();
+    closeModal();
+    render();
+  };
+}
+
+function openPrDelegateModal() {
+  const candidates = state.profiles.filter((p) => p.role !== 'president');
+  openModal(`
+    <h3>📢 มอบหมายเพื่อนช่วยประชาสัมพันธ์กิจกรรมโรงเรียน ฉ.ส.</h3>
+    <p style="font-size:0.88rem;color:var(--ink-muted);">
+      เลือกเพื่อนที่ต้องการมอบหมายให้สามารถเข้ามาโพสต์ข่าวประชาสัมพันธ์กิจกรรมของโรงเรียนเฉลิมขวัญสตรี (เช่น วันสถาปนาโรงเรียน งานมุทิตาจิต ผ้าป่าการศึกษา) เพื่อให้เพื่อนทุกห้องเข้ามาแสดงความเห็นและตกลงร่วมงานกันได้ครับ *(สิทธิ์ส่งอีเมลทั้งรุ่นยังสงวนไว้เฉพาะประธานรุ่นคนเดียว)*
+    </p>
+    <form id="prDelForm" style="margin-top:12px;">
+      <div style="display:flex;flex-direction:column;gap:8px;max-height:320px;overflow-y:auto;margin-bottom:14px;">
+        ${candidates
+          .map(
+            (m) => `
+          <label class="toggle-row" style="cursor:pointer;">
+            <span><strong>${esc(m.nickname)}</strong> (${getRoomCode(state, m.roomId)}) — ${esc(m.currentName || m.maidenName)}</span>
+            <input type="checkbox" name="prIds" value="${m.id}" ${m.isPrDelegate ? 'checked' : ''} />
+          </label>`
+          )
+          .join('')}
+      </div>
+      <div class="btn-row" style="justify-content:flex-end;">
+        <button type="button" class="btn btn-outline btn-sm" id="cancelPrDelBtn">ยกเลิก</button>
+        <button type="submit" class="btn btn-primary btn-sm">💾 บันทึกผู้ได้รับมอบหมาย</button>
+      </div>
+    </form>
+  `);
+  document.getElementById('cancelPrDelBtn').onclick = closeModal;
+  document.getElementById('prDelForm').onsubmit = (e) => {
+    e.preventDefault();
+    const checked = Array.from(document.querySelectorAll('input[name="prIds"]:checked')).map((el) => el.value);
+    candidates.forEach((m) => (m.isPrDelegate = checked.includes(m.id)));
+    persist();
+    closeModal();
+    render();
+    showToast(`อัปเดตรายชื่อผู้ประสานงานประชาสัมพันธ์กิจกรรมโรงเรียน (${checked.length} คน) แล้ว!`);
+  };
+}
+
+function openNewAnnouncementModal() {
+  const me = getActiveProfile(state);
+  const pres = isPresident(me);
+  let tempAnnQr = '';
+  openModal(`
+    <h3>📌 เพิ่มข่าวประชาสัมพันธ์ / กิจกรรมโรงเรียน ฉ.ส.</h3>
+    <form id="newAnnForm" class="form-grid two-col" style="margin-top:12px;">
+      <div class="form-group" style="grid-column:1/-1;">
+        <label>ประเภทประกาศ</label>
+        <select class="input" id="anTag">
+          <option value="🏫 กิจกรรมโรงเรียน ฉ.ส.">🏫 กิจกรรมโรงเรียนเฉลิมขวัญสตรี (วันสถาปนา/มุทิตาจิต/รวมรุ่น)</option>
+          <option value="🙏 ระดมพลงานบุญ / อาสา / ขอความช่วยเหลือ">🙏 ระดมพลงานบุญ / งานอาสา / ขอความช่วยเหลือ</option>
+          <option value="📣 ประกาศจากประธานรุ่น">📣 ประกาศประชาสัมพันธ์กลางรุ่น ฉ.ส. 35</option>
+          <option value="💳 ประกาศแจ้งโอนเงิน">💳 ประกาศแจ้งโอนเงินงานเลี้ยงรุ่น / ทริป</option>
+        </select>
+      </div>
+      <div class="form-group" style="grid-column:1/-1;"><label>หัวข้อประกาศ *</label><input class="input" id="anTitle" required placeholder="เช่น ชวนเพื่อน ฉ.ส. 35 ร่วมงานวันสถาปนาโรงเรียน..." /></div>
+      <div class="form-group" style="grid-column:1/-1;"><label>รายละเอียด *</label><textarea class="input" id="anBody" required placeholder="วัน เวลา สถานที่ และประเด็นที่อยากให้เพื่อนช่วยกันแสดงความเห็นหรือตกลงกัน..."></textarea></div>
+      <div style="grid-column:1/-1;padding:12px;border-radius:12px;background:var(--cream);border:1px solid var(--border);">
+        <strong style="color:var(--navy);display:block;margin-bottom:8px;">💳 แนบ QR โอนเงินและข้อมูลบัญชีธนาคารในประกาศนี้ (ไม่บังคับ)</strong>
+        <div class="form-grid two-col">
+          <div class="form-group"><label>ธนาคาร</label><select class="input" id="anBank"><option value="">-- ไม่ระบุ --</option>${THAI_BANKS.map((b) => `<option value="${b}">${b}</option>`).join('')}</select></div>
+          <div class="form-group"><label>ชื่อ–นามสกุล เจ้าของบัญชี</label><input class="input" id="anHolder" placeholder="ชื่อ-นามสกุลผู้รับโอน" /></div>
+          <div class="form-group"><label>เลขที่บัญชีธนาคาร</label><input class="input" id="anAcct" placeholder="xxx-x-xxxxx-x" /></div>
+          <div class="form-group"><label>เลขพร้อมเพย์ (สร้าง QR อัตโนมัติ)</label><input class="input" id="anPp" placeholder="เบอร์ 10 หลัก หรือเลข 13 หลัก" /></div>
+          <div class="form-group"><label>ยอดเงินที่ต้องโอน (บาท)</label><input class="input" type="number" id="anAmt" placeholder="เช่น 1200" /></div>
+          <div class="form-group"><label>หรืออัปโหลดรูป QR Code บัญชี</label><input type="file" accept="image/*" id="anQrFile" class="input" style="padding:8px;" /><small id="anQrInfo" style="color:var(--green);"></small></div>
+        </div>
+      </div>
+      ${pres ? '<label class="toggle-row" style="grid-column:1/-1;"><input type="checkbox" id="anPin" checked /> ปักหมุดบนสุดของหน้าแรก</label>' : ''}
+      ${pres ? '<label class="toggle-row" style="grid-column:1/-1;"><input type="checkbox" id="anSendEmail" /> 👑 เปิดหน้าส่งอีเมลประกาศนี้หาเพื่อนที่ลงทะเบียนทันทีหลังบันทึก (เฉพาะแอดมินคนเดียว)</label>' : ''}
+      <div class="btn-row" style="grid-column:1/-1;justify-content:flex-end;">
+        <button type="button" class="btn btn-outline btn-sm" id="cancelAnBtn">ยกเลิก</button>
+        <button type="submit" class="btn btn-primary btn-sm">📣 ประกาศทันที</button>
+      </div>
+    </form>
+  `);
+  document.getElementById('cancelAnBtn').onclick = closeModal;
+  document.getElementById('anQrFile').onchange = async (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    const res = await compressImageFile(f, 640, 0.78);
+    tempAnnQr = res.dataUrl;
+    document.getElementById('anQrInfo').textContent = `แนบ QR แล้ว (${res.approxKb} KB) ✓`;
+  };
+  document.getElementById('newAnnForm').onsubmit = (e) => {
+    e.preventDefault();
+    const acct = document.getElementById('anAcct').value.trim();
+    const pp = document.getElementById('anPp').value.trim();
+    const paymentInfo = acct || pp || tempAnnQr
+      ? {
+          bankName: document.getElementById('anBank').value,
+          accountHolder: document.getElementById('anHolder').value.trim(),
+          accountNo: acct,
+          promptpayId: pp,
+          amount: Number(document.getElementById('anAmt').value || 0),
+          qrImageUrl: tempAnnQr
+        }
+      : null;
+    const authorLabel = pres ? 'ประธานรุ่น' : `${me.nickname} (${getRoomCode(state, me.roomId)} • ฝ่ายประชาสัมพันธ์กิจกรรม)`;
+    const newAnn = {
+      id: `ann-${Date.now()}`,
+      title: document.getElementById('anTitle').value.trim(),
+      body: document.getElementById('anBody').value.trim(),
+      tag: document.getElementById('anTag').value,
+      isPinned: pres ? Boolean(document.getElementById('anPin')?.checked) : false,
+      createdAt: `เมื่อสักครู่ • โดย ${authorLabel}`,
+      paymentInfo,
+      participants: [me.id],
+      comments: []
+    };
+    state.announcements.unshift(newAnn);
+    const shouldEmail = pres && Boolean(document.getElementById('anSendEmail')?.checked);
+    persist();
+    closeModal();
+    render();
+    showToast('ประกาศข่าวลงหน้าแรกพร้อมช่องแสดงความเห็นเรียบร้อยแล้ว!');
+    if (shouldEmail) {
+      openAnnouncementEmailModal(newAnn);
+    }
+  };
+}
+
+/**
+ * President-ONLY Mass Announcement Email Blaster (Admin Exclusive!)
+ */
+function openAnnouncementEmailModal(announcement) {
+  const me = getActiveProfile(state);
+  if (!isPresident(me)) {
+    showToast('🔒 เฉพาะประธานรุ่น (แอดมินผู้ดูแล) เท่านั้นที่สามารถส่งอีเมลประกาศหาเพื่อนทั้งหมดได้ครับ');
+    return;
+  }
+  const event = getActiveEvent(state);
+  const regIds = new Set(state.registrations.filter((r) => r.eventId === event.id && r.rsvpStatus === 'going').map((r) => r.profileId));
+  const registeredEmails = state.profiles.filter((p) => regIds.has(p.id) && p.email).map((p) => p.email);
+  const allMemberEmails = state.profiles.filter((p) => p.email).map((p) => p.email);
+  let targetGroup = 'registered';
+
+  const p = announcement.paymentInfo;
+  const payBlock = p && (p.accountNo || p.promptpayId)
+    ? `\n\n💳 ข้อมูลการโอนเงิน:\n🏦 ธนาคาร: ${p.bankName || '-'}\n👤 ชื่อ-นามสกุลบัญชี: ${p.accountHolder || '-'}\n🔢 เลขที่บัญชี: ${p.accountNo || '-'}${p.promptpayId ? `\n📱 พร้อมเพย์: ${p.promptpayId}` : ''}${p.amount ? `\n💰 ยอดโอน: ${Number(p.amount).toLocaleString('th-TH')} บาท` : ''}`
+    : '';
+
+  const subject = `[ประกาศ ฉ.ส. 35] ${announcement.title}`;
+  const defaultBody = `สวัสดีเพื่อนๆ ฉ.ส. 35 (เฉลิมขวัญสตรี รุ่นปี 2535) ทั้ง 12 ห้อง\n\n${announcement.body}${payBlock}\n\n👉 เปิดเว็บแอป ฉ.ส. 35 (ดู QR สแกนโอน/ลงทะเบียน/หนังสือรุ่น): ${location.href.split('#')[0]}\n\nด้วยรักและคิดถึง\nประธานรุ่น ฉ.ส. 35`;
+
+  const updateLinks = () => {
+    const list = targetGroup === 'registered' ? registeredEmails : allMemberEmails;
+    const bodyVal = document.getElementById('aeBody').value;
+    document.getElementById('aeCountLbl').textContent = `${list.length} อีเมล (ส่งแบบ BCC เพื่อรักษาความเป็นส่วนตัว PDPA)`;
+    document.getElementById('aeMailtoBtn').href = `mailto:?bcc=${encodeURIComponent(list.join(','))}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyVal)}`;
+  };
+
+  openModal(`
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <h3>👑📧 ส่งอีเมลประกาศถึงเพื่อน (สิทธิ์แอดมินคนเดียว)</h3>
+      <button class="icon-circle-btn" id="closeAeModal">✕</button>
+    </div>
+    <p style="font-size:0.86rem;color:var(--ink-muted);">ฟังก์ชันนี้จำกัดสิทธิ์เฉพาะ <strong>ประธานรุ่น (ผู้ดูแลสูงสุด)</strong> เพื่อป้องกันสแปมและคุมมาตรฐานข่าวสารกลางครับ</p>
+    <div class="btn-row" style="margin:10px 0;">
+      <button type="button" class="btn btn-navy btn-sm" id="aeGrpReg">🎟️ เฉพาะเพื่อนที่ลงทะเบียนงาน (${registeredEmails.length} คน)</button>
+      <button type="button" class="btn btn-outline btn-sm" id="aeGrpAll">🏫 เพื่อนทุกคนที่มีอีเมลในระบบ (${allMemberEmails.length} คน)</button>
+    </div>
+    <div style="font-size:0.84rem;color:var(--green);font-weight:600;margin-bottom:8px;" id="aeCountLbl"></div>
+    <div class="form-grid">
+      <div class="form-group"><label>หัวข้ออีเมล:</label><input class="input" value="${esc(subject)}" readonly /></div>
+      <div class="form-group"><label>เนื้อหาอีเมล (แก้ไขก่อนส่งได้):</label><textarea class="input" id="aeBody" style="min-height:190px;">${esc(defaultBody)}</textarea></div>
+      <div class="btn-row" style="justify-content:space-between;">
+        <button type="button" class="btn btn-outline btn-sm" id="aeCopyEmailsBtn">📋 คัดลอกอีเมลทั้งหมด</button>
+        <a id="aeMailtoBtn" href="#" class="btn btn-primary btn-sm">📧 เปิดแอปอีเมลส่งถึงทุกคน (BCC)</a>
+      </div>
+    </div>
+  `);
+
+  document.getElementById('closeAeModal').onclick = closeModal;
+  document.getElementById('aeGrpReg').onclick = () => {
+    targetGroup = 'registered';
+    document.getElementById('aeGrpReg').className = 'btn btn-navy btn-sm';
+    document.getElementById('aeGrpAll').className = 'btn btn-outline btn-sm';
+    updateLinks();
+  };
+  document.getElementById('aeGrpAll').onclick = () => {
+    targetGroup = 'all';
+    document.getElementById('aeGrpAll').className = 'btn btn-navy btn-sm';
+    document.getElementById('aeGrpReg').className = 'btn btn-outline btn-sm';
+    updateLinks();
+  };
+  document.getElementById('aeBody').oninput = updateLinks;
+  document.getElementById('aeCopyEmailsBtn').onclick = () => {
+    const list = targetGroup === 'registered' ? registeredEmails : allMemberEmails;
+    copyText(list.join(', '), `คัดลอกรายชื่ออีเมล ${list.length} รายการแล้ว (แนะนำวางในช่อง BCC)`);
+  };
+  updateLinks();
+}
+
+function openEventSettingsModal(event, isNew = false) {
+  const target = event || {
+    buddhistYear: new Date().getFullYear() + 544,
+    title: '',
+    themeName: 'น้ำเงิน–ขาว–แดง อบอุ่นวัยเก๋า',
+    eventDateIso: '2028-11-18T17:30:00+07:00',
+    displayDate: 'วันเสาร์ที่ 18 พฤศจิกายน 2571 • 17:30 น.',
+    venueName: '',
+    venueMapUrl: '',
+    feeMember: 1200,
+    feeGuest: 800,
+    paymentMethodNote: 'โอนผ่าน PromptPay QR หรือโอนเข้าบัญชีธนาคารกลาง แล้วแนบสลิปในหน้าลงทะเบียน',
+    paymentDeadlineDisplay: 'ภายใน 10 พฤศจิกายน 2571',
+    bankName: 'ธนาคารกรุงไทย (KTB)',
+    bankAccountHolder: '',
+    bankAccountNo: '',
+    promptpayId: '',
+    customQrDataUrl: ''
+  };
+  let tempCustomQr = target.customQrDataUrl || '';
+  openModal(`
+    <h3>${isNew ? '➕ สร้างงานเลี้ยงรุ่นครั้งใหม่ (ตั้งธีม/สถานที่/วิธีจ่าย/กำหนดวันโอน)' : `⚙️ ตั้งค่างานเลี้ยงรุ่นปี ${target.buddhistYear} & บัญชีรับเงิน`}</h3>
+    <form id="evSetForm" class="form-grid two-col" style="margin-top:12px;">
+      <div class="form-group"><label>ปี พ.ศ. *</label><input class="input" type="number" id="esYear" value="${target.buddhistYear}" required /></div>
+      <div class="form-group"><label>วัน-เวลานัดหมาย (สำหรับนับถอยหลัง/ปฏิทิน)</label><input class="input" type="datetime-local" id="esIso" value="${esc((target.eventDateIso || '').slice(0, 16))}" /></div>
+      <div class="form-group" style="grid-column:1/-1;"><label>ชื่องานเลี้ยงรุ่น *</label><input class="input" id="esTitle" value="${esc(target.title)}" required placeholder="เช่น คืนสู่เหย้า ฉ.ส. 35 สัญจรเชียงใหม่" /></div>
+      <div class="form-group" style="grid-column:1/-1;"><label>👗 ธีมงาน / การแต่งกาย *</label><input class="input" id="esTheme" value="${esc(target.themeName || '')}" required placeholder="เช่น น้ำเงิน-ขาว-แดง หรือ ธีมย้อนยุค 90s" /></div>
+      <div class="form-group" style="grid-column:1/-1;"><label>📅 ข้อความวันและเวลานัดหมาย *</label><input class="input" id="esDate" value="${esc(target.displayDate)}" required /></div>
+      <div class="form-group"><label>📍 สถานที่จัดงาน *</label><input class="input" id="esVenue" value="${esc(target.venueName)}" required /></div>
+      <div class="form-group"><label>🗺️ ลิงก์แผนที่ Google Maps</label><input class="input" type="url" id="esMap" value="${esc(target.venueMapUrl || '')}" placeholder="https://maps.google.com/..." /></div>
+      <div class="form-group"><label>💰 ค่าลงทะเบียนเพื่อน (บาท) *</label><input class="input" type="number" id="esFeeM" value="${target.feeMember}" required /></div>
+      <div class="form-group"><label>💰 ค่าผู้ติดตาม (บาท)</label><input class="input" type="number" id="esFeeG" value="${target.feeGuest}" required /></div>
+      <div class="form-group" style="grid-column:1/-1;"><label>⏰ กำหนดวันปิดรับลงทะเบียนและโอนเงิน *</label><input class="input" id="esDeadline" value="${esc(target.paymentDeadlineDisplay || '')}" required placeholder="เช่น ภายในวันที่ 7 พฤศจิกายน 2570" /></div>
+      <div class="form-group" style="grid-column:1/-1;"><label>💳 วิธีจ่ายเงิน / หมายเหตุการโอน</label><input class="input" id="esPayMethod" value="${esc(target.paymentMethodNote || '')}" placeholder="เช่น โอนเข้าบัญชีกลางหรือสแกน QR แล้วแนบสลิป" /></div>
+      <div class="form-group"><label>🏦 ชื่อธนาคาร</label><select class="input" id="esBank">${THAI_BANKS.map((b) => `<option value="${b}" ${target.bankName === b ? 'selected' : ''}>${b}</option>`).join('')}</select></div>
+      <div class="form-group"><label>🔢 เลขที่บัญชีธนาคาร</label><input class="input" id="esAcctNo" value="${esc(target.bankAccountNo || '')}" placeholder="xxx-x-xxxxx-x" /></div>
+      <div class="form-group" style="grid-column:1/-1;"><label>👤 ชื่อ–นามสกุล เจ้าของบัญชีกลาง *</label><input class="input" id="esHolder" value="${esc(target.bankAccountHolder || target.promptpayAccountName || '')}" required /></div>
+      <div class="form-group"><label>📱 เลข PromptPay กลาง (สร้าง QR อัตโนมัติ)</label><input class="input" id="esPp" value="${esc(target.promptpayId)}" required /></div>
+      <div class="form-group"><label>หรืออัปโหลดรูป QR บัญชีโดยตรง</label><input type="file" accept="image/*" id="esQrFile" class="input" style="padding:8px;" /><small id="esQrInfo" style="color:var(--green);">${tempCustomQr ? 'มีรูป QR แล้ว ✓' : 'ไม่บังคับ (ใช้ PromptPay อัตโนมัติได้)'}</small></div>
+      <div class="btn-row" style="grid-column:1/-1;justify-content:flex-end;">
+        <button type="button" class="btn btn-outline btn-sm" id="cancelEsBtn">ยกเลิก</button>
+        <button type="submit" class="btn btn-primary btn-sm">💾 ${isNew ? 'สร้างและเปิดใช้งานรอบนี้' : 'บันทึกการตั้งค่า'}</button>
+      </div>
+    </form>
+  `);
+  document.getElementById('cancelEsBtn').onclick = closeModal;
+  document.getElementById('esQrFile').onchange = async (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    const res = await compressImageFile(f, 640, 0.78);
+    tempCustomQr = res.dataUrl;
+    document.getElementById('esQrInfo').textContent = `แนบ QR แล้ว (${res.approxKb} KB) ✓`;
+  };
+  document.getElementById('evSetForm').onsubmit = (e) => {
+    e.preventDefault();
+    const isoVal = document.getElementById('esIso').value;
+    const updated = {
+      buddhistYear: Number(document.getElementById('esYear').value || 2570),
+      title: document.getElementById('esTitle').value.trim(),
+      themeName: document.getElementById('esTheme').value.trim(),
+      eventDateIso: isoVal ? `${isoVal}:00+07:00` : target.eventDateIso,
+      displayDate: document.getElementById('esDate').value.trim(),
+      venueName: document.getElementById('esVenue').value.trim(),
+      venueMapUrl: document.getElementById('esMap').value.trim(),
+      feeMember: Number(document.getElementById('esFeeM').value || 1200),
+      feeGuest: Number(document.getElementById('esFeeG').value || 800),
+      paymentDeadlineDisplay: document.getElementById('esDeadline').value.trim(),
+      paymentMethodNote: document.getElementById('esPayMethod').value.trim(),
+      bankName: document.getElementById('esBank').value,
+      bankAccountNo: document.getElementById('esAcctNo').value.trim(),
+      bankAccountHolder: document.getElementById('esHolder').value.trim(),
+      promptpayAccountName: document.getElementById('esHolder').value.trim(),
+      promptpayId: document.getElementById('esPp').value.trim(),
+      customQrDataUrl: tempCustomQr
+    };
+    if (isNew) {
+      state.events.forEach((ev) => (ev.isActive = false));
+      const newEv = { id: `evt-${Date.now()}`, ...updated, externalAlbumUrl: '', isActive: true };
+      state.events.unshift(newEv);
+      state.activeEventId = newEv.id;
+      showToast(`สร้างงานเลี้ยงรุ่น “${newEv.title}” และเปิดใช้งานแล้ว! 🎉`);
+    } else {
+      Object.assign(event, updated);
+      showToast('อัปเดตธีมงาน สถานที่ วิธีจ่าย และกำหนดวันโอนเรียบร้อยแล้ว!');
+    }
+    persist();
+    closeModal();
+    render();
+  };
+}
+
+function openCalendarQuickModal(event) {
+  openModal(`
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <h3>📅 เพิ่มนัดเลี้ยงรุ่นลงปฏิทินมือถือ</h3>
+      <button class="icon-circle-btn" id="closeCalQModal">✕</button>
+    </div>
+    <p style="color:var(--ink-muted);font-size:0.92rem;">เด้งเตือนอัตโนมัติล่วงหน้า <strong>7 วัน, 1 วัน และก่อนเริ่มงาน 3 ชม.</strong>:</p>
+    <div style="display:flex;flex-direction:column;gap:10px;margin:14px 0;">
+      <a href="${esc(buildGoogleCalendarUrl(event))}" target="_blank" rel="noopener" class="btn btn-navy">📅 เพิ่มลง Google Calendar (Android / คอม)</a>
+      <button type="button" class="btn btn-primary" id="modalDlIcsBtn">🍎 เพิ่มลงปฏิทิน iPhone / iPad (.ics)</button>
+      <button type="button" class="btn btn-outline" id="modalOpenEmailBtn">📧 ส่งอีเมลเตือนนัดให้เพื่อนร่วมรุ่น</button>
+    </div>
+  `);
+  document.getElementById('closeCalQModal').onclick = closeModal;
+  document.getElementById('modalDlIcsBtn').onclick = () => {
+    downloadIcsCalendarFile(event);
+    showToast('ดาวน์โหลดไฟล์ปฏิทิน (.ics) พร้อมเตือนอัตโนมัติแล้ว!');
+  };
+  document.getElementById('modalOpenEmailBtn').onclick = () => openEmailReminderModal();
+}
+
+function openEmailReminderModal() {
+  const event = getActiveEvent(state);
+  const allEmails = state.profiles.map((p) => p.email).filter(Boolean);
+  let selectedType = 'invite';
+  const renderPreview = () => {
+    const note = document.getElementById('emNote')?.value || '';
+    const data = buildReminderEmail({ type: selectedType, event, recipients: allEmails, customNote: note });
+    document.getElementById('emSubjectPreview').textContent = data.subject;
+    document.getElementById('emBodyPreview').value = data.body;
+    document.getElementById('emMailtoLink').href = data.mailtoUrl;
+  };
+  openModal(`
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <h3>📧 ส่งอีเมลเชิญ &amp; เตือนนัดเลี้ยงรุ่น ฉ.ส. 35</h3>
+      <button class="icon-circle-btn" id="closeEmModal">✕</button>
+    </div>
+    <p style="font-size:0.88rem;color:var(--ink-muted);">พบอีเมลเพื่อนในระบบ <strong>${allEmails.length} อีเมล</strong></p>
+    <div class="btn-row" style="margin:10px 0;">
+      <button type="button" class="btn btn-navy btn-sm" id="tplInviteBtn">💌 แบบที่ 1: ชวนโหวต &amp; ลงทะเบียน</button>
+      <button type="button" class="btn btn-outline btn-sm" id="tpl7DayBtn">⏰ แบบที่ 2: เตือนก่อนงาน 7 วัน</button>
+    </div>
+    <div class="form-grid">
+      <div class="form-group"><label>ข้อความเสริมจากประธานรุ่น</label><input class="input" id="emNote" placeholder="เช่น รีบลงชื่อก่อนสิ้นเดือนนี้นะเพื่อนๆ" /></div>
+      <div class="form-group"><label>หัวข้ออีเมล:</label><div id="emSubjectPreview" style="font-weight:700;color:var(--navy);padding:8px 12px;background:var(--cream);border-radius:10px;"></div></div>
+      <div class="form-group"><label>เนื้อหาอีเมล:</label><textarea class="input" id="emBodyPreview" style="min-height:180px;"></textarea></div>
+      <div class="btn-row" style="justify-content:space-between;">
+        <button type="button" class="btn btn-outline btn-sm" id="copyEmailBodyBtn">📋 คัดลอกข้อความส่ง LINE/อีเมล</button>
+        <a id="emMailtoLink" href="#" class="btn btn-primary btn-sm">📧 เปิดแอปอีเมลส่งทันที</a>
+      </div>
+    </div>
+  `);
+  document.getElementById('closeEmModal').onclick = closeModal;
+  document.getElementById('tplInviteBtn').onclick = () => { selectedType = 'invite'; renderPreview(); };
+  document.getElementById('tpl7DayBtn').onclick = () => { selectedType = '7day'; renderPreview(); };
+  document.getElementById('emNote').oninput = renderPreview;
+  document.getElementById('copyEmailBodyBtn').onclick = () => copyText(document.getElementById('emBodyPreview').value, 'คัดลอกข้อความเตือนนัดเรียบร้อย!');
+  renderPreview();
+}
+
+function openCloudConfigModal() {
+  const cfg = loadCloudConfig();
+  openModal(`
+    <h3>☁️ เชื่อมต่อ Cloud จริง (ฟรี ไม่กินพื้นที่เครื่อง)</h3>
+    <p style="font-size:0.88rem;color:var(--ink-muted);">ใส่ค่าจาก Supabase Cloud และ LINE LIFF เพื่อใช้งานจริงพร้อมกันทั้ง 12 ห้อง (ดูคู่มือใน <code>DEPLOYMENT_AND_HANDOVER.md</code>)</p>
+    <form id="cloudCfgForm" class="form-grid" style="margin-top:12px;">
+      <div class="form-group"><label>Supabase Project URL</label><input class="input" id="ccUrl" value="${esc(cfg.supabaseUrl || '')}" placeholder="https://xxxxx.supabase.co" /></div>
+      <div class="form-group"><label>Supabase Anon Key</label><input class="input" id="ccKey" value="${esc(cfg.supabaseAnonKey || '')}" /></div>
+      <div class="form-group"><label>LINE LIFF ID</label><input class="input" id="ccLiff" value="${esc(cfg.lineLiffId || '')}" /></div>
+      <div class="btn-row" style="justify-content:flex-end;">
+        <button type="button" class="btn btn-outline btn-sm" id="cancelCcBtn">ยกเลิก</button>
+        <button type="submit" class="btn btn-primary btn-sm">💾 บันทึก</button>
+      </div>
+    </form>
+  `);
+  document.getElementById('cancelCcBtn').onclick = closeModal;
+  document.getElementById('cloudCfgForm').onsubmit = (e) => {
+    e.preventDefault();
+    saveCloudConfig({
+      supabaseUrl: document.getElementById('ccUrl').value.trim(),
+      supabaseAnonKey: document.getElementById('ccKey').value.trim(),
+      lineLiffId: document.getElementById('ccLiff').value.trim()
+    });
+    closeModal();
+    render();
+    showToast('บันทึกค่าเชื่อมต่อ Cloud เรียบร้อย! ☁️');
+  };
+}
+
+// ============================================================================
+// Main Render Dispatcher & Init
+// ============================================================================
+
+function render() {
+  renderGlobalBroadcast();
+  syncHeaderLogo();
+  const main = document.getElementById('appMain');
+  if (!main) return;
+  if (countdownInterval) clearInterval(countdownInterval);
+
+  if (currentTab === 'home') {
+    main.innerHTML = renderHome();
+    bindHomeEvents();
+  } else if (currentTab === 'yearbook') {
+    main.innerHTML = renderYearbook();
+    bindYearbookEvents();
+  } else if (currentTab === 'stories') {
+    main.innerHTML = renderStoriesAndChat();
+    bindStoriesEvents();
+  } else if (currentTab === 'polls') {
+    main.innerHTML = renderPolls();
+    bindPollsEvents();
+  } else if (currentTab === 'register') {
+    main.innerHTML = renderRegisterAndTravel();
+    bindRegisterAndTravelEvents();
+  } else if (currentTab === 'admin') {
+    main.innerHTML = renderAdmin();
+    bindAdminEvents();
+  }
+}
+
+function initApp() {
+  applyFontScale();
+  applyTheme();
+  syncHeaderLogo();
+  updateHeaderRoleBadge();
+
+  const hashMatch = location.hash.match(/^#room-(\d+)$/);
+  if (hashMatch) {
+    selectedRoomFilter = Number(hashMatch[1]);
+    currentTab = 'yearbook';
+  }
+
+  document.getElementById('brandHomeBtn').onclick = () => setTab('home');
+  document.getElementById('roleSwitchBtn').onclick = openRoleSwitcherModal;
+  const themeBtn = document.getElementById('themeSwitchBtn');
+  if (themeBtn) themeBtn.onclick = openThemeSwitcherModal;
+
+  document.getElementById('fontDownBtn').onclick = () => {
+    state.fontScale = Math.max(0, (state.fontScale ?? 1) - 1);
+    persist();
+    applyFontScale();
+    showToast(['ตัวอักษร: ขนาดปกติ', 'ตัวอักษร: ขนาดใหญ่ (แนะนำ)', 'ตัวอักษร: ใหญ่มาก'][state.fontScale]);
+  };
+  document.getElementById('fontUpBtn').onclick = () => {
+    state.fontScale = Math.min(2, (state.fontScale ?? 1) + 1);
+    persist();
+    applyFontScale();
+    showToast(['ตัวอักษร: ขนาดปกติ', 'ตัวอักษร: ขนาดใหญ่ (แนะนำ)', 'ตัวอักษร: ใหญ่มาก'][state.fontScale]);
+  };
+
+  document.querySelectorAll('[data-tab]').forEach((btn) => {
+    btn.onclick = () => setTab(btn.dataset.tab);
+  });
+
+  render();
+
+  // Pull latest shared class state from Supabase Cloud so all 12 rooms stay synced across phones!
+  pullStateFromCloud().then((remote) => {
+    if (remote && Array.isArray(remote.profiles) && remote.profiles.length > 0) {
+      state = {
+        ...state,
+        ...remote,
+        activeProfileId: state.activeProfileId,
+        fontScale: state.fontScale,
+        theme: state.theme,
+        customAccent: state.customAccent
+      };
+      pruneOldChats(state, false);
+      saveState(state);
+      applyTheme();
+      syncHeaderLogo();
+      updateHeaderRoleBadge();
+      render();
+    } else {
+      // Seed initial state to Cloud on first run
+      pushStateToCloud(state);
+    }
+  });
+}
+
+document.addEventListener('DOMContentLoaded', initApp);
