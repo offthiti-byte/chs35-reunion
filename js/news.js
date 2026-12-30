@@ -10,12 +10,13 @@ import { isShop, visibleShops } from './shops.js';
 
 import { avatarOf, avatarStageSvg, realPhoto } from './avatars.js';
 import { REACTIONS, countOf, loadReactions, react, scatter } from './reactions.js';
+import { collectWishes, fireworks, openWall, wishButton, wishSeason, wishSky, wishTitle } from './newyear.js';
 
 const DAY = 86400000;
 const NEWS_DAYS = 14;
 const PER_KIND = 3; // ไม่ให้ข่าวชนิดเดียวกินแถบทั้งแถบ รายการเต็มอยู่ใน "ดูทั้งหมด"
 const HELLO_DAYS = 30;
-const ON_STAGE = { hello: 10, greet: 5 };
+const ON_STAGE = { wish: 12, hello: 10, greet: 5 };
 const IN_RIBBON = 8;
 const IN_LIST = 40;
 const SPEED = 45; // พิกเซลต่อวินาที ช้าพอให้อ่านทัน
@@ -100,13 +101,13 @@ function collectMessages(ctx, now = Date.now()) {
       out.push({ type: 'greet', id: String(n.id), at: postedAt(n), text: n.text, name: n.authorName, author: people.get(n.authorId), owner });
     }
   }
-  return out.filter((m) => m.at && m.text && now - m.at < HELLO_DAYS * DAY).sort((a, b) => b.at - a.at);
+  return [...collectWishes(ctx, now), ...out].filter((m) => m.at && m.text && now - m.at < HELLO_DAYS * DAY).sort((a, b) => b.at - a.at);
 }
 
-/** ข้อความที่ขึ้นเวที ใหม่สุดก่อน */
+/** ข้อความที่ขึ้นเวที ใหม่สุดก่อน ช่วงปีใหม่คำอวยพรขึ้นก่อน */
 function forStage(messages) {
   const top = (type) => messages.filter((m) => m.type === type).slice(0, ON_STAGE[type]);
-  return [...top('hello'), ...top('greet')].sort((a, b) => b.at - a.at);
+  return [...top('wish'), ...[...top('hello'), ...top('greet')].sort((a, b) => b.at - a.at)];
 }
 
 function forRibbon(messages, news) {
@@ -239,16 +240,18 @@ function openHello(ctx) {
 function openMessage(ctx, id, back) {
   const m = collectMessages(ctx).find((x) => x.id === id);
   if (!m) return ctx.toast('ข้อความนี้ถูกลบแล้ว');
+  const wish = m.type === 'wish';
   const { esc } = ctx;
   const canGreet = m.author && m.author.id !== ctx.me.id;
-  const canDelete = ctx.committee && !id.startsWith('demo-');
+  const own = wish && m.author.id === ctx.me.id; // คำอวยพร เจ้าของลบเองได้
+  const canDelete = (ctx.committee || own) && !id.startsWith('demo-');
   ctx.openModal(`
     <h3 style="margin-bottom:4px;">💬 ${esc(m.name)}</h3>
-    <p style="margin:0 0 10px;">${m.type === 'greet' ? `ถึง ${esc(m.owner.nickname)}` : 'ทักทายเพื่อนทั้งรุ่น'} • ${ago(m.at)}</p>
+    <p style="margin:0 0 10px;">${m.type === 'greet' ? `ถึง ${esc(m.owner.nickname)}` : wish ? '🎆 อวยพรปีใหม่เพื่อนทั้งรุ่น' : 'ทักทายเพื่อนทั้งรุ่น'} • ${ago(m.at)}</p>
     <p style="padding:14px;border-radius:14px;background:#FFF6D6;color:#132038;font-size:1.15rem;overflow-wrap:anywhere;white-space:pre-line;">${esc(m.text)}</p>
     <div style="display:flex;flex-direction:column;gap:10px;margin-top:14px;">
       ${canGreet ? `<button type="button" class="btn btn-primary" id="msgGreet">👋 ทักทาย ${esc(m.author.nickname)}</button>` : ''}
-      ${canDelete ? '<button type="button" class="btn btn-outline" id="msgDelete" style="color:#B3261E;">🗑️ ลบข้อความนี้ (กรรมการ)</button>' : ''}
+      ${canDelete ? `<button type="button" class="btn btn-outline" id="msgDelete" style="color:#B3261E;">🗑️ ลบข้อความนี้${own ? '' : ' (กรรมการ)'}</button>` : ''}
       <button type="button" class="btn btn-outline" id="msgClose">${back ? '‹ กลับไปรายการ' : 'ปิด'}</button>
     </div>`);
   document.getElementById('msgClose').onclick = back || ctx.closeModal;
@@ -262,8 +265,12 @@ function openMessage(ctx, id, back) {
         btn.textContent = '🗑️ แตะอีกครั้งเพื่อลบถาวร';
         return;
       }
-      const owner = ctx.getState().profiles.find((x) => x.id === m.owner.id);
-      if (owner) {
+      const state = ctx.getState();
+      const owner = state.profiles.find((x) => x.id === m.owner.id);
+      if (wish) {
+        state.stories = state.stories.filter((s) => String(s.id) !== id);
+        ctx.save();
+      } else if (owner) {
         owner.friendshipNotes = (owner.friendshipNotes || []).filter((n) => String(n.id) !== id);
         ctx.save();
       }
@@ -406,9 +413,9 @@ export function renderNews(ctx) {
   const many = list.length > 1;
   return `${renderInbox(ctx)}
     <style>${STAGE_CSS}</style>
-    <section id="newsStrip" class="${paused ? 'still' : ''}" aria-label="เวทีทักทายเพื่อน" aria-live="off" style="position:relative;background:radial-gradient(circle at 88% 6%,#FDE047 0 26px,rgba(253,224,71,0.35) 27px 40px,transparent 41px),linear-gradient(135deg,#38BDF8 0%,#8B3FE0 48%,#E8557A 100%);color:#FFFFFF;border-radius:22px;margin:0 0 16px;overflow:hidden;box-shadow:0 10px 28px rgba(18,51,112,0.25);">
+    <section id="newsStrip" class="${paused ? 'still' : ''}" aria-label="เวทีทักทายเพื่อน" aria-live="off" style="position:relative;background:radial-gradient(circle at 88% 6%,#FDE047 0 26px,rgba(253,224,71,0.35) 27px 40px,transparent 41px),linear-gradient(135deg,#38BDF8 0%,#8B3FE0 48%,#E8557A 100%);${wishSeason() ? `background:${wishSky};` : ''}color:#FFFFFF;border-radius:22px;margin:0 0 16px;overflow:hidden;box-shadow:0 10px 28px rgba(18,51,112,0.25);">
       <div style="padding:14px 14px 0;">
-        <h2 style="margin:0 60px 10px 2px;font-size:1.3rem;line-height:1.3;color:#FFFFFF;text-shadow:0 1px 4px rgba(15,23,42,0.6);">👋 เพื่อนทักทายเพื่อน</h2>
+        <h2 style="margin:0 60px 10px 2px;font-size:1.3rem;line-height:1.3;color:#FFFFFF;text-shadow:0 1px 4px rgba(15,23,42,0.6);">${wishSeason() ? wishTitle() : '👋 เพื่อนทักทายเพื่อน'}</h2>
         <div id="helloBubble">${bubble(ctx, list, list.length ? i : -1)}</div>
         <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:4px;margin-top:22px;">
           <div id="helloFriends" style="flex:1;display:flex;justify-content:space-around;align-items:flex-end;min-width:0;">
@@ -418,7 +425,9 @@ export function renderNews(ctx) {
       </div>
       <div style="position:relative;margin-top:-3px;padding:14px 14px 12px;background:linear-gradient(90deg,#0F766E 0%,#0E7490 50%,#1D4ED8 100%);border-radius:26px 26px 0 0;">
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          ${canWrite ? `<button type="button" id="helloWrite" style="${BTN}${wrote ? '' : 'background:#FFC93C;border-color:#FFC93C;color:#132038;'}flex-basis:100%;min-height:50px;font-size:1.05rem;">✍️ ${wrote ? 'เขียนข้อความใหม่' : 'เขียนทักทายเพื่อนๆ'}</button>` : ''}
+          ${wishButton(ctx, BTN)}
+          ${canWrite ? `<button type="button" id="helloWrite" style="${BTN}${wrote || wishSeason() ? '' : 'background:#FFC93C;border-color:#FFC93C;color:#132038;'}flex-basis:100%;min-height:50px;font-size:1.05rem;">✍️ ${wrote ? 'เขียนข้อความใหม่' : 'เขียนทักทายเพื่อนๆ'}</button>` : ''}
+          ${ctx.trusted && !canWrite && !wishSeason() ? `<button type="button" id="helloName" style="${BTN}background:#FFC93C;border-color:#FFC93C;color:#132038;flex-basis:100%;min-height:50px;font-size:1.05rem;">👤 เลือกชื่อของคุณก่อน แล้วเขียนทักทาย</button>` : ''}
           ${canWrite && !ctx.me.photoNowUrl ? `<button type="button" id="helloAvatar" style="${BTN}flex-basis:100%;min-height:50px;font-size:1.05rem;">🎭 เลือกการ์ตูนแทนตัวฉัน</button>` : ''}
           ${many ? `<button type="button" id="helloPrev" aria-label="ข้อความก่อนหน้า" style="${ROUND}">‹</button>` : ''}
           <button type="button" id="newsPause" aria-pressed="${paused}" style="${BTN}">${pauseLabel()}</button>
@@ -450,6 +459,7 @@ function showMessage(makeCtx, step) {
   document.querySelectorAll('#helloFriends .hs-friend')[i % 3].innerHTML = speaker(list[i], i % 3);
   bindStage(makeCtx);
   runAcross(i % 3);
+  if (list[i].type === 'wish' && !paused) fireworks(strip);
 }
 
 function refreshCounts() {
@@ -599,7 +609,9 @@ export function bindNews(makeCtx) {
   };
   on('newsAll', () => openList(makeCtx));
   on('helloAvatar', () => makeCtx().pickAvatar());
+  on('wishOpen', () => openWall(makeCtx, (id) => (current = id)));
   on('helloWrite', () => openHello(makeCtx()));
+  on('helloName', () => makeCtx().pickName(() => openHello(makeCtx())));
   on('helloPrev', () => showMessage(makeCtx, -1));
   on('helloNext', () => showMessage(makeCtx, 1));
   current = document.querySelector('#helloBubble [data-msg-id]')?.dataset.msgId || '';
