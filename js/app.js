@@ -65,6 +65,8 @@ let countdownInterval = null;
 
 function hapticTap(ms = 10) {
   try {
+    if (window.self !== window.top) return;
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
     if (navigator.vibrate) navigator.vibrate(ms);
   } catch {}
 }
