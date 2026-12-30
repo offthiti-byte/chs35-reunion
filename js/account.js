@@ -1,0 +1,131 @@
+/**
+ * ฉ.ส. 35 — บัญชีของฉัน: ชื่อที่ให้แอพเรียก คำทักทายหน้าแรก โพสต์ของฉัน และการหาชื่อเดิม
+ * ชื่อที่เลือกจำไว้ในเครื่องนี้เท่านั้น ส่วนชื่อใต้โพสต์เซิร์ฟเวอร์ใส่ให้เป็นชื่อเล่น (ห้อง) เสมอ
+ * สไตล์อยู่ในไฟล์นี้ทั้งหมด เครื่องที่ยังค้าง styles.css เก่าจะได้แสดงถูกต้อง
+ */
+import { IS_DEMO } from './store.js';
+import { isShop } from './shops.js';
+
+const NAME_KEY = 'chs35_call_me';
+let useReal = (() => {
+  try {
+    return !IS_DEMO && localStorage.getItem(NAME_KEY) === 'real';
+  } catch {
+    return false;
+  }
+})();
+
+export const usesRealName = () => useReal;
+export function setNameChoice(real) {
+  useReal = real;
+  if (IS_DEMO) return;
+  try {
+    if (real) localStorage.setItem(NAME_KEY, 'real');
+    else localStorage.removeItem(NAME_KEY);
+  } catch {}
+}
+
+export const realNameOf = (p) => String(p.currentName || p.maidenName || p.nickname || '').trim();
+const noTitle = (name) => name.replace(/^(นางสาว|นาง|น\.\s?ส\.|ดร\.|คุณ(?=\s))\s*/, '');
+
+/** ชื่อเต็มที่ใช้ทักทาย */
+export const callName = (p) => (useReal && p.id !== 'guest' && realNameOf(p)) || p.nickname;
+/** ชื่อสั้นสำหรับปุ่มมุมบน ชื่อจริงใช้เฉพาะชื่อตัว ไม่เอานามสกุล */
+export const shortName = (p) => {
+  const name = callName(p);
+  return name === p.nickname ? name : noTitle(name).split(/\s+/)[0] || p.nickname;
+};
+
+export const STATUS_BADGE = {
+  confirmed: '<span class="badge-soft badge-green">✅ กรรมการยืนยันแล้ว</span>',
+  new: '<span class="badge-soft badge-coral">⏳ รอกรรมการยืนยัน</span>',
+  claiming: '<span class="badge-soft badge-coral">⏳ รอกรรมการยืนยันเครื่องนี้</span>'
+};
+
+export const facePic = (p, esc, size = 52) =>
+  p.photoNowUrl
+    ? `<img src="${esc(p.photoNowUrl)}" alt="" style="flex:0 0 auto;width:${size}px;height:${Math.round(size * 1.3)}px;object-fit:contain;border-radius:12px;background:#F3F5FA;" />`
+    : `<span aria-hidden="true" style="flex:0 0 auto;width:${size}px;height:${size}px;border-radius:50%;background:#123370;color:#FFF;display:flex;align-items:center;justify-content:center;font-weight:700;">${esc([...(p.nickname || '?')].slice(0, 2).join(''))}</span>`;
+
+/** แถบทักทายบนหน้าแรก ขึ้นเฉพาะเครื่องที่เป็นเจ้าของชื่อ ไม่ขึ้นตอนที่เพิ่งขอใช้ชื่อเดิม */
+export function renderHello({ me, status, room, esc }) {
+  if (status !== 'confirmed' && status !== 'new') return '';
+  return `<section aria-label="บัญชีของฉัน" style="display:flex;align-items:center;gap:12px;background:#FFFFFF;color:#132038;border:1.5px solid #D5DEEE;border-radius:18px;padding:10px 12px;margin:0 0 12px;">
+      ${facePic(me, esc, 44)}
+      <div style="flex:1 1 0;min-width:0;overflow-wrap:anywhere;line-height:1.35;">
+        <strong style="font-size:1.15rem;color:#123370;">สวัสดีค่ะ ${esc(callName(me))}</strong>
+        <div style="font-size:0.92rem;">${esc(room)}</div>
+      </div>
+      <button type="button" class="btn btn-outline btn-sm" id="helloAccount" style="flex:0 0 auto;min-height:44px;">บัญชีของฉัน</button>
+    </section>`;
+}
+
+/** ปุ่มเลือกชื่อที่ให้แอพเรียก */
+export function nameChoice(me, esc) {
+  const real = realNameOf(me);
+  const row = (on, value, label, name) =>
+    `<button type="button" data-call="${value}" aria-pressed="${on}" style="flex:1 1 140px;min-width:0;min-height:56px;padding:8px 12px;border-radius:14px;border:3px solid ${on ? '#D62828' : '#D5DEEE'};background:${on ? '#FFF1F1' : '#FFFFFF'};color:#123370;font:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere;">${on ? '✓ ' : ''}${label}<br/><strong>${esc(name)}</strong></button>`;
+  return `<div role="group" aria-label="ชื่อที่ให้แอพเรียก" style="margin:14px 0;">
+      <strong>ให้แอพเรียกคุณว่า</strong>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin:6px 0;">
+        ${row(!useReal, 'nick', 'ชื่อเล่น', me.nickname)}
+        ${real ? row(useReal, 'real', 'ชื่อจริง', real) : ''}
+      </div>
+      <small>ใช้ในคำทักทายและปุ่มชื่อมุมบนของเครื่องนี้ ส่วนใต้โพสต์ใช้ชื่อเล่นกับห้องเสมอ เพื่อนจะได้จำได้</small>
+    </div>`;
+}
+
+const KINDS = [
+  { list: 'announcements', icon: '📣', label: 'ประกาศ', text: (x) => x.title, tab: 'home', view: { allAnnouncements: true } },
+  { list: 'polls', icon: '🗳️', label: 'โหวต', text: (x) => x.question, tab: 'polls', view: {} },
+  { list: 'stories', when: (x) => x.questionId, icon: '💡', label: 'คำตอบคำถามวันนี้', text: (x) => x.body, tab: 'home', view: {} },
+  { list: 'stories', when: (x) => !x.questionId && x.replyTo, icon: '↩️', label: 'ตอบเรื่องเล่า', text: (x) => x.body || x.title, tab: 'stories', view: { stories: 'stories' } },
+  { list: 'stories', when: (x) => !x.questionId && !x.replyTo, icon: '📖', label: 'เรื่องเล่า', text: (x) => x.title || x.body, tab: 'stories', view: { stories: 'stories' } },
+  { list: 'healthQA', icon: '🌿', label: 'วัยเรา คุยกันได้', text: (x) => x.question, tab: 'stories', view: { stories: 'health_qa' } },
+  { list: 'carePosts', when: (x) => !isShop(x), icon: '💝', label: 'ข่าวเพื่อน', text: (x) => x.title, tab: 'register', view: { register: 'travel' } },
+  // แก้ไขร้านแล้วได้โพสต์ใหม่แทนอันเก่า จึงแสดงเฉพาะอันล่าสุด
+  { list: 'carePosts', when: (x, all) => isShop(x) && !all.some((q) => q.replaces === x.id && q.authorId === x.authorId), icon: '🛍️', label: 'ร้านของฉัน', text: (x) => x.title, tab: 'register', view: { register: 'shops' } },
+  { list: 'globalChat', icon: '💬', label: 'แชทรวม', text: (x) => x.content || 'ข้อความเสียงหรือรูป', tab: 'stories', view: { stories: 'global_chat' } }
+];
+const timeOf = (x) => Number(String(x.id).match(/-(\d{13})(?=-|$)/)?.[1]) || Number(x.createdAtMs) || 0;
+
+export function myPosts(state, id) {
+  if (!id || id === 'guest') return [];
+  return KINDS.flatMap((kind) => {
+    const all = state[kind.list] || [];
+    return all.filter((x) => x.authorId === id && (!kind.when || kind.when(x, all))).map((x) => ({ kind, id: String(x.id), at: timeOf(x), text: String(kind.text(x) || '').trim() }));
+  }).sort((a, b) => b.at - a.at);
+}
+
+export function renderMyPosts(posts, { esc, formatTime }) {
+  if (!posts.length) return '<p>คุณยังไม่ได้โพสต์อะไร ลองเล่าเรื่องแรกให้เพื่อนฟังดูนะคะ</p>';
+  return posts
+    .map(
+      (p, i) => `<button type="button" data-my-post="${i}" style="display:block;width:100%;text-align:left;font:inherit;color:#132038;background:#FFFFFF;border:1.5px solid #D5DEEE;border-radius:14px;padding:10px 12px;margin:0 0 8px;cursor:pointer;overflow-wrap:anywhere;">
+        <small>${p.kind.icon} ${p.kind.label}${p.at ? ` • ${esc(formatTime(new Date(p.at).toISOString()))}` : ''}</small><br/>
+        <strong>${esc(p.text.length > 90 ? `${[...p.text].slice(0, 88).join('')}…` : p.text)}</strong></button>`
+    )
+    .join('');
+}
+
+// ---------------------------------------------------------------------------
+// หาชื่อเดิม เพื่อไม่ให้ลงทะเบียนซ้ำเมื่อเปลี่ยนเครื่องหรือล้างข้อมูลเบราว์เซอร์
+// ---------------------------------------------------------------------------
+const norm = (s) => noTitle(String(s || '').trim()).replace(/\s+/g, '').toLowerCase();
+
+export function findByName(profiles, query) {
+  const q = norm(query);
+  if (q.length < 2) return [];
+  return profiles.filter((p) => [p.nickname, p.maidenName, p.currentName].some((n) => norm(n).includes(q))).slice(0, 30);
+}
+
+/** คนที่น่าจะเป็นคนเดียวกัน: ชื่อ-สกุลเดิมตรงกัน หรือห้อง ชื่อเล่น และชื่อตัวตรงกัน */
+export function findSamePerson(profiles, { nickname, maidenName, roomId }) {
+  const full = norm(maidenName);
+  const first = (s) => noTitle(String(s || '').trim()).split(/\s+/)[0];
+  return profiles.find(
+    (p) =>
+      (full && [p.maidenName, p.currentName].some((n) => norm(n) === full)) ||
+      (Number(p.roomId) === Number(roomId) && norm(p.nickname) === norm(nickname) && first(maidenName) && first(p.maidenName) === first(maidenName))
+  );
+}
