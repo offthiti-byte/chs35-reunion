@@ -22,6 +22,7 @@ const STATIC_ASSETS = [
   './js/songs.js',
   './js/photos.js',
   './js/lost-room.js',
+  './js/room-race.js',
   './js/pics.js',
   './js/editors.js',
   './js/app.js?v=26',

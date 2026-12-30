@@ -65,6 +65,7 @@ import { initMusic, holdMusic } from './music.js';
 import { avatarOf, avatarPicker, bindAvatarPicker, realPhoto } from './avatars.js';
 import { renderPhotoCorner, bindPhotoCorner, removePhotosOf, shrinkPhoto } from './photos.js';
 import { renderLostRoom, bindLostRoom } from './lost-room.js';
+import { renderRoomRace, raceOf, leaderLabel } from './room-race.js';
 import { openPollEditor, askDeletePoll, openAnnouncementEditor, askDeleteAnnouncement, confirmDelete, canEditPost } from './editors.js';
 import { loadPics, picTag, hasPic, shrinkPic, savePic, picError } from './pics.js';
 
@@ -1463,7 +1464,7 @@ function renderHome() {
   const event = getActiveEvent(state);
   const dash = getClassDashboardStats(state);
   const canSeeMoney = isPresident(me) || isDemoRep(me);
-  const maxMembersInRoom = Math.max(1, ...dash.roomRows.map((r) => r.totalProfiles));
+  const race = raceOf(dash.roomRows);
   const roomsWithLine = state.rooms.filter((r) => Boolean(r.lineGroupUrl)).length;
 
   return `
@@ -1493,24 +1494,8 @@ function renderHome() {
 
       ${lostRoomBanner()}
 
-      <!-- IG-Style 12-Room Story Rings with Cute Animated High-School Girl Avatars -->
-      <div class="story-rings-strip" aria-label="ทางลัดเข้าห้อง ม.6.1 ถึง ม.6.12">
-        ${dash.roomRows
-          .map((r) => {
-            const unlocked = canAccessRoom(state, me, r.room.id);
-            return `
-          <button type="button" class="story-ring-item" data-open-room="${r.room.id}">
-            <div class="story-ring-outer" style="width:70px;height:70px;">
-              <div class="story-ring-inner" style="overflow:hidden;padding:0;">
-                ${renderRoomStudentAvatarSvg(r.room.id, 64)}
-              </div>
-              <span class="story-ring-count">${r.totalProfiles}</span>
-            </div>
-            <span style="font-family:var(--font-display);font-size:0.76rem;font-weight:700;">${unlocked ? '' : '🔒 '}${r.room.code}</span>
-          </button>`;
-          })
-          .join('')}
-      </div>
+      <!-- แข่งรวมพล 13 ห้อง และทางลัดเข้าห้อง (js/room-race.js) -->
+      ${renderRoomRace({ rows: dash.roomRows, me, esc, unlocked: (id) => canAccessRoom(state, me, id), url: `${location.origin}${location.pathname}` })}
 
       <!-- Swipeable Hero Carousel -->
       <div class="swipe-wrapper">
@@ -1662,8 +1647,8 @@ function renderHome() {
           <div class="stat-label">ลงทะเบียนร่วมงาน (${dash.totalGoing} เพื่อน + ${dash.totalGuests} ผู้ติดตาม)</div>
         </div>
         <div class="stat-tile">
-          <div class="stat-num" style="color:var(--green);">🏆 ${dash.topRoom?.room.code || 'ม.6.1'}</div>
-          <div class="stat-label">ห้องมาแรงอันดับ 1 (${dash.topRoom?.totalProfiles || 0} สมาชิก)</div>
+          <div class="stat-num" style="color:var(--green);">🏆 ${esc(leaderLabel(race))}</div>
+          <div class="stat-label">ห้องที่มาเยอะที่สุด (${race.leaders.length > 1 ? 'ห้องละ ' : ''}${race.max} คน)</div>
         </div>
         ${
           canSeeMoney
@@ -1691,13 +1676,13 @@ function renderHome() {
         <div class="room-cute-grid">
           ${dash.roomRows
             .map((r) => {
-              const widthPct = Math.max(14, Math.round((r.totalProfiles / maxMembersInRoom) * 100));
-              const isLeader = r.room.id === dash.topRoom?.room.id;
+              const widthPct = Math.max(14, Math.round((r.verifiedCount / Math.max(1, race.max)) * 100));
+              const isLeader = race.leaders.includes(r);
               const unlocked = canAccessRoom(state, me, r.room.id);
               const reps = getRoomReps(state, r.room.id);
               return `
                 <div class="room-cute-card ${isLeader ? 'is-leader' : ''}" data-open-room="${r.room.id}">
-                  ${isLeader ? '<span class="badge-soft badge-coral" style="position:absolute;top:8px;right:8px;font-size:0.68rem;padding:2px 7px;">🏆 อันดับ 1</span>' : ''}
+                  ${isLeader ? '<span class="badge-soft badge-coral" style="position:absolute;top:8px;right:8px;font-size:0.68rem;padding:2px 7px;">👑 นำอยู่</span>' : ''}
                   ${!unlocked ? '<span style="position:absolute;top:8px;left:8px;font-size:0.85rem;" title="ล็อกห้อง (ขออนุญาตแอดมิน)">🔒</span>' : ''}
                   <div style="margin-top:4px;">${renderRoomStudentAvatarSvg(r.room.id, 78)}</div>
                   <strong style="font-family:var(--font-display);color:var(--navy);font-size:1.05rem;">ห้อง ${r.room.code}</strong>
@@ -1706,7 +1691,7 @@ function renderHome() {
                     <div class="leaderboard-bar-fill" style="width:${widthPct}%;"></div>
                   </div>
                   <div style="display:flex;justify-content:space-between;width:100%;font-size:0.78rem;font-weight:700;">
-                    <span style="color:var(--coral);">สมาชิก ${r.totalProfiles} คน</span>
+                    <span style="color:var(--coral);">มา ${r.verifiedCount} คน</span>
                     <span style="color:var(--green);">ไปงาน ${r.going}</span>
                   </div>
                 </div>
