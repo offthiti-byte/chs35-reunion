@@ -24,6 +24,7 @@ function paint() {
   const b = document.getElementById('musicBtn');
   if (!b) return;
   b.textContent = wanted() ? '🎵' : '🔇';
+  b.style.background = wanted() ? '#FFC93C' : 'rgba(255,255,255,.14)';
   b.setAttribute('aria-pressed', String(wanted()));
   b.setAttribute('aria-label', wanted() ? 'เพลงประกอบเปิดอยู่ แตะเพื่อปิด' : 'เพลงประกอบปิดอยู่ แตะเพื่อเปิด');
   b.title = b.getAttribute('aria-label');
