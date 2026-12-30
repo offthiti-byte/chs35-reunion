@@ -98,6 +98,12 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 // Core Helpers
 // ============================================================================
 
+// ขนาดรูปเพื่อนกำหนดไว้ในหน้าเลย เครื่องที่ยังค้าง styles.css เก่ารูปจะได้ไม่ขยายล้นจอ
+const WHOLE_PHOTO_STYLE = 'width:100%;height:100%;object-fit:contain;';
+function memberThumbStyle(width, height) {
+  return `width:${width}px;height:${height}px;box-sizing:border-box;flex-shrink:0;overflow:hidden;`;
+}
+
 function esc(str) {
   return String(str ?? '')
     .replace(/&/g, '&amp;')
@@ -772,18 +778,59 @@ function renderPendingBar() {
   }
   if (links.length) {
     show('⏳ ลงทะเบียนแล้ว รอกรรมการยืนยัน เมื่อยืนยันแล้วจะเห็นแชท เบอร์เพื่อน และโหวตได้ค่ะ <button type="button" class="btn btn-line btn-sm" id="notifyBtn">💬 แจ้งกรรมการใน LINE</button>');
-    return on('notifyBtn', openNotifyModal);
+    return on('notifyBtn', () => openNotifyModal());
   }
   show('👋 ยังไม่ได้บอกว่าคุณเป็นใคร <button type="button" class="btn btn-primary btn-sm" id="whoAmIBtn">แตะเพื่อลงทะเบียนหรือเลือกชื่อ</button>');
   on('whoAmIBtn', openIdentityModal);
 }
 
+// คำทักทายหลังลงทะเบียน ตอนนี้เป็นเสียงสังเคราะห์ ถ้าประธานอัดเสียงเอง ให้วางไฟล์ใหม่ทับที่เดิม
+const GREETING_AUDIO = './public/audio/greeting.mp3';
+const SILENT_AUDIO = 'data:audio/wav;base64,UklGRiUAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQEAAACA';
+let greetingAudio = null;
+
+/** ต้องเรียกตอนเพื่อนแตะปุ่ม เพราะ iPhone ไม่ยอมให้เล่นเสียงหลังรอเซิร์ฟเวอร์ ถ้าไม่ได้เริ่มจากการแตะ */
+function unlockGreeting() {
+  greetingAudio = new Audio(SILENT_AUDIO);
+  greetingAudio.play().catch(() => {});
+}
+
+const greetingCard = () => `
+  <div id="greetingCard" style="text-align:center;padding:16px;margin-bottom:14px;border-radius:16px;background:#FFF1F1;border:2px solid var(--coral);">
+    <div style="font-size:1.35rem;font-weight:700;color:var(--navy);">“สวัสดีเพื่อน คิดถึงแกนะ” ❤️</div>
+    <div style="margin:4px 0 10px;">💌 ข้อความจากประธานอ๊อฟ</div>
+    <button type="button" class="btn btn-primary" id="greetingPlay">🔊 แตะฟังคำทักทาย</button>
+  </div>`;
+
+/** เล่นทันทีหนึ่งครั้ง แล้วให้แตะฟังซ้ำได้ ถ้าไม่มีไฟล์เสียงจะเหลือแค่ข้อความ */
+function startGreeting() {
+  const btn = document.getElementById('greetingPlay');
+  if (!btn || !greetingAudio) return;
+  const audio = greetingAudio;
+  audio.onerror = () => btn.remove();
+  audio.onplaying = () => (btn.textContent = '🔊 กำลังเล่น...');
+  audio.onended = () => (btn.textContent = '🔊 ฟังอีกครั้ง');
+  btn.onclick = () => {
+    audio.currentTime = 0;
+    audio.play().catch(() => {});
+  };
+  audio.src = GREETING_AUDIO;
+  audio.play().catch(() => {});
+}
+
+function openGreetingModal() {
+  openModal(`${greetingCard()}<button type="button" class="btn btn-outline" id="greetingClose" style="width:100%;">เข้าไปดูเพื่อนๆ</button>`);
+  document.getElementById('greetingClose').onclick = closeModal;
+  startGreeting();
+}
+
 /** แอพส่ง LINE เองไม่ได้ จึงเตรียมข้อความให้เพื่อนส่งเข้ากลุ่มห้อง */
-function openNotifyModal() {
+function openNotifyModal({ greet = false } = {}) {
   const me = getActiveProfile(state);
   const room = Number(me.roomId) ? `ห้อง ${getRoomCode(state, me.roomId)}` : 'จำห้องไม่ได้';
   const text = `🙋 ${me.nickname} (${me.maidenName}) ${room} ลงทะเบียนแอพ ฉ.ส. 35 แล้วค่ะ\nรบกวนกรรมการเปิดแอพ กดเมนู “จัดการ” แล้วยืนยันให้ด้วยนะคะ\n${location.origin}${location.pathname}`;
   openModal(`
+    ${greet ? greetingCard() : ''}
     <h3>✅ ลงทะเบียนแล้ว เหลือรอกรรมการยืนยัน</h3>
     <p>ส่งข้อความนี้ในกลุ่ม LINE ห้อง กรรมการจะได้รู้ว่าคุณรออยู่ค่ะ</p>
     <div id="notifyText" style="white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border-radius:12px;background:var(--cream);">${esc(text)}</div>
@@ -795,6 +842,7 @@ function openNotifyModal() {
   `);
   document.getElementById('notifyCopy').onclick = () => copyText(text, 'คัดลอกแล้ว นำไปวางในกลุ่ม LINE ห้องได้เลย');
   document.getElementById('notifyClose').onclick = closeModal;
+  if (greet) startGreeting();
 }
 
 function openGate(kind = '', note = '') {
@@ -1186,8 +1234,8 @@ function renderHome() {
           <article class="card card-warm" style="scroll-snap-align:start;flex:0 0 290px;margin:0;display:flex;flex-direction:column;justify-content:space-between;border-top:4px solid var(--coral);">
             <div>
               <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
-                <div class="member-thumb member-thumb-feeling" style="background:${p.photoNowUrl ? '#EAF0FB' : p.avatarTone || '#123370'};">
-                  ${p.photoNowUrl ? `<img src="${p.photoNowUrl}" alt="${esc(p.nickname)}" />` : esc((p.nickname || '?').slice(0, 2))}
+                <div class="member-thumb member-thumb-feeling" style="${memberThumbStyle(66, 88)}background:${p.photoNowUrl ? '#EAF0FB' : p.avatarTone || '#123370'};">
+                  ${p.photoNowUrl ? `<img src="${p.photoNowUrl}" alt="${esc(p.nickname)}" style="${WHOLE_PHOTO_STYLE}" />` : esc((p.nickname || '?').slice(0, 2))}
                 </div>
                 <div>
                   <strong style="color:var(--navy);font-family:var(--font-display);font-size:1rem;">“${esc(p.nickname)}”</strong>
@@ -1892,10 +1940,10 @@ function renderYearbook() {
               .map(
                 (m) => `
               <button type="button" class="story-ring-item" data-zoom-member="${m.id}" title="ดูภาพของ ${esc(m.nickname)}">
-                <div class="member-thumb member-thumb-strip" style="background:${m.photoNowUrl ? '#EAF0FB' : m.avatarTone || '#123370'};">
+                <div class="member-thumb member-thumb-strip" style="${memberThumbStyle(96, 128)}background:${m.photoNowUrl ? '#EAF0FB' : m.avatarTone || '#123370'};">
                   ${
                     m.photoNowUrl
-                      ? `<img src="${m.photoNowUrl}" alt="${esc(m.nickname)}" />`
+                      ? `<img src="${m.photoNowUrl}" alt="${esc(m.nickname)}" style="${WHOLE_PHOTO_STYLE}" />`
                       : `<span>${esc((m.nickname || '?').slice(0, 2))}</span>`
                   }
                 </div>
@@ -2141,7 +2189,7 @@ function bindYearbookEvents() {
             <div style="font-size:0.82rem;font-weight:700;color:var(--navy);margin-bottom:8px;">📸 ภาพปัจจุบัน</div>
             ${
               m.photoNowUrl
-                ? `<img src="${m.photoNowUrl}" alt="${esc(m.nickname)}" class="member-photo-full" />`
+                ? `<img src="${m.photoNowUrl}" alt="${esc(m.nickname)}" class="member-photo-full" style="display:block;max-width:100%;max-height:60vh;margin:0 auto;" />`
                 : `<div class="yb-avatar-circle" style="background:${m.avatarTone || '#123370'};margin:24px auto;width:96px;height:96px;font-size:2rem;">${esc((m.nickname || '?').slice(0, 2))}</div><div style="font-size:0.82rem;color:var(--ink-muted);">ยังไม่ได้อัปโหลดภาพปัจจุบัน</div>`
             }
           </div>
@@ -2149,7 +2197,7 @@ function bindYearbookEvents() {
             <div style="font-size:0.82rem;font-weight:700;color:var(--coral);margin-bottom:8px;">🎞️ ภาพวันวาน ม.6 ปี 2535</div>
             ${
               m.photoThenUrl
-                ? `<img src="${m.photoThenUrl}" alt="${esc(m.nickname)} 2535" class="member-photo-full" />`
+                ? `<img src="${m.photoThenUrl}" alt="${esc(m.nickname)} 2535" class="member-photo-full" style="display:block;max-width:100%;max-height:60vh;margin:0 auto;" />`
                 : `<div class="yb-avatar-circle" style="background:#D62828;margin:24px auto;width:96px;height:96px;font-size:1.5rem;">2535</div><div style="font-size:0.82rem;color:var(--ink-muted);">ฉายา: ${esc(m.schoolAlias || 'เพื่อนรุ่น 35')}</div>`
             }
           </div>
@@ -4527,6 +4575,7 @@ function openOnboardingModal() {
 
   document.getElementById('onboardingForm').onsubmit = async (e) => {
     e.preventDefault();
+    unlockGreeting();
     const roomId = forgotRoom ? 0 : Number(roomSel.value);
     const occ = document.getElementById('obOcc').value.trim();
     const isMedical = /แพทย์|หมอ|พยาบาล|เภสัช/.test(occ);
@@ -4566,11 +4615,13 @@ function openOnboardingModal() {
       if (isCommittee() || isRoomRep()) await bindOwnProfile(newId);
       else {
         render();
-        return openNotifyModal();
+        celebrateBlossoms();
+        return openNotifyModal({ greet: true });
       }
     }
     selectedRoomFilter = forgotRoom ? 'all' : roomId;
     setTab('yearbook');
+    openGreetingModal();
     celebrateBlossoms();
     showToast(
       forgotRoom
