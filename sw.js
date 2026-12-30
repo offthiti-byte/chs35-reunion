@@ -1,4 +1,4 @@
-const CACHE_NAME = 'chs35-pwa-v7';
+const CACHE_NAME = 'chs35-pwa-v10';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -39,7 +39,8 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(
-    fetch(event.request)
+    // ถามเซิร์ฟเวอร์ทุกครั้งว่ามีไฟล์ใหม่ไหม เครื่องที่เคยเปิดจะได้ไม่ค้างเวอร์ชันเก่า
+    (event.request.mode === 'navigate' ? fetch(event.request) : fetch(event.request, { cache: 'no-cache' }))
       .then((res) => {
         if (res && res.status === 200) {
           const clone = res.clone();

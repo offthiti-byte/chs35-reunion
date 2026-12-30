@@ -719,12 +719,50 @@ button, input, select, textarea {
   background: linear-gradient(135deg, #F6ECD9 0%, #EAD8B5 100%);
 }
 
+/* การ์ดที่มีรูป: กรอบสูงขึ้น รูปแสดงครบทั้งใบ ไม่ถูกตัด และเว้นที่ด้านล่างให้ป้าย */
+.yb-photo-stage.has-photo .yb-photo-flipper {
+  height: 340px;
+}
+
 .yb-photo-face img {
   position: absolute;
-  inset: 0;
+  top: 8px;
+  left: 8px;
+  width: calc(100% - 16px);
+  height: calc(100% - 56px);
+  object-fit: contain;
+}
+
+/* รูปเล็กในแถบรวมเพื่อนและการ์ดความรู้สึก: กรอบแนวตั้ง เห็นรูปครบทั้งใบ */
+.member-thumb {
+  flex-shrink: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #FFFFFF;
+  font-family: var(--font-display);
+  font-weight: 700;
+  border: 3px solid #7C3AED;
+  border-radius: 14px;
+}
+
+.member-thumb-strip { width: 96px; height: 128px; font-size: 1.3rem; box-shadow: 0 6px 16px rgba(109, 40, 217, 0.22); }
+.member-thumb-feeling { width: 66px; height: 88px; border-color: var(--coral); }
+
+.member-thumb img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+}
+
+/* หน้าต่างดูภาพใหญ่: เห็นรูปครบทั้งใบตามสัดส่วนจริง */
+.member-photo-full {
+  display: block;
+  max-width: 100%;
+  max-height: 60vh;
+  margin: 0 auto;
+  border-radius: 12px;
 }
 
 .yb-photo-tag {
