@@ -22,8 +22,14 @@ import {
   INITIAL_RALLIES,
   INITIAL_MEETINGS
 } from './data.js';
+import { diff, apply, sanitize } from './sync.js';
 
-const STORAGE_KEY = 'chs35_app_state_v9';
+// ?demo=1 ใช้ข้อมูลสมมติล้วน ไม่อ่านและไม่เขียนข้อมูลเพื่อนจริง (ใช้กับคลิปสาธิต)
+export const IS_DEMO = typeof location !== 'undefined' && new URLSearchParams(location.search).has('demo');
+
+const STORAGE_KEY = 'chs35_app_state_v10';
+const ACCESS_KEY = 'chs35_access_v1';
+const PENDING_KEY = 'chs35_pending_v1';
 const CLOUD_CFG_KEY = 'chs35_cloud_config_v1';
 
 // Pre-connected FREE Supabase Cloud Project for CHS 35 (Singapore region)
@@ -79,18 +85,28 @@ export function createDefaultState() {
   };
 }
 
+function blankState() {
+  const s = createDefaultState();
+  for (const k of Object.keys(s)) if (Array.isArray(s[k]) && !['rooms', 'events'].includes(k)) s[k] = [];
+  s.activeProfileId = '';
+  s.globalBroadcast = { ...s.globalBroadcast, isActive: false };
+  return tidy(s);
+}
+
 export function loadState() {
+  if (IS_DEMO) return tidy(createDefaultState());
   try {
+    localStorage.removeItem('chs35_app_state_v9'); // เวอร์ชันเก่าให้ทุกเครื่องเป็นประธานรุ่น
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return createDefaultState();
+    if (!raw) return blankState();
     const parsed = JSON.parse(raw);
-    const defaults = createDefaultState();
-    const merged = { ...defaults, ...parsed };
+    const defaults = blankState();
+    const merged = tidy({ ...defaults, ...parsed });
     // Auto-prune old chats beyond chatRetentionDays (default 90 days / 3 months) to keep storage tiny!
     pruneOldChats(merged, false);
     return merged;
   } catch {
-    return createDefaultState();
+    return blankState();
   }
 }
 
@@ -119,6 +135,7 @@ export function pruneOldChats(state, forceAll = false) {
 }
 
 export function saveState(state) {
+  if (IS_DEMO) return;
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch (err) {
@@ -127,8 +144,7 @@ export function saveState(state) {
 }
 
 export function resetDemoState() {
-  localStorage.removeItem(STORAGE_KEY);
-  return createDefaultState();
+  return tidy(createDefaultState());
 }
 
 export function loadCloudConfig() {
@@ -148,84 +164,193 @@ export function saveCloudConfig(cfg) {
   localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify(cfg));
 }
 
-/**
- * Sync shared class state with real Supabase Cloud (`chs35_live_state`)
- * so classmates across all 12 rooms share live data on any phone without local bloat!
- */
-export async function pullStateFromCloud() {
-  const cfg = loadCloudConfig();
-  if (!cfg.supabaseUrl || !cfg.supabaseAnonKey) return null;
+// ============================================================================
+// รหัสเข้าใช้งาน + ซิงก์ผ่านฟังก์ชันที่ตรวจสิทธิ์บนเซิร์ฟเวอร์ (supabase/security_lockdown.sql)
+// ============================================================================
+
+const read = (key) => {
   try {
-    const res = await fetch(`${cfg.supabaseUrl}/rest/v1/chs35_live_state?id=eq.main&select=payload,updated_at`, {
-      headers: {
-        apikey: cfg.supabaseAnonKey,
-        Authorization: `Bearer ${cfg.supabaseAnonKey}`
-      }
-    });
-    if (!res.ok) return null;
-    const rows = await res.json();
-    if (Array.isArray(rows) && rows[0]?.payload && Object.keys(rows[0].payload).length > 0) {
-      return rows[0].payload;
-    }
-    return null;
+    return JSON.parse(localStorage.getItem(key) || 'null');
   } catch {
     return null;
   }
+};
+const write = (key, value) => {
+  try {
+    if (value) localStorage.setItem(key, JSON.stringify(value));
+    else localStorage.removeItem(key);
+  } catch {}
+};
+
+/** code = รหัสที่กรอก, role = 'member' | 'committee', mine = ชื่อที่ผูกกับเครื่องนี้, claims = คำขอรอกรรมการยืนยัน */
+export const access = {
+  code: '', role: '', device: '', mine: [], claims: [],
+  ...(IS_DEMO ? {} : read(ACCESS_KEY) || {})
+};
+if (!access.device && !IS_DEMO) {
+  access.device = Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export function signOutDevice() {
+  [ACCESS_KEY, STORAGE_KEY, PENDING_KEY].forEach((k) => localStorage.removeItem(k));
+}
+
+// เลขบัญชีตัวอย่างที่ติดมากับโค้ด ห้ามแสดงหรือสร้าง QR เพราะอาจเป็นบัญชีของคนอื่น
+const SAMPLE_ACCOUNTS = new Set(['0812345678', '6010885352', '0852218890', '0453772198']);
+const isSample = (x) => SAMPLE_ACCOUNTS.has(String(x || '').replace(/\D/g, ''));
+
+function tidy(raw) {
+  const s = sanitize(raw);
+  for (const ev of s.events || []) {
+    if (isSample(ev.promptpayId)) ev.promptpayId = '';
+    if (isSample(ev.bankAccountNo)) ev.bankAccountNo = '';
+  }
+  for (const key of ['announcements', 'trips', 'rallies']) {
+    for (const x of s[key] || []) {
+      if (x.paymentInfo && (isSample(x.paymentInfo.promptpayId) || isSample(x.paymentInfo.accountNo))) x.paymentInfo = null;
+    }
+  }
+  return s;
+}
+
+const LOCAL_ONLY = ['activeProfileId', 'activeEventId', 'fontScale', 'theme', 'customAccent', 'lastPrunedAt'];
+const sharedOf = (state) => {
+  const s = clone(state);
+  LOCAL_ONLY.forEach((k) => delete s[k]);
+  return s;
+};
+
+let base = null; // ข้อมูลล่าสุดที่ได้จากเซิร์ฟเวอร์ ถ้ายังไม่เคยโหลดสำเร็จจะไม่มีการเขียนขึ้นไปเด็ดขาด
+let getState = () => null;
+let onRemote = () => {};
+let onSyncError = () => {};
+export function connectSync(handlers) {
+  ({ getState, onRemote, onSyncError } = handlers);
+}
+
+async function rpc(name, body) {
+  const cfg = loadCloudConfig();
+  const res = await fetch(`${cfg.supabaseUrl}/rest/v1/rpc/${name}`, {
+    method: 'POST',
+    headers: { apikey: cfg.supabaseAnonKey, Authorization: `Bearer ${cfg.supabaseAnonKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ p_code: access.code, p_device: access.device, ...body })
+  });
+  if (!res.ok) throw new Error(`server ${res.status}`);
+  const out = await res.json();
+  if (!out?.ok) {
+    const err = new Error(out?.error || 'code');
+    err.denied = true;
+    throw err;
+  }
+  return out;
+}
+
+function accept(out, unsent = null) {
+  Object.assign(access, { role: out.role, mine: out.mine || [], claims: out.claims || [] });
+  write(ACCESS_KEY, { code: access.code, role: access.role, device: access.device, mine: access.mine });
+  const remote = tidy(out.payload || {});
+  base = sharedOf({ ...blankState(), ...remote });
+  // ฐานข้อมูลว่าง: ให้กรรมการเป็นผู้ส่งโครงห้องและงานเริ่มต้นขึ้นไป
+  if (!remote.rooms?.length) base = { ...base, rooms: [], events: [] };
+  const seed = remote.rooms?.length ? base : { ...base, rooms: blankState().rooms, events: blankState().events };
+  onRemote(clone(unsent ? apply(seed, unsent) : seed));
+}
+
+let queue = Promise.resolve();
+const enqueue = (job) => (queue = queue.then(job, job));
+
+async function flush() {
+  if (!base) return;
+  const sent = sharedOf(getState());
+  const patch = diff(base, sent);
+  if (!patch) return write(PENDING_KEY, null);
+  write(PENDING_KEY, patch);
+  const out = await rpc('chs35_push', { p_patch: patch });
+  write(PENDING_KEY, null);
+  accept(out, diff(sent, sharedOf(getState())));
+}
+
+const report = (err) => {
+  onSyncError(err);
+  return false;
+};
+
+/** โหลดข้อมูลล่าสุด โดยส่งงานที่ค้างอยู่ก่อน */
+export function pullStateFromCloud() {
+  if (IS_DEMO || !access.code) return Promise.resolve(false);
+  return enqueue(async () => {
+    clearTimeout(cloudSyncTimer);
+    if (base) await flush();
+    const pending = base ? null : read(PENDING_KEY);
+    accept(await rpc('chs35_pull', {}), pending);
+    if (pending) await flush();
+    return true;
+  }).catch(report);
 }
 
 let cloudSyncTimer = null;
-export function pushStateToCloud(state) {
-  const cfg = loadCloudConfig();
-  if (!cfg.supabaseUrl || !cfg.supabaseAnonKey) return;
-  if (cloudSyncTimer) clearTimeout(cloudSyncTimer);
-  cloudSyncTimer = setTimeout(async () => {
-    try {
-      // Share collective class data; keep local UI preferences (activeProfileId, fontScale, theme) per device!
-      const shared = { ...state };
-      delete shared.activeProfileId;
-      delete shared.fontScale;
-      delete shared.theme;
-      delete shared.customAccent;
-      await fetch(`${cfg.supabaseUrl}/rest/v1/chs35_live_state`, {
-        method: 'POST',
-        headers: {
-          apikey: cfg.supabaseAnonKey,
-          Authorization: `Bearer ${cfg.supabaseAnonKey}`,
-          'Content-Type': 'application/json',
-          Prefer: 'resolution=merge-duplicates'
-        },
-        body: JSON.stringify({
-          id: 'main',
-          payload: shared,
-          updated_at: new Date().toISOString()
-        })
-      });
-    } catch {
-      // Offline fallback remains saved safely in LocalStorage
-    }
-  }, 550);
+export function pushStateToCloud() {
+  if (IS_DEMO || !access.code || !base) return;
+  clearTimeout(cloudSyncTimer);
+  cloudSyncTimer = setTimeout(() => enqueue(flush).catch(report), 550);
 }
+export function pushNow() {
+  clearTimeout(cloudSyncTimer);
+  return enqueue(async () => {
+    await flush();
+    return true;
+  }).catch(report);
+}
+
+export async function enterCode(code) {
+  const before = access.code;
+  access.code = code.trim();
+  try {
+    const out = await rpc('chs35_pull', {});
+    base = null;
+    accept(out);
+  } catch (err) {
+    access.code = before;
+    throw err;
+  }
+}
+export const claimProfile = (id) => enqueue(async () => accept(await rpc('chs35_claim', { p_profile: id })));
+export const decideClaim = (key, id, ok) =>
+  enqueue(async () => {
+    await flush();
+    accept(await rpc('chs35_decide', { p_key: key, p_profile: id, p_ok: ok }));
+  });
 
 // ============================================================================
 // RBAC & Query Helpers
 // ============================================================================
 
 export function getActiveProfile(state) {
-  return state.profiles.find((p) => p.id === state.activeProfileId) || state.profiles[0];
+  return (
+    state.profiles.find((p) => p.id === state.activeProfileId) || {
+      id: 'guest', roomId: 0, nickname: isCommittee() ? 'กรรมการรุ่น' : 'เพื่อนใหม่', maidenName: '', currentName: '',
+      role: 'alumni', isVerified: false, friendshipNotes: []
+    }
+  );
 }
 
 export function getActiveEvent(state) {
   return state.events.find((e) => e.id === state.activeEventId) || state.events[0];
 }
 
+/** สิทธิ์กรรมการมาจากรหัสที่เซิร์ฟเวอร์ตรวจแล้ว ไม่ใช่จากชื่อที่เลือกในเครื่อง */
+export function isCommittee() {
+  return !IS_DEMO && access.role === 'committee';
+}
+
 export function isPresident(profile) {
-  return profile?.role === 'president';
+  return IS_DEMO ? profile?.role === 'president' : isCommittee();
 }
 
 export function canManageRoom(profile, roomId) {
   if (!profile) return false;
-  if (profile.role === 'president') return true;
-  return profile.role === 'room_rep' && Number(profile.roomId) === Number(roomId);
+  if (isPresident(profile)) return true;
+  return IS_DEMO && profile.role === 'room_rep' && Number(profile.roomId) === Number(roomId);
 }
 
 /**
@@ -237,7 +362,7 @@ export function canManageRoom(profile, roomId) {
  */
 export function canAccessRoom(state, profile, roomId) {
   if (!profile) return false;
-  if (profile.role === 'president') return true;
+  if (isPresident(profile)) return true;
   if (Number(profile.roomId) === Number(roomId)) return true;
   return (state.roomAccessRequests || []).some(
     (req) => req.profileId === profile.id && Number(req.targetRoomId) === Number(roomId) && req.status === 'approved'
@@ -498,7 +623,7 @@ export function exportReportCsv(state, roomFilter = 'all') {
 
   const csvContent =
     '\uFEFF' +
-    rows.map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
+    rows.map((r) => r.map((c) => `"${String(c ?? '').replace(/^(?=[=+@\t\r]|-.)/, "'").replace(/"/g, '""')}"`).join(',')).join('\r\n');
 
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);

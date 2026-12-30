@@ -22,6 +22,15 @@ import {
   saveCloudConfig,
   pullStateFromCloud,
   pushStateToCloud,
+  pushNow,
+  IS_DEMO,
+  access,
+  isCommittee,
+  connectSync,
+  enterCode,
+  claimProfile,
+  decideClaim,
+  signOutDevice,
   getActiveProfile,
   getActiveEvent,
   isPresident,
@@ -130,10 +139,23 @@ function renderPaymentAttachmentBox(payInfo, title = 'โอนเงิน ฉ.
           ${payInfo.accountNo ? `<button type="button" class="btn btn-navy btn-sm" data-copy-acct="${esc(payInfo.accountNo)}" style="min-height:36px;padding:4px 10px;">📋 คัดลอกเลขบัญชี</button>` : ''}
           ${payInfo.promptpayId ? `<button type="button" class="btn btn-outline btn-sm" data-dl-attach-qr="${esc(uid)}" data-qr-pp="${esc(payInfo.promptpayId)}" data-qr-name="${esc(payInfo.accountHolder || '')}" data-qr-bank="${esc(payInfo.bankName || '')}" data-qr-acct="${esc(payInfo.accountNo || '')}" data-qr-amt="${Number(payInfo.amount || 0)}" data-qr-title="${esc(title)}" style="min-height:36px;padding:4px 10px;">💾 บันทึก QR</button>` : ''}
         </div>
+        ${PAY_WARNING}
       </div>
     </div>
   `;
 }
+
+/** เฉพาะกรรมการแนบบัญชีรับเงินได้ (เซิร์ฟเวอร์ตัดออกซ้ำอีกชั้น) */
+function hidePaymentFields(acctInputId) {
+  if (IS_DEMO || isCommittee()) return;
+  const box = document.getElementById(acctInputId)?.closest('.form-grid.two-col')?.parentElement;
+  if (!box) return;
+  [...box.children].forEach((c) => (c.style.display = 'none'));
+  box.insertAdjacentHTML('beforeend', '<span>🛡️ เพื่อความปลอดภัย เฉพาะกรรมการรุ่นเท่านั้นที่แนบบัญชีรับเงินได้ กรุณาติดต่อกรรมการค่ะ</span>');
+}
+
+const PAY_WARNING =
+  '<div style="margin-top:10px;padding:10px 12px;border-radius:12px;background:#FFF3CD;color:#5F4500;font-size:0.92rem;font-weight:600;text-align:left;">🛡️ ก่อนโอน ตรวจชื่อบัญชีในแอปธนาคารให้ตรงกับที่ประกาศ ถ้ามีคนแจ้งเปลี่ยนบัญชีทางแชทหรือ LINE อย่าโอน ให้โทรถามกรรมการด้วยเบอร์ที่รู้จักก่อน</div>';
 
 function bindPaymentAttachmentButtons() {
   document.querySelectorAll('[data-copy-acct]').forEach((btn) => {
@@ -213,9 +235,12 @@ function syncHeaderLogo() {
   if (img) img.src = getLogoSrc();
 }
 
+// ในแอพจริง ตัวแทนห้องใช้รหัสกรรมการ ส่วนบทบาทตัวแทนห้องแบบสลับได้มีเฉพาะโหมดสาธิต
+const isRep = (me) => IS_DEMO && me?.role === 'room_rep';
+
 function persist() {
   saveState(state);
-  pushStateToCloud(state);
+  pushStateToCloud();
 }
 
 function showToast(msg) {
@@ -395,9 +420,11 @@ function updateHeaderRoleBadge() {
   const me = getActiveProfile(state);
   const btn = document.getElementById('roleSwitchBtn');
   if (!btn || !me) return;
-  if (me.role === 'president') {
+  if (me.id === 'guest' && !isCommittee()) {
+    btn.textContent = '👤 บัญชี';
+  } else if (isPresident(me)) {
     btn.textContent = `👑 ${me.nickname}`;
-  } else if (me.role === 'room_rep') {
+  } else if (isRep(me)) {
     btn.textContent = `🤝 ตัวแทน ${getRoomCode(state, me.roomId)}`;
   } else {
     btn.textContent = `🎓 ${me.nickname} (${getRoomCode(state, me.roomId)})`;
@@ -522,28 +549,7 @@ function setTab(tabName) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
   render();
 
-  // Pull latest shared class state from Supabase Cloud so all 12 rooms stay synced across phones!
-  pullStateFromCloud().then((remote) => {
-    if (remote && Array.isArray(remote.profiles) && remote.profiles.length > 0) {
-      state = {
-        ...state,
-        ...remote,
-        activeProfileId: state.activeProfileId,
-        fontScale: state.fontScale,
-        theme: state.theme,
-        customAccent: state.customAccent
-      };
-      pruneOldChats(state, false);
-      saveState(state);
-      applyTheme();
-      syncHeaderLogo();
-      updateHeaderRoleBadge();
-      render();
-    } else {
-      // Seed initial state to Cloud on first run
-      pushStateToCloud(state);
-    }
-  });
+  pullStateFromCloud();
 }
 
 // ============================================================================
@@ -602,6 +608,7 @@ function renderGlobalBroadcast() {
 // ============================================================================
 
 function openRoleSwitcherModal() {
+  if (!IS_DEMO) return openAccountModal();
   const me = getActiveProfile(state);
   const sampleAccounts = [
     state.profiles.find((p) => p.role === 'president'),
@@ -674,11 +681,161 @@ function openRoleSwitcherModal() {
 // TAB 1: HOME & CLASS EXECUTIVE DASHBOARD (12 Rooms Stats + Active Polls + PR)
 // ============================================================================
 
+// ============================================================================
+// รหัสเข้าแอพ การยืนยันตัวตน และการรับข้อมูลจากเซิร์ฟเวอร์
+// ============================================================================
+
+function adoptRemote(shared) {
+  const mine = access.mine.find((m) => m.approved) || access.mine[0];
+  const committeeId = isCommittee() && shared.profiles.some((p) => p.id === 'p-president') ? 'p-president' : '';
+  state = {
+    ...state,
+    ...shared,
+    activeProfileId: mine?.id || committeeId,
+    activeEventId: shared.events.some((e) => e.id === state.activeEventId) ? state.activeEventId : shared.events[0]?.id
+  };
+  pruneOldChats(state, false);
+  saveState(state);
+  updateHeaderRoleBadge();
+  // ไม่วาดหน้าใหม่ขณะเพื่อนกำลังพิมพ์
+  if (!document.activeElement?.closest?.('#appMain input, #appMain textarea')) render();
+  renderPendingBar();
+}
+
+function handleSyncError(err) {
+  if (err?.denied && err.message === 'code') return openGate('', 'รหัสถูกเปลี่ยนแล้ว กรุณาขอรหัสใหม่จากกลุ่ม LINE ห้องค่ะ');
+  showToast(err?.message === 'blocked' ? 'ใส่รหัสผิดหลายครั้ง กรุณารอ 15 นาทีค่ะ' : '⚠️ ยังส่งข้อมูลขึ้นระบบไม่ได้ ระบบจะลองใหม่เมื่อเปลี่ยนหน้า');
+}
+
+function renderPendingBar() {
+  const bar = document.getElementById('pendingBar');
+  if (!bar) return;
+  const approved = access.mine.some((m) => m.approved);
+  bar.style.display = IS_DEMO || !access.code || isCommittee() || approved ? 'none' : 'block';
+  bar.innerHTML = access.mine.length
+    ? '⏳ รอกรรมการยืนยันตัวตนของคุณ เมื่อยืนยันแล้วจะเห็นแชท เบอร์เพื่อน และโหวตได้ค่ะ'
+    : '👋 ยังไม่ได้บอกว่าคุณเป็นใคร <button type="button" class="btn btn-primary btn-sm" id="whoAmIBtn">แตะเพื่อลงทะเบียนหรือเลือกชื่อ</button>';
+  const btn = document.getElementById('whoAmIBtn');
+  if (btn) btn.onclick = openIdentityModal;
+}
+
+function openGate(kind = '', note = '') {
+  const root = document.getElementById('gateRoot');
+  const committee = kind === 'committee';
+  root.innerHTML = `
+    <div style="position:fixed;inset:0;z-index:9000;background:linear-gradient(160deg,#123370,#1E4A99);display:flex;align-items:center;justify-content:center;padding:18px;overflow:auto;">
+      <form id="gateForm" class="card" style="max-width:420px;width:100%;text-align:center;margin:0;">
+        <img src="./public/images/chslogo.png" alt="" style="width:76px;height:76px;border-radius:50%;margin:0 auto 8px;" />
+        <h2>${committee ? '👑 สำหรับกรรมการรุ่น' : 'บ้านกลาง ฉ.ส. 35'}</h2>
+        <p style="font-size:1.02rem;">${committee ? 'ใส่รหัสกรรมการ ห้ามส่งต่อให้ใคร' : 'ใส่รหัสรุ่นที่ส่งไว้ในกลุ่ม LINE ห้องของคุณ'}</p>
+        <label for="gateCode" style="font-weight:700;">${committee ? 'รหัสกรรมการ' : 'รหัสรุ่น'}</label>
+        <input id="gateCode" class="input" type="${committee ? 'password' : 'text'}" autocomplete="off" autocapitalize="none" spellcheck="false" required style="text-align:center;font-size:1.3rem;margin:6px 0 10px;" />
+        <div id="gateMsg" role="alert" style="color:#B3261E;font-weight:600;min-height:1.6em;">${esc(note)}</div>
+        <button class="btn btn-primary" style="width:100%;">เข้าแอพ</button>
+        ${committee ? '<button type="button" id="gateCancel" class="btn btn-outline" style="width:100%;margin-top:8px;">ยกเลิก</button>' : ''}
+        <p style="font-size:0.9rem;color:var(--ink-muted);margin:14px 0 0;">🛡️ แอพนี้ไม่เคยขอรหัส OTP รหัสธนาคาร หรือเลขบัตรประชาชน</p>
+      </form>
+    </div>`;
+  const cancel = document.getElementById('gateCancel');
+  if (cancel) cancel.onclick = () => (root.innerHTML = '');
+  document.getElementById('gateForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const msg = document.getElementById('gateMsg');
+    msg.textContent = 'กำลังตรวจรหัส...';
+    try {
+      await enterCode(document.getElementById('gateCode').value);
+      root.innerHTML = '';
+      render();
+      if (!isCommittee() && !access.mine.length) openIdentityModal();
+    } catch (err) {
+      msg.textContent = !err.denied
+        ? 'เชื่อมต่อระบบไม่ได้ กรุณาลองใหม่หรือแจ้งกรรมการค่ะ'
+        : err.message === 'blocked'
+        ? 'ใส่รหัสผิดหลายครั้ง กรุณารอ 15 นาทีค่ะ'
+        : 'รหัสไม่ถูกต้อง ลองดูในกลุ่ม LINE ห้องอีกครั้งค่ะ';
+    }
+  };
+}
+
+function openIdentityModal() {
+  const rooms = state.rooms.map((r) => `<option value="${r.id}">${esc(r.code)}</option>`).join('');
+  openModal(`
+    <h3>👋 คุณคือเพื่อนคนไหนคะ?</h3>
+    <button type="button" class="btn btn-primary" id="idNewBtn" style="width:100%;margin:12px 0 18px;">ลงทะเบียนครั้งแรก</button>
+    <p><strong>เคยมีชื่อในแอพแล้ว</strong> เลือกห้องและแตะชื่อตัวเอง กรรมการจะยืนยันให้ค่ะ</p>
+    <select class="input" id="idRoom">${rooms}</select>
+    <div id="idList" style="display:flex;flex-direction:column;gap:8px;margin-top:10px;max-height:300px;overflow:auto;"></div>
+  `);
+  document.getElementById('idNewBtn').onclick = openOnboardingModal;
+  const sel = document.getElementById('idRoom');
+  const list = document.getElementById('idList');
+  const show = () => {
+    const found = state.profiles.filter((p) => String(p.roomId) === sel.value && p.isVerified && p.role !== 'president');
+    list.innerHTML = found.length
+      ? found.map((p) => `<button type="button" class="btn btn-outline" data-claim="${p.id}">${esc(p.nickname)} — ${esc(p.maidenName)}</button>`).join('')
+      : '<p>ยังไม่มีรายชื่อในห้องนี้</p>';
+    list.querySelectorAll('[data-claim]').forEach((b) => {
+      b.onclick = async () => {
+        b.disabled = true;
+        try {
+          await claimProfile(b.dataset.claim);
+          closeModal();
+          showToast('ส่งคำขอแล้ว รอกรรมการยืนยันนะคะ');
+        } catch (err) {
+          b.disabled = false;
+          handleSyncError(err);
+        }
+      };
+    });
+  };
+  sel.onchange = show;
+  show();
+}
+
+/** กรรมการผูกชื่อตัวเองกับเครื่องนี้ได้ทันที */
+async function bindOwnProfile(id) {
+  try {
+    await claimProfile(id);
+    const mine = access.claims.filter((c) => c.profileId === id);
+    if (mine.length === 1) await decideClaim(mine[0].key, id, true);
+  } catch (err) {
+    handleSyncError(err);
+  }
+}
+
+function openAccountModal() {
+  const me = getActiveProfile(state);
+  openModal(`
+    <h3>👤 เครื่องนี้ใช้งานในชื่อ</h3>
+    <p style="font-size:1.1rem;"><strong>${esc(me.nickname)}</strong> ${isCommittee() ? '• 👑 กรรมการ' : ''}</p>
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      ${access.mine.length ? '' : '<button type="button" class="btn btn-primary" id="acWho">ลงทะเบียนหรือเลือกชื่อของฉัน</button>'}
+      ${isCommittee() ? '' : '<button type="button" class="btn btn-navy" id="acCommittee">👑 ใส่รหัสกรรมการ</button>'}
+      <button type="button" class="btn btn-outline" id="acOut">🚪 ออกจากเครื่องนี้ (ลบข้อมูลในเครื่อง)</button>
+      <button type="button" class="btn btn-outline" id="acClose">ปิด</button>
+    </div>
+  `);
+  const on = (id, fn) => {
+    const el = document.getElementById(id);
+    if (el) el.onclick = fn;
+  };
+  on('acWho', openIdentityModal);
+  on('acCommittee', () => {
+    closeModal();
+    openGate('committee');
+  });
+  on('acOut', () => {
+    signOutDevice();
+    location.reload();
+  });
+  on('acClose', closeModal);
+}
+
 function renderHome() {
   const me = getActiveProfile(state);
   const event = getActiveEvent(state);
   const dash = getClassDashboardStats(state);
-  const canSeeMoney = isPresident(me) || me.role === 'room_rep';
+  const canSeeMoney = isPresident(me) || isRep(me);
   const maxMembersInRoom = Math.max(1, ...dash.roomRows.map((r) => r.totalProfiles));
   const roomsWithLine = state.rooms.filter((r) => Boolean(r.lineGroupUrl)).length;
 
@@ -977,7 +1134,7 @@ function renderHome() {
       </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-bottom:20px;">
         ${(state.meetings || [])
-          .filter((mt) => mt.scope === 'all' || isPresident(me) || me.role === 'room_rep')
+          .filter((mt) => mt.scope === 'all' || isPresident(me) || isRep(me))
           .map((mt) => {
             const joined = (mt.attendeeIds || []).includes(me.id);
             const meetLineText = `📹 นัดประชุมออนไลน์ ฉ.ส. 35\n${mt.title}\n📅 ${mt.dateLabel}\n🔗 กดเข้า Google Meet: ${mt.meetUrl}\n\nวาระ:\n${mt.agenda}`;
@@ -1058,7 +1215,7 @@ function renderHome() {
         </div>
         <div class="btn-row">
           ${
-            isPresident(me) || me.isPrDelegate
+            isPresident(me) || (me.isPrDelegate && me.isVerified)
               ? '<button type="button" class="btn btn-primary btn-sm" id="homePostAnnBtn">📢 โพสต์ประกาศ / กิจกรรมโรงเรียน</button>'
               : ''
           }
@@ -1532,9 +1689,9 @@ function renderYearbook() {
                      (u) => `
                    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:#FFF;padding:10px 12px;border-radius:12px;border:1px solid var(--border);">
                      <div>
-                       <strong>${esc(u.nickname)}</strong> (${esc(u.maidenName)}) • 📞 ${esc(u.phone || '-')} • LINE: ${esc(u.lineId || '-')}
+                       <strong>${esc(u.nickname)}</strong> (${esc(u.maidenName)}) ${isPresident(me) ? `• 📞 ${esc(u.phone || '-')} • LINE: ${esc(u.lineId || '-')}` : ''}
                      </div>
-                     <div style="display:flex;gap:6px;align-items:center;">
+                     <div style="display:${isPresident(me) ? 'flex' : 'none'};gap:6px;align-items:center;">
                        <select class="input" data-assign-room-sel="${u.id}" style="min-height:36px;padding:4px 8px;width:110px;">
                          ${state.rooms.map((r) => `<option value="${r.id}">${r.code}</option>`).join('')}
                        </select>
@@ -2172,7 +2329,7 @@ function bindYearbookEvents() {
 
 function renderStoriesAndChat() {
   const me = getActiveProfile(state);
-  const canModerate = isPresident(me) || me.role === 'room_rep';
+  const canModerate = isPresident(me) || isRep(me);
 
   const visibleStories = state.stories.filter((s) => {
     if (storyRoomFilter === 'all') return true;
@@ -2573,6 +2730,7 @@ function bindStoriesEvents() {
         qa.answers.push({
           id: `ans-${Date.now()}`,
           authorName: `${me.nickname} (${getRoomCode(state, me.roomId)})`,
+          authorId: me.id,
           expertBadge: me.expertBadge || '',
           text,
           createdAt: 'เมื่อสักครู่'
@@ -2972,7 +3130,16 @@ function renderRsvpBody() {
     </div>
 
     ${
-      reg.rsvpStatus === 'going'
+      reg.rsvpStatus === 'going' && !event.promptpayId && !event.bankAccountNo && !event.customQrDataUrl
+        ? `
+      <div class="card card-warm" style="border:2px solid var(--coral);">
+        <div class="qr-frame" style="width:100%;max-width:none;text-align:center;">
+          <h3>⛔ ยังไม่เปิดรับโอน</h3>
+          <p>กรรมการยังไม่ได้ประกาศบัญชีกลางของรุ่น กรุณาอย่าโอนเงินให้ใคร แม้มีคนส่งเลขบัญชีมาทางแชทหรือ LINE</p>
+        </div>
+      </div>
+    `
+        : reg.rsvpStatus === 'going'
         ? `
       <div class="card">
         <h3 style="margin-bottom:6px;">2. โอนเงินเข้าบัญชีกลาง (QR โอนเงิน + ธนาคาร + ชื่อ-สกุล + เลขบัญชี)</h3>
@@ -2991,6 +3158,7 @@ function renderRsvpBody() {
               ${event.bankAccountNo ? `<button type="button" class="btn btn-primary btn-sm" id="copyBankAcctBtn">📋 คัดลอกเลขบัญชี</button>` : ''}
               <button type="button" class="btn btn-outline btn-sm" id="copyPpBtn">📋 คัดลอกพร้อมเพย์</button>
             </div>
+            ${PAY_WARNING}
           </div>
           <div>
             <h4 style="margin-bottom:8px;">3. แนบสลิปโอนเงิน (ย่อภาพอัตโนมัติ &lt;180KB)</h4>
@@ -3393,6 +3561,7 @@ function bindTravelBodyEvents() {
         </form>
       `);
       document.getElementById('cancelRlFormBtn').onclick = closeModal;
+    hidePaymentFields('rlAcct');
       document.getElementById('rlQrFile').onchange = async (e) => {
         const f = e.target.files?.[0];
         if (!f) return;
@@ -3515,6 +3684,7 @@ function bindTravelBodyEvents() {
       </form>
     `);
     document.getElementById('cancelNtBtn').onclick = closeModal;
+    hidePaymentFields('ntAcct');
     document.getElementById('ntQrFile').onchange = async (e) => {
       const f = e.target.files?.[0];
       if (!f) return;
@@ -3725,22 +3895,47 @@ function bindTravelBodyEvents() {
 // TAB 6: PRESIDENT SUPER ADMIN & 12-ROOM CO-REPS CONSOLE
 // ============================================================================
 
+function renderClaimsCard() {
+  if (!isCommittee()) return '';
+  const rows = access.claims
+    .map((c, i) => {
+      const p = state.profiles.find((x) => x.id === c.profileId);
+      if (!p) return '';
+      return `
+        <div style="padding:10px;border-radius:12px;background:var(--cream);margin-bottom:8px;">
+          <strong>${esc(p.nickname)}</strong> (${getRoomCode(state, p.roomId)}) ${esc(p.maidenName)}<br/>
+          <small>📞 ${esc(p.phone || '-')} • ${p.isVerified ? 'ขอใช้ชื่อนี้บนเครื่องใหม่' : 'สมัครใหม่'}</small>
+          <div class="btn-row" style="margin-top:8px;">
+            <button class="btn btn-green btn-sm" data-claim-ok="1" data-claim-idx="${i}">✅ ใช่เพื่อนเราจริง</button>
+            <button class="btn btn-outline btn-sm" data-claim-ok="0" data-claim-idx="${i}">❌ ไม่ใช่</button>
+          </div>
+        </div>`;
+    })
+    .join('');
+  return `
+    <div class="card" style="margin:0;border-color:var(--coral);">
+      <h3 style="margin-bottom:6px;">🪪 ยืนยันตัวตนเพื่อน (${access.claims.length})</h3>
+      <p style="font-size:0.88rem;">โทรหรือถามในกลุ่ม LINE ห้องก่อนกดยืนยัน คนที่ยังไม่ยืนยันจะไม่เห็นแชท เบอร์โทร และลิงก์กลุ่ม</p>
+      ${rows || '<p style="color:var(--green);margin:0;">ไม่มีคำขอค้าง ✓</p>'}
+    </div>`;
+}
+
 function renderAdmin() {
   const me = getActiveProfile(state);
   const event = getActiveEvent(state);
   const presidentMode = isPresident(me);
-  const isRep = me.role === 'room_rep';
+  const repMode = isRep(me);
   const cloudCfg = loadCloudConfig();
 
-  if (!presidentMode && !isRep) {
+  if (!presidentMode && !repMode) {
     return `
       <section class="view-section">
         <div class="card card-warm" style="text-align:center;padding:34px 20px;">
           <h2>🔒 พื้นที่สำหรับประธานรุ่นและตัวแทนห้อง 12 ห้อง</h2>
           <p style="color:var(--ink-muted);max-width:520px;margin:10px auto 18px;">
-            ขณะนี้คุณกำลังดูในมุมมอง <strong>เพื่อนร่วมรุ่น (${esc(me.nickname)})</strong> — กดปุ่มด้านล่างเพื่อสลับกลับเป็นโหมดประธานรุ่นได้ทันทีครับ
+            ขณะนี้คุณกำลังดูในมุมมอง <strong>เพื่อนร่วมรุ่น (${esc(me.nickname)})</strong> — ${IS_DEMO ? 'กดปุ่มด้านล่างเพื่อสลับ' : 'กรรมการกดปุ่มด้านล่างเพื่อใส่รหัสกรรมการ ไม่ต้องสลับ'}กลับเป็นโหมดประธานรุ่นได้ทันทีครับ
           </p>
-          <button class="btn btn-primary" id="adminSwitchRolePrompt">👑 สลับกลับเป็นโหมดประธานรุ่น</button>
+          <button class="btn btn-primary" id="adminSwitchRolePrompt">👑 ${IS_DEMO ? 'สลับกลับเป็นโหมดประธานรุ่น' : 'ใส่รหัสกรรมการ'}</button>
         </div>
       </section>
     `;
@@ -3811,6 +4006,7 @@ function renderAdmin() {
         `
             : ''
         }
+        ${renderClaimsCard()}
         <div class="card" style="margin:0;">
           <h3 style="margin-bottom:10px;">🛡️ เพื่อนใหม่รอยืนยันสิทธิ์ PDPA (${unverifiedList.length})</h3>
           ${
@@ -3841,6 +4037,8 @@ function renderAdmin() {
                           <strong style="color:var(--coral);">฿${Number(r.totalAmount).toLocaleString('th-TH')}</strong>
                         </div>
                         <div style="font-size:0.82rem;color:var(--ink-muted);margin-bottom:8px;">ผู้ติดตาม ${r.guestCount} คน • สลิป ${r.slipKb || 120} KB • ${esc(r.updatedAt)}</div>
+                        ${r.slipDataUrl ? `<img src="${r.slipDataUrl}" alt="สลิปของ ${esc(p?.nickname)}" style="max-width:100%;max-height:320px;border-radius:10px;margin-bottom:8px;" />` : ''}
+                        <div style="font-size:0.82rem;margin-bottom:8px;">เช็กยอดเข้าในแอปธนาคารก่อนกดยืนยัน เพราะรูปสลิปปลอมได้</div>
                         <div class="btn-row">
                           <button class="btn btn-green btn-sm" data-approve-slip="${r.id}">✅ ยืนยันรับเงิน</button>
                           <button class="btn btn-outline btn-sm" data-reject-slip="${r.id}">❌ แจ้งโอนใหม่</button>
@@ -3956,6 +4154,7 @@ function bindAdminEvents() {
   const switchPrompt = document.getElementById('adminSwitchRolePrompt');
   if (switchPrompt) {
     switchPrompt.onclick = () => {
+      if (!IS_DEMO) return openGate('committee');
       state.activeProfileId = 'p-president';
       persist();
       updateHeaderRoleBadge();
@@ -3979,6 +4178,20 @@ function bindAdminEvents() {
       persist();
       render();
       showToast(`อนุมัติสิทธิ์เพื่อน “${p.nickname}” เรียบร้อย!`);
+    };
+  });
+
+  document.querySelectorAll('[data-claim-ok]').forEach((btn) => {
+    btn.onclick = async () => {
+      const claim = access.claims[Number(btn.dataset.claimIdx)];
+      if (!claim) return;
+      btn.disabled = true;
+      try {
+        await decideClaim(claim.key, claim.profileId, btn.dataset.claimOk === '1');
+        showToast(btn.dataset.claimOk === '1' ? 'ยืนยันตัวตนเพื่อนแล้ว ✅' : 'ปฏิเสธคำขอแล้ว');
+      } catch (err) {
+        handleSyncError(err);
+      }
     };
   });
 
@@ -4086,6 +4299,8 @@ function bindAdminEvents() {
 // ============================================================================
 
 function openOnboardingModal() {
+  const current = getActiveProfile(state);
+  if (!IS_DEMO && !isCommittee() && current.id !== 'guest') return openProfileEditorModal(current, current.roomId, true);
   let forgotRoom = false;
   let obPhotoNow = '';
   let obPhotoThen = '';
@@ -4134,8 +4349,8 @@ function openOnboardingModal() {
         <input class="input" type="tel" id="obPhone" required placeholder="08x-xxx-xxxx" />
       </div>
       <div class="form-group">
-        <label>LINE ID *</label>
-        <input class="input" id="obLine" required placeholder="ไอดีไลน์สำหรับติดต่อเพื่อน" />
+        <label>LINE ID (ไม่บังคับ)</label>
+        <input class="input" id="obLine" placeholder="ไอดีไลน์สำหรับติดต่อเพื่อน" />
       </div>
       <div class="form-group">
         <label>อีเมล (รับปฏิทิน/เตือนนัดเลี้ยงรุ่น)</label>
@@ -4150,6 +4365,11 @@ function openOnboardingModal() {
       <div class="form-group" style="grid-column:1/-1;">
         <label>อาชีพ / สายสุขภาพ (ถ้าเป็นหมอ-พยาบาล-เภสัช ระบุได้เลยนะ!)</label>
         <input class="input" id="obOcc" placeholder="เช่น ข้าราชการ, พยาบาล, แพทย์, ธุรกิจส่วนตัว" />
+      </div>
+      <div class="toggle-row" style="grid-column:1/-1;flex-direction:column;align-items:flex-start;gap:8px;">
+        <label style="margin:0;cursor:pointer;"><input type="checkbox" id="obShowPhone" /> ให้เพื่อนในห้องเห็นเบอร์โทรของฉัน</label>
+        <label style="margin:0;cursor:pointer;"><input type="checkbox" id="obShowLine" /> ให้เพื่อนในห้องเห็น LINE ID ของฉัน</label>
+        <label style="margin:0;cursor:pointer;"><input type="checkbox" id="obConsent" required /> ฉันยินยอมให้กรรมการรุ่นเก็บข้อมูลนี้เพื่อยืนยันตัวและจัดงานเลี้ยงรุ่น (ขอลบได้ทุกเมื่อ) *</label>
       </div>
       <div class="btn-row" style="grid-column:1/-1;justify-content:flex-end;margin-top:6px;">
         <button type="button" class="btn btn-outline btn-sm" id="cancelObBtn">ไว้ทีหลัง</button>
@@ -4188,12 +4408,13 @@ function openOnboardingModal() {
     forgotBtn.textContent = forgotRoom ? '✓ เลือก “จำห้องไม่ได้” แล้ว (แตะยกเลิก)' : '🤔 จำห้องตัวเองไม่ได้';
   };
 
-  document.getElementById('onboardingForm').onsubmit = (e) => {
+  document.getElementById('onboardingForm').onsubmit = async (e) => {
     e.preventDefault();
     const roomId = forgotRoom ? 0 : Number(roomSel.value);
     const occ = document.getElementById('obOcc').value.trim();
     const isMedical = /แพทย์|หมอ|พยาบาล|เภสัช/.test(occ);
-    const newId = `p-${Date.now()}`;
+    const newId = `p-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const trusted = IS_DEMO || isCommittee();
     state.profiles.push({
       id: newId,
       roomId,
@@ -4211,16 +4432,23 @@ function openOnboardingModal() {
       photoNowUrl: obPhotoNow,
       avatarTone: '#123370',
       role: 'alumni',
-      isHealthExpert: isMedical,
-      expertBadge: isMedical ? '🩺 เพื่อนสายสุขภาพ' : '',
-      isVerified: true,
-      showPhone: true,
-      showLine: true,
+      isHealthExpert: trusted && isMedical,
+      expertBadge: trusted && isMedical ? '🩺 เพื่อนสายสุขภาพ' : '',
+      isVerified: trusted,
+      pdpaConsentAt: new Date().toISOString(),
+      showPhone: document.getElementById('obShowPhone').checked,
+      showLine: document.getElementById('obShowLine').checked,
       heartsCount: 1,
       friendshipNotes: []
     });
+    if (!IS_DEMO) state.activeProfileId = newId;
     persist();
     closeModal();
+    if (!IS_DEMO) {
+      if (!(await pushNow())) return;
+      if (isCommittee()) await bindOwnProfile(newId);
+      else return render();
+    }
     selectedRoomFilter = forgotRoom ? 'all' : roomId;
     setTab('yearbook');
     celebrateBlossoms();
@@ -4371,6 +4599,11 @@ function openFriendshipNoteModal(profileId) {
 }
 
 function openProfileEditorModal(existing, defaultRoomId = 1, lockRoom = false) {
+  if (!IS_DEMO && !isCommittee() && !existing) {
+    if (getActiveProfile(state).id === 'guest') return openOnboardingModal();
+    showToast('ชวนเพื่อนเข้าแอพเพื่อลงทะเบียนเอง หรือให้กรรมการช่วยเพิ่มให้นะคะ');
+    return;
+  }
   const me = getActiveProfile(state);
   const isNew = !existing;
   let tempPhotoNow = existing?.photoNowUrl || '';
@@ -4435,6 +4668,7 @@ function openProfileEditorModal(existing, defaultRoomId = 1, lockRoom = false) {
     document.getElementById('pfPhotoThenStatus').textContent = `ย่อรูปเรียบร้อย (${res.approxKb} KB) ✓`;
   };
 
+  if (!IS_DEMO && !isCommittee()) document.getElementById('pfRoom').disabled = true; // ย้ายห้องต้องให้กรรมการทำ
   document.getElementById('profileEditorForm').onsubmit = (e) => {
     e.preventDefault();
     const roomId = Number(document.getElementById('pfRoom').value);
@@ -5080,28 +5314,10 @@ function initApp() {
 
   render();
 
-  // Pull latest shared class state from Supabase Cloud so all 12 rooms stay synced across phones!
-  pullStateFromCloud().then((remote) => {
-    if (remote && Array.isArray(remote.profiles) && remote.profiles.length > 0) {
-      state = {
-        ...state,
-        ...remote,
-        activeProfileId: state.activeProfileId,
-        fontScale: state.fontScale,
-        theme: state.theme,
-        customAccent: state.customAccent
-      };
-      pruneOldChats(state, false);
-      saveState(state);
-      applyTheme();
-      syncHeaderLogo();
-      updateHeaderRoleBadge();
-      render();
-    } else {
-      // Seed initial state to Cloud on first run
-      pushStateToCloud(state);
-    }
-  });
+  if (IS_DEMO) return;
+  connectSync({ getState: () => state, onRemote: adoptRemote, onSyncError: handleSyncError });
+  if (access.code) pullStateFromCloud();
+  else openGate();
 }
 
 document.addEventListener('DOMContentLoaded', initApp);
