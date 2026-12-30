@@ -110,13 +110,18 @@
 
     .iframe-shell {
       width: 100%;
-      height: 540px;
+      height: 520px;
       border-radius: 18px;
       overflow: hidden;
       border: 3px solid rgba(250, 204, 21, 0.75);
       background: #FFFFFF;
       position: relative;
       transition: max-width 0.3s ease;
+    }
+    @media (max-width: 680px) {
+      .iframe-shell { height: 420px; }
+      .controls { padding: 12px 14px; }
+      .subtitle-bar { padding: 12px 14px; font-size: 1rem; min-height: 70px; }
     }
     .iframe-shell.mobile-mode {
       max-width: 400px;
@@ -255,6 +260,29 @@
     </div>
 
     <div class="cinema-card">
+      <!-- TOP MOBILE-FRIENDLY PLAY & AUDIO CONTROLS (Visible Immediately Above the Fold on Phones!) -->
+      <div class="controls" style="border-bottom:1px solid rgba(255,255,255,0.16);">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <button type="button" class="btn btn-play" id="playPauseBtn">▶ กดเล่นคลิปพร้อมเสียงผู้หญิง (3.5 นาที)</button>
+          <button type="button" class="btn" id="prevBtn">⏮ ก่อนหน้า</button>
+          <button type="button" class="btn" id="nextBtn">⏭ ถัดไป</button>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <span id="timeBadge" style="font-family:'Prompt',sans-serif;font-size:0.86rem;color:#FDE047;">ขั้นตอน 1 / 8</span>
+          <select id="voiceRateSel" class="btn" style="padding:6px 10px;min-height:42px;background:#1A244D;">
+            <option value="0.92">🐢 พูดช้าฟังชัด</option>
+            <option value="1.0" selected>👩 ความเร็วปกติ</option>
+            <option value="1.12">⚡ พูดกระชับ</option>
+          </select>
+        </div>
+      </div>
+      <div style="background:#0B1128;padding:8px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-bottom:1px solid rgba(255,255,255,0.1);">
+        <span id="audioStatusLbl" style="font-family:'Prompt',sans-serif;font-size:0.82rem;color:#34D399;">🔊 เสียงผู้หญิง MP3 แท้ (โหลดล่วงหน้าไม่สะดุด)</span>
+        <audio id="narratorAudio" controls preload="auto" playsinline style="flex:1;min-width:220px;height:36px;"></audio>
+      </div>
+      <div class="progress-outer"><div class="progress-inner" id="progressBar"></div></div>
+      <div class="subtitle-bar" id="subtitleBar">แตะปุ่มสีแดง “▶ กดเล่นคลิปพร้อมเสียงผู้หญิง” ด้านบนได้เลยค่ะ เสียงดังชัดทุกมือถือทั้ง iPhone, Android และคอมพิวเตอร์</div>
+
       <div class="cinema-body">
         <!-- LEFT: ACTUAL LIVE CHS 35 PAGE BEING DEMONSTRATED AUTOMATICALLY -->
         <div class="live-stage">
@@ -284,25 +312,6 @@
           <div style="background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.4);border-radius:14px;padding:12px;font-size:0.86rem;color:#D1FAE5;">
             💡 <strong>ลองกดเล่นบนหน้าจอซ้ายมือได้จริงเลย!</strong> หน้าจอด้านซ้ายคือเพจจริง ฉ.ส. 35 สามารถเลื่อนดูหรือกดตามเสียงบรรยายได้ทันทีค่ะ
           </div>
-        </div>
-      </div>
-
-      <div class="progress-outer"><div class="progress-inner" id="progressBar"></div></div>
-      <div class="subtitle-bar" id="subtitleBar">กดปุ่ม “▶ เริ่มเล่นสาธิตจากเพจจริง (เสียงผู้หญิงบรรยาย)” ด้านล่าง เพื่อให้ระบบกดพาชมทีละขั้นตอนอัตโนมัติค่ะ</div>
-
-      <div class="controls">
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-play" id="playPauseBtn">▶ เริ่มเล่นสาธิตจากเพจจริง (เสียงผู้หญิง)</button>
-          <button type="button" class="btn" id="prevBtn">⏮ ย้อนขั้นตอน</button>
-          <button type="button" class="btn" id="nextBtn">⏭ ขั้นตอนถัดไป</button>
-        </div>
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-          <span id="timeBadge" style="font-family:'Prompt',sans-serif;font-size:0.88rem;color:#FDE047;">ขั้นตอน 1 / 8 • รวม ~3:30 นาที</span>
-          <select id="voiceRateSel" class="btn" style="padding:6px 10px;min-height:42px;background:#1A244D;">
-            <option value="0.92">🐢 พูดช้าฟังชัด</option>
-            <option value="1.0" selected>👩 ความเร็วปกติ</option>
-            <option value="1.12">⚡ พูดกระชับ</option>
-          </select>
         </div>
       </div>
     </div>
@@ -531,19 +540,20 @@
 
     let idx = 0;
     let isPlaying = false;
-    let femaleThaiVoice = null;
+    const audioEl = document.getElementById('narratorAudio');
+    const audioStatusLbl = document.getElementById('audioStatusLbl');
+    const preloader = new Audio();
+    preloader.preload = 'auto';
 
-    function pickThaiFemaleVoice() {
-      const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
-      const thaiVoices = voices.filter((v) => (v.lang || '').toLowerCase().startsWith('th'));
-      femaleThaiVoice =
-        thaiVoices.find((v) => /premwadee|kanya|female|google|narisa|achara/i.test(v.name)) ||
-        thaiVoices[0] ||
-        null;
+    function getStepAudioUrl(stepIndex) {
+      return `./public/audio/step${stepIndex + 1}.mp3`;
     }
-    if ('speechSynthesis' in window) {
-      pickThaiFemaleVoice();
-      window.speechSynthesis.onvoiceschanged = pickThaiFemaleVoice;
+
+    function preloadNextStep() {
+      if (idx + 1 < SCENES.length) {
+        preloader.src = getStepAudioUrl(idx + 1);
+        preloader.load();
+      }
     }
 
     function runLivePageAction() {
@@ -572,7 +582,15 @@
       document.getElementById('timeBadge').textContent = `ขั้นตอน ${idx + 1} / ${SCENES.length} • รวม ~3:30 นาที`;
       document.getElementById('playPauseBtn').textContent = isPlaying
         ? '⏸ หยุดพักชั่วคราว'
-        : '▶ เริ่มเล่นสาธิตจากเพจจริง (เสียงผู้หญิง)';
+        : '▶ กดเล่นคลิปพร้อมเสียงผู้หญิง (3.5 นาที)';
+
+      const targetSrc = getStepAudioUrl(idx);
+      if (!audioEl.getAttribute('data-step') || Number(audioEl.getAttribute('data-step')) !== idx) {
+        audioEl.src = targetSrc;
+        audioEl.setAttribute('data-step', String(idx));
+        audioEl.playbackRate = Number(document.getElementById('voiceRateSel').value || 1.0);
+      }
+      preloadNextStep();
 
       document.getElementById('chaptersGrid').innerHTML = SCENES.map(
         (sc, i) => `
@@ -585,33 +603,46 @@
       if (triggerLive) runLivePageAction();
     }
 
-    function speakCurrent() {
-      if (!('speechSynthesis' in window)) return;
-      window.speechSynthesis.cancel();
-      pickThaiFemaleVoice();
-      const utt = new SpeechSynthesisUtterance(SCENES[idx].narration);
-      utt.lang = 'th-TH';
-      if (femaleThaiVoice) utt.voice = femaleThaiVoice;
-      utt.rate = Number(document.getElementById('voiceRateSel').value || 1.0);
-      utt.pitch = 1.08;
-      utt.onend = () => {
-        if (!isPlaying) return;
-        if (idx < SCENES.length - 1) {
-          idx += 1;
-          renderScene(true);
-          setTimeout(speakCurrent, 700);
-        } else {
-          isPlaying = false;
-          renderScene(false);
-        }
-      };
-      window.speechSynthesis.speak(utt);
+    function playCurrentAudio() {
+      audioEl.playbackRate = Number(document.getElementById('voiceRateSel').value || 1.0);
+      audioStatusLbl.textContent = `🔊 กำลังบรรยายขั้นตอนที่ ${idx + 1}/${SCENES.length}...`;
+      const p = audioEl.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {
+          audioStatusLbl.textContent = '👆 แตะปุ่ม Play (▶) บนแถบเสียงด้านข้างเพื่อเปิดเสียงค่ะ';
+        });
+      }
     }
+
+    audioEl.addEventListener('ended', () => {
+      if (!isPlaying) return;
+      if (idx < SCENES.length - 1) {
+        idx += 1;
+        renderScene(true);
+        setTimeout(playCurrentAudio, 450);
+      } else {
+        isPlaying = false;
+        audioStatusLbl.textContent = '✅ จบคลิปสาธิตครบ 8 ขั้นตอนแล้วค่ะ (กดเล่นซ้ำได้)';
+        renderScene(false);
+      }
+    });
+
+    audioEl.addEventListener('play', () => {
+      isPlaying = true;
+      document.getElementById('playPauseBtn').textContent = '⏸ หยุดพักชั่วคราว';
+      audioStatusLbl.textContent = `🔊 กำลังบรรยายขั้นตอนที่ ${idx + 1}/${SCENES.length}...`;
+    });
+
+    audioEl.addEventListener('pause', () => {
+      if (!audioEl.ended) {
+        document.getElementById('playPauseBtn').textContent = '▶ เล่นต่อพร้อมเสียงผู้หญิง';
+      }
+    });
 
     window.jumpTo = (i) => {
       idx = i;
       renderScene(true);
-      if (isPlaying) speakCurrent();
+      if (isPlaying) playCurrentAudio();
     };
 
     iframe.addEventListener('load', () => {
@@ -620,28 +651,28 @@
     });
 
     document.getElementById('playPauseBtn').onclick = () => {
-      if (isPlaying) {
+      if (isPlaying && !audioEl.paused) {
         isPlaying = false;
-        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        audioEl.pause();
         renderScene(false);
       } else {
         isPlaying = true;
         renderScene(true);
-        speakCurrent();
+        playCurrentAudio();
       }
     };
     document.getElementById('prevBtn').onclick = () => {
       idx = Math.max(0, idx - 1);
       renderScene(true);
-      if (isPlaying) speakCurrent();
+      if (isPlaying) playCurrentAudio();
     };
     document.getElementById('nextBtn').onclick = () => {
       idx = Math.min(SCENES.length - 1, idx + 1);
       renderScene(true);
-      if (isPlaying) speakCurrent();
+      if (isPlaying) playCurrentAudio();
     };
     document.getElementById('voiceRateSel').onchange = () => {
-      if (isPlaying) speakCurrent();
+      audioEl.playbackRate = Number(document.getElementById('voiceRateSel').value || 1.0);
     };
 
     // Toggle Mobile vs Desktop live preview size
