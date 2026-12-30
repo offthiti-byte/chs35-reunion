@@ -153,6 +153,8 @@ async function load(app, next = false) {
     items = next ? [...items, ...out.items] : out.items;
     more = out.more;
     error = '';
+    // กรรมการลบได้ทุกภาพ จึงดูชื่อด้วย
+    if (items.some((x) => x.canDelete && x.author === app.myName())) app.onMine();
   } catch (err) {
     if (next) app.showToast(messageOf(err));
     else {
@@ -308,6 +310,7 @@ function openAddPhoto(app) {
     // ปิดเฉพาะหน้าต่างนี้ ถ้าเพื่อนปิดไปแล้วและเปิดอย่างอื่นอยู่ จะไม่ไปปิดของใหม่
     if (send.isConnected) app.closeModal();
     app.showToast('ลงภาพแล้วค่ะ');
+    app.onMine();
     load(app);
   };
 }

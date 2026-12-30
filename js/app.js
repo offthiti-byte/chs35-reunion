@@ -74,6 +74,7 @@ import { renderPhotoCorner, bindPhotoCorner, removePhotosOf, shrinkPhoto } from 
 import { renderLostRoom, bindLostRoom } from './lost-room.js';
 import { renderRoomRace, raceOf, leaderLabel } from './room-race.js';
 import { openPollEditor, askDeletePoll, openAnnouncementEditor, askDeleteAnnouncement, confirmDelete, canEditPost } from './editors.js';
+import { renderBadgeRow, bindBadgeRow, badgeButton, openBadges, watchBadges, awardBadge, forgetBadges } from './badges.js';
 import { loadPics, picTag, hasPic, shrinkPic, savePic, picError } from './pics.js';
 
 import {
@@ -1109,6 +1110,7 @@ function openAccountModal() {
       ${isCommittee() && !IS_DEMO && !guest && status !== 'claiming' ? '<button type="button" class="btn btn-outline" id="acNotMe">🔄 ไม่ใช่ชื่อฉัน เลือกใหม่</button>' : ''}
       ${own ? '<button type="button" class="btn btn-primary" id="acEdit">✏️ แก้ข้อมูลและรูปของฉัน</button>' : ''}
       ${!guest && own && newsContext().trusted ? '<button type="button" class="btn btn-outline" id="acAvatar">🎭 เลือกการ์ตูนแทนตัวฉัน</button><button type="button" class="btn btn-outline" id="acBirthday">🎂 วันเกิดของฉัน</button>' : ''}
+      ${badgeButton(badgeContext())}
       ${own ? accountShortcuts(status === 'confirmed', posts) : ''}
       ${IS_DEMO || isCommittee() ? '' : '<button type="button" class="btn btn-navy" id="acCommittee">👑 ใส่รหัสกรรมการหรือตัวแทนห้อง</button>'}
       ${guest ? '' : `<details style="padding:10px 12px;border-radius:12px;background:var(--cream);">
@@ -1138,6 +1140,8 @@ function openAccountModal() {
   on('acAvatar', openAvatarModal);
   on('acBirthday', () => openMyBirthday(newsContext));
   on('acPosts', openMyPostsModal);
+  const medals = document.querySelector('#modalRoot [data-badges]');
+  if (medals) medals.onclick = () => openBadges(badgeContext);
   const go = (id, open) =>
     on(id, () => {
       closeModal();
@@ -1207,6 +1211,7 @@ function openSignOutModal() {
   const go = document.getElementById('soGo');
   const leave = () => {
     signOutDevice();
+    forgetBadges();
     setNameChoice(false);
     location.reload();
   };
@@ -1520,6 +1525,7 @@ function openNicknameGame() {
   const finish = () => {
     const ratio = score / round.length;
     if (ratio >= 0.7) celebrateBlossoms();
+    awardBadge('game');
     openModal(`
       <div style="text-align:center;">
         <div style="font-size:2.6rem;">${ratio >= 0.7 ? '🏆' : '🌸'}</div>
@@ -1649,6 +1655,33 @@ function newsContext() {
   };
 }
 
+/** ข้อมูลและทางไปทำเหรียญแต่ละแบบ (js/badges.js) */
+function badgeContext() {
+  const { go, ...ctx } = newsContext();
+  const goHome = (pick) => () => {
+    setTab('home');
+    pick();
+  };
+  return {
+    ...ctx,
+    status: myStatus(),
+    url: `${location.origin}${location.pathname}`,
+    acts: {
+      hello: goHome(() => document.getElementById('helloWrite')?.click()),
+      wish: goHome(() => openWall(newsContext, () => {})),
+      play: goHome(() => document.getElementById('sec-play')?.scrollIntoView()),
+      game: openNicknameGame,
+      friends: () => setTab('yearbook'),
+      chat: () => go('stories', { stories: 'global_chat' }),
+      stories: () => go('stories', { stories: 'stories' }),
+      photos: () => go('stories', { stories: 'photos' }),
+      songs: goSongs,
+      polls: () => ((pollsSubTab = 'polls'), setTab('polls')),
+      rsvp: () => go('register', { register: 'rsvp' })
+    }
+  };
+}
+
 // ทางลัด 8 ปุ่มใต้เวทีทักทาย: [ไอคอน, ชื่อ, สี, ไปที่ไหน]
 const QUICK_TILES = [
   ['ticket', 'ลงทะเบียน', '#C8193C', () => ((registerSubTab = 'rsvp'), setTab('register'))],
@@ -1683,7 +1716,7 @@ function renderHome() {
 
   return `
     <section class="view-section">
-      ${renderHello({ me, status: myStatus(), room: getRoomCode(state, me.roomId), esc })}
+      ${renderHello({ me, status: myStatus(), room: getRoomCode(state, me.roomId), esc, extra: renderBadgeRow(badgeContext()) })}
       ${renderBirthdayStage(newsContext())}
       ${renderNews(newsContext())}
       ${renderQuickTiles()}
@@ -2143,6 +2176,7 @@ function bindHomeEvents() {
   bindBirthday(newsContext);
   const helloBtn = document.getElementById('helloAccount');
   if (helloBtn) helloBtn.onclick = openAccountModal;
+  bindBadgeRow(badgeContext);
   bindLostRoomBanner();
   document.querySelectorAll('[data-jump-tab]').forEach((b) => {
     b.onclick = () => setTab(b.dataset.jumpTab);
@@ -3284,6 +3318,7 @@ function openStoryModal(prompt = '') {
 }
 
 const photoApp = {
+  onMine: () => awardBadge('photo'),
   esc, openModal, closeModal, showToast, render,
   myName: () => {
     const me = getActiveProfile(state);
@@ -6709,6 +6744,7 @@ function render() {
     main.innerHTML = renderAdmin();
     bindAdminEvents();
   }
+  watchBadges(badgeContext);
 }
 
 function initApp() {
