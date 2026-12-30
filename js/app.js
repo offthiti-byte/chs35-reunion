@@ -59,14 +59,29 @@ import {
   buildReminderEmail
 } from './image-utils.js';
 import { renderNews, bindNews } from './news.js';
+import { renderPhotoCorner, bindPhotoCorner, removePhotosOf, shrinkPhoto } from './photos.js';
 import { renderLostRoom, bindLostRoom } from './lost-room.js';
+
+import {
+  SONG_POLL,
+  SONG_POLL_ID,
+  SONGS_PER_PERSON,
+  HITS_PLAYLIST,
+  withoutSongPoll,
+  parseTrackId,
+  trackIdOf,
+  songLink,
+  showTrackPreview,
+  openPlayer
+} from './songs.js';
 
 let state = loadState();
 let currentTab = 'home';
 let selectedRoomFilter = 1;
 let yearbookSearch = '';
-let storiesSubTab = 'stories'; // 'stories' | 'global_chat'
+let storiesSubTab = 'stories'; // 'stories' | 'photos' | 'global_chat' | 'health_qa'
 let storyRoomFilter = 'all';
+let pollsSubTab = 'polls'; // 'polls' | 'songs'
 let registerSubTab = 'rsvp'; // 'rsvp' | 'travel'
 let careFilter = 'all';
 let adminRoomFilter = 'all';
@@ -1198,6 +1213,7 @@ function renderHome() {
         <a href="#sec-feelings" class="quick-jump-chip">💝 ความสุขรุ่น 35</a>
         <a href="#sec-meet" class="quick-jump-chip">📹 Google Meet</a>
         <a href="#sec-polls" class="quick-jump-chip">🗳️ โพลโหวต</a>
+        <button type="button" class="quick-jump-chip" data-go-songs>🎵 เพลงรุ่นเรา</button>
         <a href="#sec-pr" class="quick-jump-chip">📣 ประกาศ &amp; โอนเงิน</a>
       </nav>
 
@@ -1411,7 +1427,8 @@ function renderHome() {
         <button class="btn btn-outline btn-sm" data-jump-tab="polls">ไปโหวต / ดูภาพประกอบทั้งหมด →</button>
       </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px;margin-bottom:20px;">
-        ${state.polls
+        ${renderSongTeaser()}
+        ${withoutSongPoll(state.polls)
           .map((poll) => {
             const sched = getPollScheduleState(poll);
             const totalVotes = poll.options.reduce((s, o) => s + o.votes.length, 0);
@@ -1533,6 +1550,7 @@ function bindHomeEvents() {
   document.querySelectorAll('[data-jump-tab]').forEach((b) => {
     b.onclick = () => setTab(b.dataset.jumpTab);
   });
+  document.querySelectorAll('[data-go-songs]').forEach((b) => (b.onclick = goSongs));
 
   document.querySelectorAll('[data-open-room]').forEach((card) => {
     card.onclick = () => {
@@ -2565,6 +2583,14 @@ function bindYearbookEvents() {
 // TAB 3: STORIES (PER ROOM & ALL) + WHOLE-CLASS CHAT (แชทรวมทั้งรุ่น 12 ห้อง)
 // ============================================================================
 
+const photoApp = {
+  esc, openModal, closeModal, showToast, render,
+  myName: () => {
+    const me = getActiveProfile(state);
+    return `${me.nickname} (${getRoomCode(state, me.roomId)})`;
+  }
+};
+
 function renderStoriesAndChat() {
   const me = getActiveProfile(state);
   const canModerate = isPresident(me) || isDemoRep(me);
@@ -2588,6 +2614,7 @@ function renderStoriesAndChat() {
       <!-- 3 Large Gen-X Sub-Tabs: Stories | Global Chat | Doctor & Nurse Health Q&A -->
       <div class="subtab-bar">
         <button class="subtab-btn ${storiesSubTab === 'stories' ? 'active' : ''}" id="subStoriesBtn">📖 เรื่องเล่าสู่กันฟัง (${state.stories.length})</button>
+        <button class="subtab-btn ${storiesSubTab === 'photos' ? 'active' : ''}" id="subPhotosBtn">📸 อวดภาพ</button>
         <button class="subtab-btn ${storiesSubTab === 'global_chat' ? 'active' : ''}" id="subGlobalChatBtn">💬 แชทรวม 12 ห้อง (${state.globalChat.length})</button>
         <button class="subtab-btn ${storiesSubTab === 'health_qa' ? 'active' : ''}" id="subHealthQaBtn">🩺 ถาม-ตอบสุขภาพวัยเก๋า (${(state.healthQA || []).length})</button>
       </div>
@@ -2646,6 +2673,7 @@ function renderStoriesAndChat() {
       `
           : ''
       }
+      ${storiesSubTab === 'photos' ? renderPhotoCorner(photoApp) : ''}
       ${
         storiesSubTab === 'global_chat'
           ? `
@@ -2771,6 +2799,10 @@ function bindStoriesEvents() {
     storiesSubTab = 'stories';
     render();
   };
+  document.getElementById('subPhotosBtn').onclick = () => {
+    storiesSubTab = 'photos';
+    render();
+  };
   document.getElementById('subGlobalChatBtn').onclick = () => {
     storiesSubTab = 'global_chat';
     render();
@@ -2780,7 +2812,9 @@ function bindStoriesEvents() {
     render();
   };
 
-  if (storiesSubTab === 'stories') {
+  if (storiesSubTab === 'photos') {
+    bindPhotoCorner(photoApp);
+  } else if (storiesSubTab === 'stories') {
     document.querySelectorAll('[data-story-room]').forEach((b) => {
       b.onclick = () => {
         storyRoomFilter = b.dataset.storyRoom;
@@ -2988,10 +3022,18 @@ function bindStoriesEvents() {
 // TAB 4: SCHEDULED VISUAL POLLS (Photos + "ดีอย่างไร" + Video Links + Timer)
 // ============================================================================
 
+const renderPollsSubTabs = () => `
+      <div class="subtab-bar">
+        <button class="subtab-btn ${pollsSubTab === 'polls' ? 'active' : ''}" data-polls-sub="polls">🗳️ โหวตเรื่องงาน</button>
+        <button class="subtab-btn ${pollsSubTab === 'songs' ? 'active' : ''}" data-polls-sub="songs">🎵 เพลงรุ่นเรา</button>
+      </div>`;
+
 function renderPolls() {
   const me = getActiveProfile(state);
+  if (pollsSubTab === 'songs') return renderSongs(me);
   return `
     <section class="view-section">
+      ${renderPollsSubTabs()}
       <div class="section-head" style="margin-top:4px;">
         <div>
           <h2 class="section-title">🗳️ โหวตพร้อมภาพ-วิดีโอ &amp; กำหนดวัน-เวลาปิดโหวต</h2>
@@ -3000,7 +3042,7 @@ function renderPolls() {
         ${isPresident(me) ? '<button class="btn btn-primary btn-sm" id="newPollBtn">➕ สร้างโพล &amp; ตั้งเวลาปิดโหวต</button>' : ''}
       </div>
 
-      ${state.polls
+      ${withoutSongPoll(state.polls)
         .map((poll) => {
           const sched = getPollScheduleState(poll);
           const totalVotes = poll.options.reduce((s, o) => s + o.votes.length, 0);
@@ -3093,8 +3135,218 @@ function renderPolls() {
   `;
 }
 
+// ----------------------------------------------------------------------------
+// เพลงรุ่นเรา: ฟังผ่าน Spotify เสนอเพลง และโหวตเพลงสำหรับงานเลี้ยงรุ่น
+// ----------------------------------------------------------------------------
+const songPoll = () => state.polls.find((p) => p.id === SONG_POLL_ID);
+
+function goSongs() {
+  pollsSubTab = 'songs';
+  setTab('polls');
+}
+
+function renderSongTeaser() {
+  const poll = songPoll() || SONG_POLL;
+  const top = [...poll.options].sort((a, b) => b.votes.length - a.votes.length)[0];
+  return `
+          <article class="card card-navy" style="margin:0;display:flex;flex-direction:column;justify-content:space-between;">
+            <div>
+              <span class="badge-gold">🎵 เพลงรุ่นเรา</span>
+              <h3 style="font-size:1.04rem;margin:8px 0;">${esc(poll.question)}</h3>
+              <p style="margin:0;font-size:0.9rem;">${top?.votes.length ? `🥇 นำอยู่: ${esc(top.label)} (${top.votes.length} เสียง)` : `มี ${poll.options.length} เพลงให้ฟังและเลือก หรือเสนอเพลงโปรดของคุณ`}</p>
+            </div>
+            <button type="button" class="btn btn-gold btn-sm" data-go-songs style="margin-top:12px;">🎧 ฟังและโหวตเพลง</button>
+          </article>`;
+}
+
+function renderSongs(me) {
+  const live = songPoll();
+  const poll = live || SONG_POLL;
+  const sched = getPollScheduleState(poll);
+  const canVote = Boolean(live) && sched.canVote;
+  const songs = [...poll.options].sort((a, b) => b.votes.length - a.votes.length);
+  const mine = songs.filter((o) => o.votes.includes(me.id)).length;
+  return `
+    <section class="view-section">
+      ${renderPollsSubTabs()}
+      <div class="section-head" style="margin-top:4px;">
+        <div>
+          <h2 class="section-title">🎵 เพลงรุ่นเรา</h2>
+          <p class="section-sub">${esc(poll.question)} เลือกได้คนละ ${SONGS_PER_PERSON} เพลง ไม่ต้องมีบัญชี Spotify ก็โหวตได้</p>
+        </div>
+      </div>
+
+      <article class="card card-navy">
+        <h3 style="font-size:1.12rem;margin:0 0 6px;">🎧 เปิดเพลงคลอระหว่างใช้แอพ</h3>
+        <p style="margin:0 0 12px;font-size:0.92rem;">เพลย์ลิสต์ “${esc(HITS_PLAYLIST.title)}” ของ Spotify เปลี่ยนไปหน้าอื่นเพลงก็ยังเล่นต่อ ถ้าได้ยินแค่ช่วงสั้นๆ ให้กดเปิดใน Spotify</p>
+        <div class="btn-row">
+          <button type="button" class="btn btn-gold btn-sm" id="playHitsBtn">🎧 เปิดเครื่องเล่น</button>
+          <a class="btn btn-outline btn-sm" href="https://open.spotify.com/${HITS_PLAYLIST.path}" target="_blank" rel="noopener">เปิดใน Spotify ↗</a>
+        </div>
+      </article>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0 12px;">
+        <div>
+          <span class="badge-soft ${canVote ? 'badge-green' : 'badge-coral'}">${live ? esc(sched.label) : '⏳ รอกรรมการเปิดโหวต'}</span>
+          <strong style="display:block;margin-top:6px;color:var(--navy);">คุณเลือกแล้ว ${mine} จาก ${SONGS_PER_PERSON} เพลง</strong>
+        </div>
+        <div class="btn-row">
+          ${canVote ? '<button type="button" class="btn btn-primary btn-sm" id="suggestSongBtn">➕ เสนอเพลง</button>' : ''}
+          ${live && isPresident(me) ? `<button type="button" class="btn btn-outline btn-sm" data-edit-poll-time="${poll.id}">⏰ ตั้งเวลาเปิด/ปิด</button>` : ''}
+        </div>
+      </div>
+
+      ${songs
+        .map((o, i) => {
+          const voted = o.votes.includes(me.id);
+          return `
+            <article class="card" style="padding:14px;margin-bottom:10px;${voted ? 'border-color:var(--coral);' : ''}">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+                <div style="min-width:0;overflow-wrap:anywhere;">
+                  <strong style="color:var(--navy);font-size:1.08rem;">${o.votes.length ? `${i + 1}. ` : ''}${esc(o.label)}</strong>
+                  <div style="font-size:0.92rem;">${esc(o.detail)}</div>
+                  <div style="font-size:0.8rem;color:var(--ink-muted);">${o.proposedBy ? `เสนอโดย ${esc(o.proposedBy)}` : esc(o.genre || '')}</div>
+                </div>
+                <strong style="flex:0 0 auto;color:var(--coral);white-space:nowrap;">${o.votes.length} เสียง</strong>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
+                ${canVote || voted ? `<button type="button" class="btn ${voted ? 'btn-primary' : 'btn-outline'} btn-sm" data-vote-song="${esc(o.id)}" aria-pressed="${voted}" ${canVote ? '' : 'disabled'}>${voted ? '❤️ เลือกแล้ว' : '🤍 โหวต'}</button>` : ''}
+                ${trackIdOf(o) ? `<button type="button" class="btn btn-outline btn-sm" data-play-song="${esc(o.id)}">▶ ฟัง</button>` : ''}
+                <a class="btn btn-outline btn-sm" href="${esc(songLink(o))}" target="_blank" rel="noopener">${trackIdOf(o) ? 'Spotify ↗' : 'ค้นหาใน Spotify ↗'}</a>
+                ${live && isPresident(me) ? `<button type="button" class="btn btn-outline btn-sm" data-remove-song="${esc(o.id)}" aria-label="ลบเพลง ${esc(o.label)}">🗑️</button>` : ''}
+              </div>
+            </article>`;
+        })
+        .join('')}
+    </section>
+  `;
+}
+
+/** โหวตได้เมื่อรู้แล้วว่าเป็นใครและกรรมการยืนยันแล้ว ไม่อย่างนั้นเซิร์ฟเวอร์จะทิ้งคะแนนไปเงียบๆ */
+function readyToVote(me) {
+  if (me.id === 'guest') {
+    openIdentityModal();
+    return false;
+  }
+  if (!IS_DEMO && !isCommittee() && !access.mine.some((m) => m.approved)) {
+    showToast('โหวตและเสนอเพลงได้เมื่อกรรมการยืนยันคุณแล้วค่ะ');
+    return false;
+  }
+  return true;
+}
+
+const pickedSongs = (me) => songPoll().options.filter((o) => o.votes.includes(me.id)).length;
+
+function bindSongEvents() {
+  document.getElementById('playHitsBtn').onclick = () => openPlayer(HITS_PLAYLIST.path, HITS_PLAYLIST.title);
+  document.querySelectorAll('[data-play-song]').forEach((btn) => {
+    btn.onclick = () => {
+      const o = (songPoll() || SONG_POLL).options.find((x) => x.id === btn.dataset.playSong);
+      if (o) openPlayer(`track/${trackIdOf(o)}`, o.label);
+    };
+  });
+  document.querySelectorAll('[data-vote-song]').forEach((btn) => {
+    btn.onclick = () => {
+      const me = getActiveProfile(state);
+      const o = songPoll()?.options.find((x) => x.id === btn.dataset.voteSong);
+      if (!o || !readyToVote(me)) return;
+      const voted = o.votes.includes(me.id);
+      if (!voted && pickedSongs(me) >= SONGS_PER_PERSON) return showToast(`เลือกครบ ${SONGS_PER_PERSON} เพลงแล้ว แตะ “เลือกแล้ว” ที่เพลงเดิมเพื่อเปลี่ยนใจค่ะ`);
+      o.votes = voted ? o.votes.filter((id) => id !== me.id) : [...o.votes, me.id];
+      persist();
+      render();
+      showToast(voted ? `เอา “${o.label}” ออกจากเพลงที่เลือกแล้ว` : `โหวต “${o.label}” แล้วค่ะ ❤️`);
+    };
+  });
+  document.querySelectorAll('[data-remove-song]').forEach((btn) => {
+    btn.onclick = () => {
+      const poll = songPoll();
+      const o = poll?.options.find((x) => x.id === btn.dataset.removeSong);
+      if (!o) return;
+      openModal(`
+        <h3>🗑️ ลบเพลง “${esc(o.label)}”?</h3>
+        <p>คะแนนโหวต ${o.votes.length} เสียงของเพลงนี้จะหายไปด้วย</p>
+        <div class="btn-row" style="justify-content:flex-end;">
+          <button type="button" class="btn btn-outline btn-sm" id="keepSongBtn">ไม่ลบ</button>
+          <button type="button" class="btn btn-primary btn-sm" id="dropSongBtn">ลบเพลงนี้</button>
+        </div>`);
+      document.getElementById('keepSongBtn').onclick = closeModal;
+      document.getElementById('dropSongBtn').onclick = () => {
+        const now = songPoll();
+        now.options = now.options.filter((x) => x.id !== o.id);
+        persist();
+        closeModal();
+        render();
+      };
+    };
+  });
+  const suggest = document.getElementById('suggestSongBtn');
+  if (suggest) suggest.onclick = openSuggestSongModal;
+}
+
+function openSuggestSongModal() {
+  const me = getActiveProfile(state);
+  if (!readyToVote(me)) return;
+  openModal(`
+    <h3>➕ เสนอเพลงให้เพื่อนโหวต</h3>
+    <form id="songForm" class="form-grid" style="margin-top:10px;">
+      <div class="form-group"><label for="sgName">ชื่อเพลง *</label><input class="input" id="sgName" required maxlength="80" /></div>
+      <div class="form-group"><label for="sgArtist">ศิลปิน *</label><input class="input" id="sgArtist" required maxlength="80" /></div>
+      <div class="form-group">
+        <label for="sgLink">ลิงก์เพลงจาก Spotify (ไม่มีก็ได้)</label>
+        <input class="input" id="sgLink" inputmode="url" placeholder="https://open.spotify.com/track/..." />
+        <small id="sgHint">ใน Spotify แตะ ⋯ ที่เพลง › แชร์ › คัดลอกลิงก์ แล้วนำมาวางที่นี่</small>
+        <div id="sgPreview" style="margin-top:8px;"></div>
+      </div>
+      <div class="btn-row" style="justify-content:flex-end;">
+        <button type="button" class="btn btn-outline btn-sm" id="sgCancel">ยกเลิก</button>
+        <button type="submit" class="btn btn-primary btn-sm">เสนอเพลงนี้</button>
+      </div>
+    </form>`);
+  const el = (id) => document.getElementById(id);
+  const hint = el('sgHint').textContent;
+  el('sgCancel').onclick = closeModal;
+  el('sgLink').oninput = () => {
+    const text = el('sgLink').value.trim();
+    const id = parseTrackId(text);
+    el('sgHint').textContent = !text ? hint : id ? 'ดูด้านล่างว่าเป็นเพลงที่ต้องการนะคะ' : 'ลิงก์นี้ไม่ใช่ลิงก์เพลงของ Spotify ลบออกแล้วเสนอด้วยชื่อเพลงอย่างเดียวได้ค่ะ';
+    showTrackPreview(el('sgPreview'), id);
+  };
+  el('songForm').onsubmit = (e) => {
+    e.preventDefault();
+    const poll = songPoll();
+    const link = el('sgLink').value.trim();
+    const track = parseTrackId(link);
+    const label = el('sgName').value.trim();
+    const detail = el('sgArtist').value.trim();
+    if (!poll || !label || !detail) return;
+    if (link && !track) return showToast('ลิงก์นี้ไม่ใช่ลิงก์เพลงของ Spotify ค่ะ');
+    const key = (o) => `${o.label}|${o.detail}`.toLowerCase().replace(/\s+/g, '');
+    if (poll.options.some((o) => (track && trackIdOf(o) === track) || key(o) === key({ label, detail }))) return showToast('มีเพลงนี้ในรายการแล้ว กดโหวตได้เลยค่ะ');
+    const room = pickedSongs(me) < SONGS_PER_PERSON;
+    poll.options.push({
+      id: track ? `song-${track}` : `song-x${Date.now()}`,
+      label, detail, genre: '', photoUrl: '', videoUrl: '',
+      proposedBy: `${me.nickname} (${getRoomCode(state, me.roomId)})`,
+      votes: room ? [me.id] : []
+    });
+    persist();
+    closeModal();
+    render();
+    showToast(room ? `เสนอและโหวต “${label}” แล้วค่ะ ❤️` : `เสนอ “${label}” แล้ว คุณเลือกครบ ${SONGS_PER_PERSON} เพลงจึงยังไม่นับคะแนนให้เพลงนี้`);
+  };
+}
+
 function bindPollsEvents() {
   const me = getActiveProfile(state);
+
+  document.querySelectorAll('[data-polls-sub]').forEach((b) => {
+    b.onclick = () => {
+      pollsSubTab = b.dataset.pollsSub;
+      render();
+    };
+  });
+  if (pollsSubTab === 'songs') bindSongEvents();
 
   // Stop link click inside poll option from triggering vote
   document.querySelectorAll('[data-stop-prop]').forEach((a) => {
@@ -4650,14 +4902,14 @@ function openOnboardingModal({ forgot = false } = {}) {
   document.getElementById('obPhotoNowFile').onchange = async (e) => {
     const f = e.target.files?.[0];
     if (!f) return;
-    const res = await compressImageFile(f, 720, 0.74);
+    const res = await shrinkPhoto(f, 720, 50);
     obPhotoNow = res.dataUrl;
     document.getElementById('obPhotoNowInfo').textContent = `อัปโหลดและย่อภาพแล้ว (${res.approxKb} KB) ✓`;
   };
   document.getElementById('obPhotoThenFile').onchange = async (e) => {
     const f = e.target.files?.[0];
     if (!f) return;
-    const res = await compressImageFile(f, 720, 0.74);
+    const res = await shrinkPhoto(f, 720, 50);
     obPhotoThen = res.dataUrl;
     document.getElementById('obPhotoThenInfo').textContent = `อัปโหลดภาพปี 2535 แล้ว (${res.approxKb} KB) ✓`;
   };
@@ -4940,14 +5192,14 @@ function openProfileEditorModal(existing, defaultRoomId = 1, lockRoom = false) {
   document.getElementById('pfPhotoNow').onchange = async (e) => {
     const f = e.target.files?.[0];
     if (!f) return;
-    const res = await compressImageFile(f, 720, 0.74);
+    const res = await shrinkPhoto(f, 720, 50);
     tempPhotoNow = res.dataUrl;
     document.getElementById('pfPhotoNowStatus').textContent = `ย่อรูปเรียบร้อย (${res.approxKb} KB) ✓`;
   };
   document.getElementById('pfPhotoThen').onchange = async (e) => {
     const f = e.target.files?.[0];
     if (!f) return;
-    const res = await compressImageFile(f, 720, 0.74);
+    const res = await shrinkPhoto(f, 720, 50);
     tempPhotoThen = res.dataUrl;
     document.getElementById('pfPhotoThenStatus').textContent = `ย่อรูปเรียบร้อย (${res.approxKb} KB) ✓`;
   };
@@ -5097,7 +5349,7 @@ function openRemoveConfirmModal(ids, fromList = false) {
     <p style="margin-top:10px;"><strong>ลบไปด้วย:</strong> ข้อมูลส่วนตัว การลงทะเบียนงาน ผลโหวต และชื่อในทริปหรือกิจกรรม</p>
     <label style="display:flex;gap:10px;align-items:center;cursor:pointer;">
       <input type="checkbox" id="rmPosts" style="width:22px;height:22px;flex:none;" />
-      <span>ลบโพสต์และแชทของคนเหล่านี้ด้วย ถ้าไม่เลือก ข้อความเดิมจะยังอยู่พร้อมชื่อ</span>
+      <span>ลบโพสต์ แชท และภาพในมุมอวดภาพของคนเหล่านี้ด้วย ถ้าไม่เลือก ข้อความเดิมจะยังอยู่พร้อมชื่อ</span>
     </label>
     <label for="rmWord" style="display:block;margin-top:14px;font-weight:700;">พิมพ์คำว่า ลบ เพื่อยืนยัน</label>
     <input class="input" id="rmWord" autocomplete="off" />
@@ -5122,6 +5374,7 @@ function openRemoveConfirmModal(ids, fromList = false) {
     try {
       // ปฏิเสธคำขอที่ค้างของชื่อเหล่านี้ก่อน เครื่องนั้นจะไม่ผูกกับชื่อที่ลบ
       for (const c of access.claims.filter((x) => gone.includes(x.profileId))) await decideClaim(c.key, c.profileId, false);
+      if (withPosts) for (const id of gone) await removePhotosOf(id);
     } catch (err) {
       closeModal();
       return handleSyncError(err);
