@@ -719,12 +719,35 @@ button, input, select, textarea {
   background: linear-gradient(135deg, #F6ECD9 0%, #EAD8B5 100%);
 }
 
+/* การ์ดที่มีรูป: กรอบสูงขึ้น รูปแสดงครบทั้งใบ ไม่ถูกตัด และเว้นที่ด้านล่างให้ป้าย */
+.yb-photo-stage.has-photo .yb-photo-flipper {
+  height: 340px;
+}
+
 .yb-photo-face img {
   position: absolute;
-  inset: 0;
+  top: 8px;
+  left: 8px;
+  width: calc(100% - 16px);
+  height: calc(100% - 56px);
+  object-fit: contain;
+}
+
+/* วงกลมเล็ก: ต้องตัดให้เต็มวง จึงยึดส่วนบนของรูปซึ่งมักเป็นใบหน้า */
+.avatar-photo {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center 15%;
+}
+
+/* หน้าต่างดูภาพใหญ่: เห็นรูปครบทั้งใบตามสัดส่วนจริง */
+.member-photo-full {
+  display: block;
+  max-width: 100%;
+  max-height: 60vh;
+  margin: 0 auto;
+  border-radius: 12px;
 }
 
 .yb-photo-tag {

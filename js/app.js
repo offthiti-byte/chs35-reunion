@@ -1187,7 +1187,7 @@ function renderHome() {
             <div>
               <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
                 <div style="width:46px;height:46px;border-radius:50%;overflow:hidden;flex-shrink:0;background:${p.avatarTone || '#123370'};color:#FFF;display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-weight:700;border:2px solid var(--coral);">
-                  ${p.photoNowUrl ? `<img src="${p.photoNowUrl}" alt="${esc(p.nickname)}" style="width:100%;height:100%;object-fit:cover;" />` : esc((p.nickname || '?').slice(0, 2))}
+                  ${p.photoNowUrl ? `<img src="${p.photoNowUrl}" alt="${esc(p.nickname)}" class="avatar-photo" />` : esc((p.nickname || '?').slice(0, 2))}
                 </div>
                 <div>
                   <strong style="color:var(--navy);font-family:var(--font-display);font-size:1rem;">“${esc(p.nickname)}”</strong>
@@ -1896,7 +1896,7 @@ function renderYearbook() {
                   <div class="story-ring-inner" style="overflow:hidden;padding:0;background:${m.avatarTone || '#123370'};color:#FFF;">
                     ${
                       m.photoNowUrl
-                        ? `<img src="${m.photoNowUrl}" alt="${esc(m.nickname)}" style="width:100%;height:100%;object-fit:cover;" />`
+                        ? `<img src="${m.photoNowUrl}" alt="${esc(m.nickname)}" class="avatar-photo" />`
                         : `<span>${esc((m.nickname || '?').slice(0, 2))}</span>`
                     }
                   </div>
@@ -2014,7 +2014,7 @@ function renderYearbookCard(p, me) {
           </div>
         </div>
 
-        <div class="yb-photo-stage" data-flip-card="${p.id}" role="button" tabindex="0">
+        <div class="yb-photo-stage${p.photoNowUrl || p.photoThenUrl ? ' has-photo' : ''}" data-flip-card="${p.id}" role="button" tabindex="0">
           <div class="yb-photo-flipper">
             <div class="yb-photo-face" style="background:linear-gradient(135deg,#FFFFFF 0%,#EAF0FB 100%);">
               ${
@@ -2143,7 +2143,7 @@ function bindYearbookEvents() {
             <div style="font-size:0.82rem;font-weight:700;color:var(--navy);margin-bottom:8px;">📸 ภาพปัจจุบัน</div>
             ${
               m.photoNowUrl
-                ? `<img src="${m.photoNowUrl}" alt="${esc(m.nickname)}" style="width:100%;max-height:240px;object-fit:cover;border-radius:12px;" />`
+                ? `<img src="${m.photoNowUrl}" alt="${esc(m.nickname)}" class="member-photo-full" />`
                 : `<div class="yb-avatar-circle" style="background:${m.avatarTone || '#123370'};margin:24px auto;width:96px;height:96px;font-size:2rem;">${esc((m.nickname || '?').slice(0, 2))}</div><div style="font-size:0.82rem;color:var(--ink-muted);">ยังไม่ได้อัปโหลดภาพปัจจุบัน</div>`
             }
           </div>
@@ -2151,7 +2151,7 @@ function bindYearbookEvents() {
             <div style="font-size:0.82rem;font-weight:700;color:var(--coral);margin-bottom:8px;">🎞️ ภาพวันวาน ม.6 ปี 2535</div>
             ${
               m.photoThenUrl
-                ? `<img src="${m.photoThenUrl}" alt="${esc(m.nickname)} 2535" style="width:100%;max-height:240px;object-fit:cover;border-radius:12px;" />`
+                ? `<img src="${m.photoThenUrl}" alt="${esc(m.nickname)} 2535" class="member-photo-full" />`
                 : `<div class="yb-avatar-circle" style="background:#D62828;margin:24px auto;width:96px;height:96px;font-size:1.5rem;">2535</div><div style="font-size:0.82rem;color:var(--ink-muted);">ฉายา: ${esc(m.schoolAlias || 'เพื่อนรุ่น 35')}</div>`
             }
           </div>
