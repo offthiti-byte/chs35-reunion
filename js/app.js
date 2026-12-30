@@ -59,8 +59,10 @@ import {
   downloadIcsCalendarFile,
   buildReminderEmail
 } from './image-utils.js';
+import { callName, shortName, usesRealName, setNameChoice, STATUS_BADGE, facePic, renderHello, nameChoice, myPosts, renderMyPosts, findByName, findSamePerson } from './account.js';
 import { renderShops, bindShops, hasShop, isShop } from './shops.js';
 import { renderNews, bindNews, postedAt } from './news.js';
+import { renderMusicCard, bindMusicCard } from './music-admin.js';
 import { initMusic, holdMusic } from './music.js';
 import { avatarOf, avatarPicker, bindAvatarPicker, realPhoto } from './avatars.js';
 import { renderPhotoCorner, bindPhotoCorner, removePhotosOf, shrinkPhoto } from './photos.js';
@@ -457,12 +459,12 @@ function updateHeaderRoleBadge() {
   if (me.id === 'guest' && !isCommittee() && !isRoomRep()) {
     btn.textContent = '👤 บัญชี';
   } else if (isPresident(me)) {
-    btn.textContent = `👑 ${me.nickname}`;
+    btn.textContent = `👑 ${shortName(me)}`;
   } else if (isRep(me)) {
-    btn.textContent = `🤝 ตัวแทน ${getRoomCode(state, repRoomId(me))}`;
+    btn.textContent = me.id === 'guest' ? `🤝 ตัวแทน ${getRoomCode(state, repRoomId(me))}` : `🤝 ${shortName(me)}`;
   } else {
     const room = Number(me.roomId) ? getRoomCode(state, me.roomId).replace('เพื่อนเก่า ', '') : 'หาห้อง';
-    btn.textContent = `🎓 ${me.nickname} (${room})`; // ย่อให้ปุ่มไม่ล้นหัวแอพ
+    btn.textContent = `${myStatus() === 'confirmed' ? '🎓' : '⏳'} ${shortName(me)} (${room})`; // ย่อให้ปุ่มไม่ล้นหัวแอพ
   }
   // ชื่อเล่นยาวให้ตัดท้ายด้วย … แทนการล้นจอ
   btn.style.cssText = 'display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;';
@@ -696,6 +698,7 @@ function openRoleSwitcherModal() {
         .join('')}
     </div>
     <div class="btn-row" style="justify-content:space-between;margin-top:16px;">
+      <button type="button" class="btn btn-primary btn-sm" id="demoAccountBtn">👤 บัญชีของฉัน</button>
       <button type="button" class="btn btn-outline btn-sm" id="resetDemoBtn">🔄 รีเซ็ตข้อมูลตัวอย่าง</button>
       <button type="button" class="btn btn-navy btn-sm" id="doneRoleModal">ปิดหน้าต่าง</button>
     </div>
@@ -703,6 +706,7 @@ function openRoleSwitcherModal() {
 
   document.getElementById('closeRoleModal').onclick = closeModal;
   document.getElementById('doneRoleModal').onclick = closeModal;
+  document.getElementById('demoAccountBtn').onclick = openAccountModal;
   document.getElementById('resetDemoBtn').onclick = () => {
     state = resetDemoState();
     applyFontScale();
@@ -743,6 +747,15 @@ const unverifiedProfiles = () =>
   state.profiles.filter(
     (p) => !p.isVerified && canManageRoom(getActiveProfile(state), p.roomId) && !access.claims.some((c) => c.profileId === p.id)
   );
+
+/** guest = ยังไม่บอกว่าเป็นใคร, new = สมัครใหม่รอยืนยัน, claiming = ขอใช้ชื่อเดิมบนเครื่องนี้ (ยังไม่ใช่เจ้าของชื่อ) */
+function myStatus() {
+  const me = getActiveProfile(state);
+  if (me.id === 'guest') return 'guest';
+  const link = access.mine.find((m) => m.id === me.id);
+  if (link ? link.approved : me.isVerified) return 'confirmed';
+  return me.isVerified ? 'claiming' : 'new';
+}
 
 const isWaiting = () => access.mine.length > 0 && !access.mine.some((m) => m.approved);
 let wasWaiting = !IS_DEMO && isWaiting();
@@ -802,7 +815,8 @@ function renderPendingBar() {
   };
   if (IS_DEMO || !access.code) return show('');
   if (staff) {
-    show(waiting && currentTab !== 'admin' ? `🔔 มีเพื่อนรอยืนยัน ${waiting} คน <button type="button" class="btn btn-primary btn-sm" id="goWaiting">ดูรายชื่อ</button>` : '');
+    show(waiting && currentTab !== 'admin' ? `🔔 มีเพื่อนรอยืนยัน ${waiting} คน <button type="button" class="btn btn-primary btn-sm" id="goWaiting">ดูรายชื่อ</button>` : getActiveProfile(state).id === 'guest' ? '👤 เครื่องนี้ยังไม่มีชื่อ เลือกชื่อก่อนจึงจะเขียนทักทายหรืออวยพรได้ <button type="button" class="btn btn-primary btn-sm" id="whoAmIBtn">เลือกชื่อของคุณก่อน</button>' : '');
+    on('whoAmIBtn', openIdentityModal);
     return on('goWaiting', () => setTab('admin'));
   }
   const links = myLinks(state.profiles);
@@ -814,7 +828,7 @@ function renderPendingBar() {
     });
   }
   if (links.length) {
-    show('⏳ ลงทะเบียนแล้ว รอกรรมการยืนยัน เมื่อยืนยันแล้วจะเห็นแชท เบอร์เพื่อน และโหวตได้ค่ะ <button type="button" class="btn btn-line btn-sm" id="notifyBtn">💬 แจ้งกรรมการใน LINE</button>');
+    show(`⏳ ${myStatus() === 'claiming' ? 'ขอกลับเข้าบัญชีเดิมแล้ว' : 'ลงทะเบียนแล้ว'} รอกรรมการยืนยัน เมื่อยืนยันแล้วจะเห็นแชท เบอร์เพื่อน และโหวตได้ค่ะ <button type="button" class="btn btn-line btn-sm" id="notifyBtn">💬 แจ้งกรรมการใน LINE</button>`);
     return on('notifyBtn', () => openNotifyModal());
   }
   show('👋 ยังไม่ได้บอกว่าคุณเป็นใคร <button type="button" class="btn btn-primary btn-sm" id="whoAmIBtn">แตะเพื่อลงทะเบียนหรือเลือกชื่อ</button>');
@@ -876,10 +890,11 @@ function openGreetingModal() {
 function openNotifyModal({ greet = false } = {}) {
   const me = getActiveProfile(state);
   const room = Number(me.roomId) ? `ห้อง ${getRoomCode(state, me.roomId)}` : 'จำห้องไม่ได้';
-  const text = `🙋 ${me.nickname} (${me.maidenName}) ${room} ลงทะเบียนแอพ ฉ.ส. 35 แล้วค่ะ\nรบกวนกรรมการเปิดแอพ กดเมนู “จัดการ” แล้วยืนยันให้ด้วยนะคะ\n${location.origin}${location.pathname}`;
+  const back = myStatus() === 'claiming';
+  const text = `🙋 ${me.nickname} (${me.maidenName}) ${room} ${back ? 'ขอกลับเข้าบัญชีเดิมในแอพ ฉ.ส. 35 บนเครื่องใหม่ค่ะ' : 'ลงทะเบียนแอพ ฉ.ส. 35 แล้วค่ะ'}\nรบกวนกรรมการเปิดแอพ กดเมนู “จัดการ” แล้วยืนยันให้ด้วยนะคะ\n${location.origin}${location.pathname}`;
   openModal(`
     ${greet ? greetingCard() : ''}
-    <h3>✅ ลงทะเบียนแล้ว เหลือรอกรรมการยืนยัน</h3>
+    <h3>${back ? '⏳ ส่งคำขอแล้ว รอกรรมการยืนยันว่าเป็นคุณ' : '✅ ลงทะเบียนแล้ว เหลือรอกรรมการยืนยัน'}</h3>
     <p>ส่งข้อความนี้ในกลุ่ม LINE ห้อง กรรมการจะได้รู้ว่าคุณรออยู่ค่ะ</p>
     <div id="notifyText" style="white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border-radius:12px;background:var(--cream);">${esc(text)}</div>
     <div style="display:flex;flex-direction:column;gap:10px;margin-top:14px;">
@@ -931,38 +946,62 @@ function openGate(kind = '', note = '') {
   };
 }
 
-function openIdentityModal() {
+/** next = งานที่กำลังจะทำก่อนถูกถามชื่อ (เช่น เขียนอวยพร) เปิดต่อให้เมื่อเครื่องกรรมการเลือกชื่อแล้ว */
+function openIdentityModal(next) {
   const rooms = state.rooms.map((r) => `<option value="${r.id}">${esc(r.code)}</option>`).join('') + '<option value="0">จำห้องไม่ได้</option>';
   openModal(`
-    <h3>👋 คุณคือเพื่อนคนไหนคะ?</h3>
+    <h3>${isCommittee() ? '👤 เลือกชื่อของคุณก่อน' : '👋 คุณคือเพื่อนคนไหนคะ?'}</h3>
     <button type="button" class="btn btn-primary" id="idNewBtn" style="width:100%;margin:12px 0 18px;">ลงทะเบียนครั้งแรก</button>
-    <p><strong>เคยมีชื่อในแอพแล้ว</strong> เลือกห้องและแตะชื่อตัวเอง กรรมการจะยืนยันให้ค่ะ</p>
-    <select class="input" id="idRoom">${rooms}</select>
+    <p style="margin-bottom:8px;"><strong>เคยลงทะเบียนแล้ว แต่เปลี่ยนเครื่องหรือล้างข้อมูล?</strong><br/>ไม่ต้องลงทะเบียนใหม่ ค้นหาแล้วแตะชื่อตัวเอง ${isCommittee() ? 'เครื่องนี้จะใช้ชื่อนั้นทันที' : 'กรรมการจะยืนยันให้'}ค่ะ</p>
+    <input class="input" id="idSearch" type="search" autocomplete="off" aria-label="ค้นหาชื่อของคุณ" placeholder="🔍 พิมพ์ชื่อเล่นหรือชื่อจริง" />
+    <select class="input" id="idRoom" aria-label="หรือเลือกจากห้อง" style="margin-top:8px;">${rooms}</select>
     <div id="idList" style="display:flex;flex-direction:column;gap:8px;margin-top:10px;max-height:300px;overflow:auto;"></div>
   `);
   document.getElementById('idNewBtn').onclick = () => openOnboardingModal();
+  const search = document.getElementById('idSearch');
   const sel = document.getElementById('idRoom');
   const list = document.getElementById('idList');
   const show = () => {
-    const found = state.profiles.filter((p) => String(p.roomId) === sel.value && p.isVerified && p.role !== 'president');
+    const q = search.value.trim();
+    const found = (q ? findByName(state.profiles, q) : state.profiles.filter((p) => String(p.roomId) === sel.value)).filter((p) => (p.role !== 'president' || isCommittee()) && (p.isVerified || q));
     list.innerHTML = found.length
-      ? found.map((p) => `<button type="button" class="btn btn-outline" data-claim="${p.id}">${esc(p.nickname)} — ${esc(p.maidenName)}</button>`).join('')
-      : '<p>ยังไม่มีรายชื่อในห้องนี้</p>';
-    list.querySelectorAll('[data-claim]').forEach((b) => {
-      b.onclick = async () => {
-        b.disabled = true;
-        try {
-          await claimProfile(b.dataset.claim);
-          openNotifyModal();
-        } catch (err) {
-          b.disabled = false;
-          handleSyncError(err);
-        }
-      };
-    });
+      ? found
+          .map((p) =>
+            p.isVerified
+              ? `<button type="button" class="btn btn-outline" data-claim="${p.id}">${esc(p.nickname)} — ${esc(p.maidenName)}${q ? ` (${getRoomCode(state, p.roomId)})` : ''}</button>`
+              : `<div style="padding:10px;border-radius:12px;background:var(--cream);">⏳ <strong>${esc(p.nickname)}</strong> — ${esc(p.maidenName)}<br/><small>ชื่อนี้ยังรอกรรมการยืนยัน เมื่อยืนยันแล้วกลับมาแตะเลือกได้ ไม่ต้องลงทะเบียนซ้ำ</small></div>`
+          )
+          .join('')
+      : `<p>${q ? 'ไม่พบชื่อนี้ ลองพิมพ์ชื่อเล่นหรือนามสกุลเดิมค่ะ' : 'ยังไม่มีรายชื่อในห้องนี้'}</p>`;
+    list.querySelectorAll('[data-claim]').forEach((b) => (b.onclick = () => claimOldName(b, next)));
   };
-  sel.onchange = show;
+  search.oninput = show;
+  sel.onchange = () => {
+    search.value = '';
+    show();
+  };
   show();
+}
+
+/** ขอใช้ชื่อเดิมบนเครื่องนี้ ยังไม่มีสิทธิ์ใดๆ จนกว่ากรรมการจะยืนยัน (เครื่องกรรมการผูกชื่อได้ทันที) */
+async function claimOldName(btn, next) {
+  const id = btn.dataset.claim;
+  btn.disabled = true;
+  try {
+    if (isCommittee()) {
+      await bindOwnProfile(id);
+      if (getActiveProfile(state).id !== id) return (btn.disabled = false);
+      closeModal();
+      showToast(`เครื่องนี้ใช้ชื่อ “${getActiveProfile(state).nickname}” แล้วค่ะ`);
+      if (typeof next === 'function') next();
+      return;
+    }
+    await claimProfile(id);
+    openNotifyModal();
+  } catch (err) {
+    btn.disabled = false;
+    handleSyncError(err);
+  }
 }
 
 /** กรรมการผูกชื่อตัวเองกับเครื่องนี้ได้ทันที */
@@ -1006,16 +1045,35 @@ function openAvatarModal() {
 
 function openAccountModal() {
   const me = getActiveProfile(state);
-  const links = myLinks(state.profiles);
+  const status = myStatus();
+  const guest = status === 'guest';
+  const own = status === 'confirmed' || status === 'new'; // ขอใช้ชื่อเดิมแต่ยังไม่ยืนยัน ยังแก้อะไรในชื่อนั้นไม่ได้
+  const posts = own ? myPosts(state, me.id) : [];
+  const role = isPresident(me) ? '👑 กรรมการ' : isRoomRep() ? `🤝 ตัวแทนห้อง ${getRoomCode(state, access.room)}` : '';
   openModal(`
-    <h3>👤 เครื่องนี้ใช้งานในชื่อ</h3>
-    <p style="font-size:1.1rem;"><strong>${esc(me.nickname)}</strong> ${isCommittee() ? '• 👑 กรรมการ' : isRoomRep() ? `• 🤝 ตัวแทนห้อง ${getRoomCode(state, access.room)}` : ''}</p>
-    ${isCommittee() || isRoomRep() || !links.length ? '' : `<p>${links.some((m) => m.approved) ? '<span class="badge-soft badge-green">✅ กรรมการยืนยันแล้ว</span>' : '<span class="badge-soft badge-coral">⏳ รอกรรมการยืนยัน</span>'}</p>`}
-    <div style="display:flex;flex-direction:column;gap:10px;">
-      ${links.length ? '' : '<button type="button" class="btn btn-primary" id="acWho">ลงทะเบียนหรือเลือกชื่อของฉัน</button>'}
-      ${me.id !== 'guest' && newsContext().trusted ? '<button type="button" class="btn btn-primary" id="acAvatar">🎭 เลือกการ์ตูนแทนตัวฉัน</button>' : ''}
-      ${isCommittee() ? '' : '<button type="button" class="btn btn-navy" id="acCommittee">👑 ใส่รหัสกรรมการหรือตัวแทนห้อง</button>'}
-      <button type="button" class="btn btn-outline" id="acOut">🚪 ออกจากเครื่องนี้ (ลบข้อมูลในเครื่อง)</button>
+    <h3 style="margin-bottom:10px;">👤 บัญชีของฉัน</h3>
+    <div style="display:flex;align-items:center;gap:14px;">
+      ${guest ? '' : facePic(me, esc, 66)}
+      <div style="min-width:0;overflow-wrap:anywhere;line-height:1.5;">
+        <strong style="font-size:1.3rem;color:var(--navy);">${esc(callName(me))}</strong><br/>
+        ${guest ? '' : `${usesRealName() ? `ชื่อเล่น ${esc(me.nickname)} • ` : ''}${getRoomCode(state, me.roomId)}<br/>${STATUS_BADGE[status]}`} ${role}
+      </div>
+    </div>
+    ${own ? nameChoice(me, esc) : ''}
+    ${status === 'claiming' ? '<p style="margin:12px 0;">ชื่อนี้มีเจ้าของอยู่แล้ว กรรมการจะโทรถามเจ้าของชื่อก่อนยืนยัน ระหว่างนี้ยังแก้ข้อมูลไม่ได้ค่ะ</p>' : ''}
+    <div style="display:flex;flex-direction:column;gap:10px;margin-top:14px;">
+      ${guest ? '<button type="button" class="btn btn-primary" id="acWho">ลงทะเบียนหรือเลือกชื่อของฉัน</button>' : ''}
+      ${guest || status === 'confirmed' ? '' : '<button type="button" class="btn btn-line" id="acNotify">💬 แจ้งกรรมการใน LINE</button>'}
+      ${status === 'claiming' ? '<button type="button" class="btn btn-outline" id="acNotMe">ไม่ใช่ชื่อของฉัน เลือกใหม่</button>' : ''}
+      ${own ? '<button type="button" class="btn btn-primary" id="acEdit">✏️ แก้ข้อมูลและรูปของฉัน</button>' : ''}
+      ${!guest && own && newsContext().trusted ? '<button type="button" class="btn btn-outline" id="acAvatar">🎭 เลือกการ์ตูนแทนตัวฉัน</button>' : ''}
+      ${status === 'confirmed' ? `<button type="button" class="btn btn-outline" id="acPosts">📝 โพสต์ของฉัน (${posts.length})</button>` : ''}
+      ${IS_DEMO || isCommittee() ? '' : '<button type="button" class="btn btn-navy" id="acCommittee">👑 ใส่รหัสกรรมการหรือตัวแทนห้อง</button>'}
+      ${guest ? '' : `<details style="padding:10px 12px;border-radius:12px;background:var(--cream);">
+        <summary style="cursor:pointer;font-weight:700;">📱 เปลี่ยนมือถือ ต้องทำอย่างไร</summary>
+        <p style="margin:8px 0 0;">เปิดแอพบนเครื่องใหม่ ใส่รหัสรุ่น แล้วค้นหาและแตะชื่อเดิม กรรมการจะโทรถามคุณก่อนยืนยันให้ ข้อมูลและโพสต์เดิมอยู่ครบ ไม่ต้องลงทะเบียนใหม่ค่ะ</p>
+      </details>`}
+      ${IS_DEMO ? '' : '<button type="button" class="btn btn-outline" id="acOut">🚪 ออกจากบัญชีบนเครื่องนี้</button>'}
       <button type="button" class="btn btn-outline" id="acClose">ปิด</button>
     </div>
   `);
@@ -1023,17 +1081,82 @@ function openAccountModal() {
     const el = document.getElementById(id);
     if (el) el.onclick = fn;
   };
+  document.querySelectorAll('[data-call]').forEach((b) => {
+    b.onclick = () => {
+      setNameChoice(b.dataset.call === 'real');
+      updateHeaderRoleBadge();
+      render();
+      openAccountModal();
+    };
+  });
   on('acWho', openIdentityModal);
+  on('acNotMe', openIdentityModal);
+  on('acNotify', () => openNotifyModal());
+  on('acEdit', () => openProfileEditorModal(getActiveProfile(state), me.roomId, true));
   on('acAvatar', openAvatarModal);
+  on('acPosts', openMyPostsModal);
   on('acCommittee', () => {
     closeModal();
     openGate('committee');
   });
-  on('acOut', () => {
-    signOutDevice();
-    location.reload();
-  });
+  on('acOut', openSignOutModal);
   on('acClose', closeModal);
+}
+
+function openMyPostsModal() {
+  const ctx = newsContext();
+  const posts = myPosts(state, ctx.me.id);
+  openModal(`
+    <h3 style="margin-bottom:4px;">📝 โพสต์ของฉัน</h3>
+    <p style="margin-bottom:12px;">แตะเพื่อไปที่โพสต์นั้น แชทในห้องของตัวเองดูได้ที่หน้าห้องค่ะ</p>
+    ${renderMyPosts(posts, ctx)}
+    <div style="display:flex;flex-direction:column;gap:10px;margin-top:12px;">
+      <button type="button" class="btn btn-outline" id="mpPhotos">📸 ไปที่มุมอวดภาพ</button>
+      <button type="button" class="btn btn-outline" id="mpBack">กลับ</button>
+    </div>
+  `);
+  const leave = (tab, view, id) => {
+    closeModal();
+    if (tab === 'polls') pollsSubTab = 'polls';
+    ctx.go(tab, view, id);
+  };
+  document.querySelectorAll('[data-my-post]').forEach((b) => {
+    const { kind, id } = posts[Number(b.dataset.myPost)];
+    b.onclick = () => leave(kind.tab, kind.view, id);
+  });
+  document.getElementById('mpPhotos').onclick = () => leave('stories', { stories: 'photos' });
+  document.getElementById('mpBack').onclick = openAccountModal;
+}
+
+/** ออกแล้วต้องรอกรรมการยืนยันใหม่ จึงถามก่อน และส่งงานที่ค้างขึ้นระบบให้เรียบร้อย */
+function openSignOutModal() {
+  const guest = getActiveProfile(state).id === 'guest';
+  openModal(`
+    <h3>🚪 ออกจากบัญชีบนเครื่องนี้?</h3>
+    <p>${guest ? 'ครั้งหน้าต้องใส่รหัสเข้าแอพใหม่ค่ะ' : 'ข้อมูลและโพสต์ของคุณยังอยู่ครบ แต่ครั้งหน้าต้องใส่รหัสรุ่น เลือกชื่อเดิม และ<strong>รอกรรมการยืนยันใหม่</strong>'}</p>
+    <p>ถ้าเป็นมือถือของคุณเอง แค่ปิดแอพก็พอ ไม่ต้องกดออกค่ะ</p>
+    <p id="soMsg" role="alert" style="color:#B3261E;font-weight:600;"></p>
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      <button type="button" class="btn btn-primary" id="soStay">ไม่ออก ใช้ต่อ</button>
+      <button type="button" class="btn btn-outline" id="soGo">ออกจากบัญชี</button>
+    </div>
+  `);
+  document.getElementById('soStay').onclick = closeModal;
+  const go = document.getElementById('soGo');
+  const leave = () => {
+    signOutDevice();
+    setNameChoice(false);
+    location.reload();
+  };
+  go.onclick = async () => {
+    go.disabled = true;
+    go.textContent = 'กำลังบันทึก...';
+    if (await pullStateFromCloud()) return leave();
+    go.disabled = false;
+    go.textContent = 'ออกเลย';
+    go.onclick = leave;
+    document.getElementById('soMsg').textContent = 'ตอนนี้เชื่อมต่อระบบไม่ได้ ถ้าออกเลย สิ่งที่เพิ่งแก้อาจหายไป';
+  };
 }
 
 // ============================================================================
@@ -1423,6 +1546,8 @@ function newsContext() {
     state, me, esc, openModal, closeModal, render,
     demo: IS_DEMO,
     pickAvatar: openAvatarModal,
+    pickName: openIdentityModal,
+    tellCommittee: () => openNotifyModal(),
     committee: isPresident(me),
     trusted: IS_DEMO || isCommittee() || isRoomRep() || access.mine.some((m) => m.approved),
     toast: showToast,
@@ -1472,6 +1597,7 @@ function renderHome() {
 
   return `
     <section class="view-section">
+      ${renderHello({ me, status: myStatus(), room: getRoomCode(state, me.roomId), esc })}
       ${renderNews(newsContext())}
 
       <!-- Smart Install-to-Home-Screen Card (Commercial Mobile App Feel for iPhone & Android) -->
@@ -1924,6 +2050,8 @@ function bindHomeEvents() {
   document.querySelectorAll('[data-go-shops]').forEach((b) => (b.onclick = goShops));
   bindActivities();
   bindNews(newsContext);
+  const helloBtn = document.getElementById('helloAccount');
+  if (helloBtn) helloBtn.onclick = openAccountModal;
   bindLostRoomBanner();
   document.querySelectorAll('[data-jump-tab]').forEach((b) => {
     b.onclick = () => setTab(b.dataset.jumpTab);
@@ -2998,6 +3126,7 @@ function renderStoryReplies(story, me, canModerate) {
 function openStoryModal(prompt = '') {
   if (!canJoinActivities()) return showToast('ลงทะเบียนและรอกรรมการยืนยันก่อน จึงจะเล่าเรื่องได้ค่ะ');
   const me = getActiveProfile(state);
+  if (me.id === 'guest') return openIdentityModal(() => openStoryModal(prompt));
   let tempStoryImg = '';
   openModal(`
     <h3>✍️ โพสต์เรื่องเล่าสู่กันฟัง (เก็บความทรงจำ ฉ.ส. 35)</h3>
@@ -4930,7 +5059,7 @@ function renderClaimsCard() {
         <div style="padding:10px;border-radius:12px;background:var(--cream);margin-bottom:8px;">
           <span class="badge-soft badge-coral" style="float:right;">⏳ รอยืนยัน</span>
           <strong>${esc(p.nickname)}</strong> (${getRoomCode(state, p.roomId)}) ${esc(p.maidenName)}<br/>
-          <small>📞 ${esc(p.phone || '-')} • ${p.isVerified ? 'ขอใช้ชื่อนี้บนเครื่องใหม่' : 'สมัครใหม่'} • ${formatThaiDateTime(c.at)}</small>
+          <small>📞 ${esc(p.phone || '-')} • ${p.isVerified ? '<strong>ขอใช้ชื่อนี้บนเครื่องใหม่ โทรถามเจ้าตัวก่อน</strong>' : 'สมัครใหม่'} • ${formatThaiDateTime(c.at)}</small>
           <div class="btn-row" style="margin-top:8px;">
             <button class="btn btn-green btn-sm" data-claim-ok="1" data-claim-idx="${i}">✅ ใช่เพื่อนเราจริง</button>
             <button class="btn btn-outline btn-sm" data-claim-ok="0" data-claim-idx="${i}">❌ ไม่ใช่</button>
@@ -5015,6 +5144,7 @@ function renderAdmin() {
       <!-- Pending Queue -->
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px;margin-bottom:18px;">
         ${renderClaimsCard()}
+        ${presidentMode ? renderMusicCard(esc) : ''}
         ${
           presidentMode
             ? `
@@ -5187,6 +5317,7 @@ function renderAdmin() {
 }
 
 function bindAdminEvents() {
+  bindMusicCard({ esc, toast: showToast });
   const me = getActiveProfile(state);
   const event = getActiveEvent(state);
 
@@ -5365,8 +5496,34 @@ function bindAdminEvents() {
 // First-Time Friendly Onboarding Modal (with "จำห้องตัวเองไม่ได้" button!)
 // ============================================================================
 
+/** ชื่อซ้ำกับที่มีอยู่: ชวนกลับเข้าบัญชีเดิมแทนการลงทะเบียนซ้ำ โดยข้อมูลที่กรอกไว้ยังอยู่ */
+function showSamePerson(form, p, allow) {
+  document.getElementById('obSame')?.remove();
+  const canClaim = p.isVerified && p.role !== 'president';
+  form.insertAdjacentHTML(
+    'beforeend',
+    `<div id="obSame" role="alert" style="grid-column:1/-1;padding:14px;border-radius:16px;background:#FFF3CD;color:#5F4500;">
+      <strong>มีชื่อ “${esc(p.nickname)}” ${esc(p.maidenName)} (${getRoomCode(state, p.roomId)}) อยู่แล้ว ใช่คุณไหมคะ?</strong>
+      ${canClaim ? '' : `<p style="margin:6px 0 0;">${p.role === 'president' ? 'ถ้าใช่ ให้เข้าด้วยรหัสกรรมการค่ะ' : 'ถ้าใช่ ไม่ต้องลงทะเบียนซ้ำ แจ้งกรรมการในกลุ่ม LINE ให้ยืนยันชื่อนี้ แล้วกลับมาแตะเลือกชื่อเดิมค่ะ'}</p>`}
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
+        ${canClaim ? `<button type="button" class="btn btn-primary" data-claim="${p.id}" id="obSameYes">ใช่ กลับเข้าบัญชีเดิม</button>` : ''}
+        <button type="button" class="btn btn-outline" id="obSameNo">ไม่ใช่ ลงทะเบียนต่อ</button>
+      </div>
+    </div>`
+  );
+  document.getElementById('obSame').scrollIntoView({ block: 'center' });
+  const yes = document.getElementById('obSameYes');
+  if (yes) yes.onclick = () => claimOldName(yes);
+  document.getElementById('obSameNo').onclick = () => {
+    allow();
+    document.getElementById('obSame').remove();
+    form.requestSubmit();
+  };
+}
+
 function openOnboardingModal({ forgot = false } = {}) {
   const current = getActiveProfile(state);
+  if (myStatus() === 'claiming') return openAccountModal();
   if (!IS_DEMO && !isCommittee() && current.id !== 'guest') return openProfileEditorModal(current, current.roomId, true);
   let forgotRoom = false;
   let obPhotoNow = '';
@@ -5492,8 +5649,17 @@ function openOnboardingModal({ forgot = false } = {}) {
   };
   if (forgot && !isRoomRep()) forgotBtn.click();
 
+  let notDuplicate = IS_DEMO || isCommittee() || isRoomRep();
   document.getElementById('onboardingForm').onsubmit = async (e) => {
     e.preventDefault();
+    const same = notDuplicate
+      ? null
+      : findSamePerson(state.profiles, {
+          nickname: document.getElementById('obNick').value,
+          maidenName: document.getElementById('obMaiden').value,
+          roomId: forgotRoom ? 0 : roomSel.value
+        });
+    if (same) return showSamePerson(e.target, same, () => (notDuplicate = true));
     unlockGreeting();
     const roomId = forgotRoom ? 0 : Number(roomSel.value);
     const occ = document.getElementById('obOcc').value.trim();
@@ -5741,7 +5907,7 @@ function openProfileEditorModal(existing, defaultRoomId = 1, lockRoom = false) {
       </div>
       <div class="btn-row" style="grid-column:1/-1;justify-content:flex-end;">
         <button type="button" class="btn btn-outline btn-sm" id="cancelProfBtn">ยกเลิก</button>
-        <button type="submit" class="btn btn-primary">💾 บันทึกสมาชิกเข้าห้อง</button>
+        <button type="submit" class="btn btn-primary">💾 ${isNew ? 'บันทึกสมาชิกเข้าห้อง' : 'บันทึก'}</button>
       </div>
     </form>
   `);
@@ -5808,10 +5974,12 @@ function openProfileEditorModal(existing, defaultRoomId = 1, lockRoom = false) {
       celebrateBlossoms();
       showToast(`เพิ่ม “${payload.nickname}” เข้าห้อง ${getRoomCode(state, roomId)} และอัปเดตสถิติรวมแล้ว!`);
     } else {
-      Object.assign(existing, payload);
+      // ระหว่างกรอก แอพอาจรับข้อมูลใหม่เข้ามาแทนชุดเดิม จึงต้องแก้ที่ชุดล่าสุด
+      Object.assign(state.profiles.find((p) => p.id === existing.id) || existing, payload);
       showToast(`อัปเดตข้อมูลของ “${payload.nickname}” เรียบร้อย!`);
     }
     persist();
+    updateHeaderRoleBadge();
     closeModal();
     render();
   };
