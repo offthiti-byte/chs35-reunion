@@ -848,7 +848,7 @@ function openIdentityModal() {
   const sel = document.getElementById('idRoom');
   const list = document.getElementById('idList');
   const show = () => {
-    const found = state.profiles.filter((p) => String(p.roomId) === sel.value && p.isVerified && p.role !== 'president');
+    const found = state.profiles.filter((p) => String(p.roomId) === sel.value && p.isVerified && (p.role !== 'president' || isCommittee()));
     list.innerHTML = found.length
       ? found.map((p) => `<button type="button" class="btn btn-outline" data-claim="${p.id}">${esc(p.nickname)} — ${esc(p.maidenName)}</button>`).join('')
       : '<p>ยังไม่มีรายชื่อในห้องนี้</p>';
@@ -856,6 +856,10 @@ function openIdentityModal() {
       b.onclick = async () => {
         b.disabled = true;
         try {
+          if (isCommittee()) {
+            await bindOwnProfile(b.dataset.claim);
+            return closeModal();
+          }
           await claimProfile(b.dataset.claim);
           openNotifyModal();
         } catch (err) {
