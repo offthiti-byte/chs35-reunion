@@ -674,6 +674,7 @@ function renderHome() {
           </div>
           <div class="btn-row">
             <button type="button" class="btn btn-primary btn-sm" id="homeOnboardBtn">👋 ลงทะเบียนสมาชิกใหม่ (มีปุ่มจำห้องไม่ได้)</button>
+            <a href="./demo-guide.html" class="btn btn-navy btn-sm">🎬 คลิปสาธิตวิธีใช้ (3 นาที • เสียงผู้หญิง)</a>
             <button type="button" class="btn btn-outline btn-sm" id="homeJumpHealthQaBtn">🩺 ถาม-ตอบเพื่อนหมอ/พยาบาล</button>
           </div>
         </div>
