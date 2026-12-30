@@ -31,6 +31,7 @@ export const IS_DEMO = typeof location !== 'undefined' && new URLSearchParams(lo
 const STORAGE_KEY = 'chs35_app_state_v10';
 const ACCESS_KEY = 'chs35_access_v1';
 const PENDING_KEY = 'chs35_pending_v1';
+const CACHE_KEY = 'chs35_server_copy_v1'; // คำตอบล่าสุดจากเซิร์ฟเวอร์ ใช้ขอเฉพาะส่วนที่เปลี่ยน
 const CLOUD_CFG_KEY = 'chs35_cloud_config_v1';
 
 // Pre-connected FREE Supabase Cloud Project for CHS 35 (Singapore region)
@@ -192,8 +193,11 @@ if (!access.device && !IS_DEMO) {
   access.device = Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+export const FACE_CACHE = 'chs35-faces'; // รูปเพื่อนที่เคยดูแล้วในเครื่องนี้ (js/faces.js)
+
 export function signOutDevice() {
-  [ACCESS_KEY, STORAGE_KEY, PENDING_KEY].forEach((k) => localStorage.removeItem(k));
+  [ACCESS_KEY, STORAGE_KEY, PENDING_KEY, CACHE_KEY].forEach((k) => localStorage.removeItem(k));
+  globalThis.caches?.delete(FACE_CACHE).catch(() => {});
 }
 
 // เลขบัญชีตัวอย่างที่ติดมากับโค้ด ห้ามแสดงหรือสร้าง QR เพราะอาจเป็นบัญชีของคนอื่น
@@ -236,13 +240,20 @@ export function connectSync(handlers) {
   ({ getState, onRemote, onSyncError } = handlers);
 }
 
-async function rpc(name, body) {
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** เรียกฟังก์ชันบนเซิร์ฟเวอร์ ถ้าคนใช้พร้อมกันมากจนเซิร์ฟเวอร์ตอบไม่ทัน จะรอสั้นๆ แล้วลองใหม่เอง (ส่งซ้ำไม่ทำให้ข้อมูลซ้ำ เพราะรวมตาม id) */
+export async function callServer(name, body, tries = 4) {
   const cfg = loadCloudConfig();
   const res = await fetch(`${cfg.supabaseUrl}/rest/v1/rpc/${name}`, {
     method: 'POST',
     headers: { apikey: cfg.supabaseAnonKey, Authorization: `Bearer ${cfg.supabaseAnonKey}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ p_code: access.code, p_device: access.device, ...body })
   });
+  if (res.status >= 500 && tries > 1) {
+    await wait((5 - tries) * 500 + Math.random() * 1500);
+    return callServer(name, body, tries - 1);
+  }
   if (!res.ok) throw new Error(`server ${res.status}`);
   const out = await res.json();
   if (!out?.ok) {
@@ -251,6 +262,44 @@ async function rpc(name, body) {
     throw err;
   }
   return out;
+}
+
+// คำตอบล่าสุด: { out: คำตอบเต็ม, have: { profiles: { 'p-1': รหัสย่อ } } }
+let copy = IS_DEMO ? null : read(CACHE_KEY);
+
+/** ประกอบคำตอบเต็มจากรายการที่เปลี่ยน (คู่กับ chs35_delta ใน supabase/photo_split.sql) */
+function rebuild(out, old) {
+  const payload = {};
+  const have = {};
+  for (const [key, part] of Object.entries(out.payload)) {
+    if (!part.ids) {
+      payload[key] = part.v;
+      continue;
+    }
+    const items = new Map((old?.out.payload[key] || []).map((x) => [String(x?.id), x]));
+    const hashes = { ...old?.have[key] };
+    for (const [hash, item] of part.up) {
+      items.set(String(item.id), item);
+      hashes[item.id] = hash;
+    }
+    payload[key] = part.ids.map((id) => items.get(id));
+    have[key] = Object.fromEntries(part.ids.map((id) => [id, hashes[id]]));
+  }
+  return { out: { ...out, payload }, have };
+}
+
+/** คืนคำตอบเต็มเสมอ แต่รับส่งเฉพาะส่วนที่เปลี่ยน */
+async function rpc(action, args = {}) {
+  const ask = (extra) => callServer('chs35_sync', { p_do: action, p_args: args, ...extra });
+  if (action === 'pull' && copy) {
+    if ((await ask({ p_seen: copy.out.ver })).same) return copy.out;
+  }
+  const out = await ask({ p_have: copy?.have || {} });
+  if (out.saved) return rpc('pull');
+  const { newCode, ...rest } = out;
+  copy = rebuild(rest, copy);
+  write(CACHE_KEY, copy);
+  return newCode ? { ...copy.out, newCode } : copy.out;
 }
 
 function accept(out, unsent = null) {
@@ -280,7 +329,7 @@ async function flush() {
   const patch = diff(base, sent);
   if (!patch) return write(PENDING_KEY, null);
   write(PENDING_KEY, patch);
-  const out = await rpc('chs35_push', { p_patch: patch });
+  const out = await rpc('push', { p_patch: patch });
   write(PENDING_KEY, null);
   accept(out, diff(sent, sharedOf(getState())));
 }
@@ -297,7 +346,9 @@ export function pullStateFromCloud() {
     clearTimeout(cloudSyncTimer);
     if (base) await flush();
     const pending = base ? null : read(PENDING_KEY);
-    accept(await rpc('chs35_pull', {}), pending);
+    const shown = copy?.out;
+    const out = await rpc('pull');
+    if (!base || pending || out !== shown) accept(out, pending); // ไม่มีอะไรใหม่ ไม่ต้องวาดหน้าซ้ำ
     if (pending) await flush();
     return true;
   }).catch(report);
@@ -321,7 +372,7 @@ export async function enterCode(code) {
   const before = access.code;
   access.code = code.trim();
   try {
-    const out = await rpc('chs35_pull', {});
+    const out = await rpc('pull');
     base = null;
     accept(out);
   } catch (err) {
@@ -329,19 +380,19 @@ export async function enterCode(code) {
     throw err;
   }
 }
-export const claimProfile = (id) => enqueue(async () => accept(await rpc('chs35_claim', { p_profile: id })));
+export const claimProfile = (id) => enqueue(async () => accept(await rpc('claim', { p_profile: id })));
 /** คืนรหัสใหม่ (แสดงครั้งเดียว) หรือยกเลิกรหัสตัวแทนของห้อง */
 export const setRepCode = (room, on) =>
   enqueue(async () => {
     await flush();
-    const out = await rpc('chs35_rep_code', { p_room: room, p_on: on });
+    const out = await rpc('rep_code', { p_room: room, p_on: on });
     accept(out);
     return out.newCode;
   });
 export const decideClaim = (key, id, ok) =>
   enqueue(async () => {
     await flush();
-    accept(await rpc('chs35_decide', { p_key: key, p_profile: id, p_ok: ok }));
+    accept(await rpc('decide', { p_key: key, p_profile: id, p_ok: ok }));
   });
 
 // ============================================================================

@@ -63,6 +63,7 @@ import { renderBirthdayStage, renderBirthdayInvite, bindBirthday, openMyBirthday
 import { callName, shortName, usesRealName, setNameChoice, STATUS_BADGE, facePic, renderHello, nameChoice, myPosts, renderMyPosts, findByName, findSamePerson } from './account.js';
 import { renderShops, bindShops, hasShop, isShop } from './shops.js';
 import { renderNews, bindNews, postedAt } from './news.js';
+import { startFaces, forgetUnusedFaces } from './faces.js';
 import { renderMusicCard, bindMusicCard } from './music-admin.js';
 import { initMusic, holdMusic } from './music.js';
 import { avatarOf, avatarPicker, bindAvatarPicker, realPhoto } from './avatars.js';
@@ -464,8 +465,11 @@ function updateHeaderRoleBadge() {
   } else if (isRep(me)) {
     btn.textContent = me.id === 'guest' ? `🤝 ตัวแทน ${getRoomCode(state, repRoomId(me))}` : `🤝 ${shortName(me)}`;
   } else {
-    btn.textContent = `${myStatus() === 'confirmed' ? '🎓' : '⏳'} ${shortName(me)} (${getRoomCode(state, me.roomId).replace('เพื่อนเก่า ', '')})`; // ย่อให้ปุ่มไม่ล้นหัวแอพ
+    const room = Number(me.roomId) ? getRoomCode(state, me.roomId).replace('เพื่อนเก่า ', '') : 'หาห้อง';
+    btn.textContent = `${myStatus() === 'confirmed' ? '🎓' : '⏳'} ${shortName(me)} (${room})`; // ย่อให้ปุ่มไม่ล้นหัวแอพ
   }
+  // ชื่อเล่นยาวให้ตัดท้ายด้วย … แทนการล้นจอ
+  btn.style.cssText = 'display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;';
 }
 
 function updateNotificationBadge() {
@@ -950,7 +954,7 @@ function openIdentityModal(next) {
   openModal(`
     <h3>${isCommittee() ? '👤 เลือกชื่อของคุณก่อน' : '👋 คุณคือเพื่อนคนไหนคะ?'}</h3>
     <button type="button" class="btn btn-primary" id="idNewBtn" style="width:100%;margin:12px 0 18px;">ลงทะเบียนครั้งแรก</button>
-    <p style="margin-bottom:8px;"><strong>เคยลงทะเบียนแล้ว แต่เปลี่ยนเครื่องหรือล้างข้อมูล?</strong><br/>ไม่ต้องลงทะเบียนใหม่ ค้นหาแล้วแตะชื่อตัวเอง ${isCommittee() ? 'เครื่องนี้จะใช้ชื่อนั้นทันที' : 'กรรมการจะยืนยันให้'}ค่ะ</p>
+    <p style="margin-bottom:8px;"><strong>เคยลงทะเบียนแล้ว แต่เปลี่ยนเครื่องหรือล้างข้อมูล?</strong><br/>ไม่ต้องลงทะเบียนใหม่ ค้นหาแล้วแตะ${isCommittee() ? '<strong>ชื่อของตัวคุณเอง</strong> กรรมการแต่ละคนเลือกชื่อของตัวเอง เครื่องนี้จะใช้ชื่อนั้นทันที' : 'ชื่อตัวเอง กรรมการจะยืนยันให้'}ค่ะ</p>
     <input class="input" id="idSearch" type="search" autocomplete="off" aria-label="ค้นหาชื่อของคุณ" placeholder="🔍 พิมพ์ชื่อเล่นหรือชื่อจริง" />
     <select class="input" id="idRoom" aria-label="หรือเลือกจากห้อง" style="margin-top:8px;">${rooms}</select>
     <div id="idList" style="display:flex;flex-direction:column;gap:8px;margin-top:10px;max-height:300px;overflow:auto;"></div>
@@ -984,6 +988,8 @@ function openIdentityModal(next) {
 /** ขอใช้ชื่อเดิมบนเครื่องนี้ ยังไม่มีสิทธิ์ใดๆ จนกว่ากรรมการจะยืนยัน (เครื่องกรรมการผูกชื่อได้ทันที) */
 async function claimOldName(btn, next) {
   const id = btn.dataset.claim;
+  const chief = isCommittee() && !btn.dataset.sure && state.profiles.find((p) => p.id === id && p.role === 'president');
+  if (chief) return confirmPresident(chief, next);
   btn.disabled = true;
   try {
     if (isCommittee()) {
@@ -1000,6 +1006,20 @@ async function claimOldName(btn, next) {
     btn.disabled = false;
     handleSyncError(err);
   }
+}
+
+/** กรรมการทุกคนใช้รหัสเดียวกัน จึงถามก่อนใช้ชื่อประธาน กันแตะผิดคน (ไม่ใช่การพิสูจน์ตัวตน) */
+function confirmPresident(chief, next) {
+  openModal(`
+    <h3>👑 คุณคือประธานรุ่นใช่ไหมคะ?</h3>
+    <p style="font-size:1.05rem;"><strong>${esc(chief.nickname)} — ${esc(chief.maidenName)}</strong> คือประธานรุ่น ถ้าคุณเป็นกรรมการหรือตัวแทนห้อง กรุณาเลือกชื่อของคุณเองค่ะ</p>
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      <button type="button" class="btn btn-primary" id="chiefYes" data-claim="${esc(chief.id)}" data-sure="1">ใช่ ฉันคือ${esc(chief.nickname)}</button>
+      <button type="button" class="btn btn-outline" id="chiefNo">ไม่ใช่ เลือกชื่ออื่น</button>
+    </div>`);
+  const yes = document.getElementById('chiefYes');
+  yes.onclick = () => claimOldName(yes, next);
+  document.getElementById('chiefNo').onclick = () => openIdentityModal(next);
 }
 
 /** กรรมการผูกชื่อตัวเองกับเครื่องนี้ได้ทันที */
@@ -1063,6 +1083,7 @@ function openAccountModal() {
       ${guest ? '<button type="button" class="btn btn-primary" id="acWho">ลงทะเบียนหรือเลือกชื่อของฉัน</button>' : ''}
       ${guest || status === 'confirmed' ? '' : '<button type="button" class="btn btn-line" id="acNotify">💬 แจ้งกรรมการใน LINE</button>'}
       ${status === 'claiming' ? '<button type="button" class="btn btn-outline" id="acNotMe">ไม่ใช่ชื่อของฉัน เลือกใหม่</button>' : ''}
+      ${isCommittee() && !IS_DEMO && !guest && status !== 'claiming' ? '<button type="button" class="btn btn-outline" id="acNotMe">🔄 ไม่ใช่ชื่อฉัน เลือกใหม่</button>' : ''}
       ${own ? '<button type="button" class="btn btn-primary" id="acEdit">✏️ แก้ข้อมูลและรูปของฉัน</button>' : ''}
       ${!guest && own && newsContext().trusted ? '<button type="button" class="btn btn-outline" id="acAvatar">🎭 เลือกการ์ตูนแทนตัวฉัน</button><button type="button" class="btn btn-outline" id="acBirthday">🎂 วันเกิดของฉัน</button>' : ''}
       ${status === 'confirmed' ? `<button type="button" class="btn btn-outline" id="acPosts">📝 โพสต์ของฉัน (${posts.length})</button>` : ''}
@@ -6677,11 +6698,12 @@ function initApp() {
     btn.onclick = () => setTab(btn.dataset.tab);
   });
 
+  startFaces();
   render();
 
   if (IS_DEMO) return;
   connectSync({ getState: () => state, onRemote: adoptRemote, onSyncError: handleSyncError });
-  if (access.code) pullStateFromCloud();
+  if (access.code) pullStateFromCloud().then((ok) => ok && forgetUnusedFaces(state)).catch(() => {});
   else openGate();
   // กลับมาที่แอพแล้วดึงข้อมูลล่าสุด ยกเว้นตอนกำลังกรอกอะไรค้างอยู่
   document.addEventListener('visibilitychange', () => {
