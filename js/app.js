@@ -58,6 +58,7 @@ import {
   downloadIcsCalendarFile,
   buildReminderEmail
 } from './image-utils.js';
+import { renderPhotoCorner, bindPhotoCorner, removePhotosOf, shrinkPhoto } from './photos.js';
 import { renderLostRoom, bindLostRoom } from './lost-room.js';
 
 import {
@@ -77,7 +78,7 @@ let state = loadState();
 let currentTab = 'home';
 let selectedRoomFilter = 1;
 let yearbookSearch = '';
-let storiesSubTab = 'stories'; // 'stories' | 'global_chat'
+let storiesSubTab = 'stories'; // 'stories' | 'photos' | 'global_chat' | 'health_qa'
 let storyRoomFilter = 'all';
 let pollsSubTab = 'polls'; // 'polls' | 'songs'
 let registerSubTab = 'rsvp'; // 'rsvp' | 'travel'
@@ -2533,6 +2534,14 @@ function bindYearbookEvents() {
 // TAB 3: STORIES (PER ROOM & ALL) + WHOLE-CLASS CHAT (แชทรวมทั้งรุ่น 12 ห้อง)
 // ============================================================================
 
+const photoApp = {
+  esc, openModal, closeModal, showToast, render,
+  myName: () => {
+    const me = getActiveProfile(state);
+    return `${me.nickname} (${getRoomCode(state, me.roomId)})`;
+  }
+};
+
 function renderStoriesAndChat() {
   const me = getActiveProfile(state);
   const canModerate = isPresident(me) || isDemoRep(me);
@@ -2556,6 +2565,7 @@ function renderStoriesAndChat() {
       <!-- 3 Large Gen-X Sub-Tabs: Stories | Global Chat | Doctor & Nurse Health Q&A -->
       <div class="subtab-bar">
         <button class="subtab-btn ${storiesSubTab === 'stories' ? 'active' : ''}" id="subStoriesBtn">📖 เรื่องเล่าสู่กันฟัง (${state.stories.length})</button>
+        <button class="subtab-btn ${storiesSubTab === 'photos' ? 'active' : ''}" id="subPhotosBtn">📸 อวดภาพ</button>
         <button class="subtab-btn ${storiesSubTab === 'global_chat' ? 'active' : ''}" id="subGlobalChatBtn">💬 แชทรวม 12 ห้อง (${state.globalChat.length})</button>
         <button class="subtab-btn ${storiesSubTab === 'health_qa' ? 'active' : ''}" id="subHealthQaBtn">🩺 ถาม-ตอบสุขภาพวัยเก๋า (${(state.healthQA || []).length})</button>
       </div>
@@ -2614,6 +2624,7 @@ function renderStoriesAndChat() {
       `
           : ''
       }
+      ${storiesSubTab === 'photos' ? renderPhotoCorner(photoApp) : ''}
       ${
         storiesSubTab === 'global_chat'
           ? `
@@ -2739,6 +2750,10 @@ function bindStoriesEvents() {
     storiesSubTab = 'stories';
     render();
   };
+  document.getElementById('subPhotosBtn').onclick = () => {
+    storiesSubTab = 'photos';
+    render();
+  };
   document.getElementById('subGlobalChatBtn').onclick = () => {
     storiesSubTab = 'global_chat';
     render();
@@ -2748,7 +2763,9 @@ function bindStoriesEvents() {
     render();
   };
 
-  if (storiesSubTab === 'stories') {
+  if (storiesSubTab === 'photos') {
+    bindPhotoCorner(photoApp);
+  } else if (storiesSubTab === 'stories') {
     document.querySelectorAll('[data-story-room]').forEach((b) => {
       b.onclick = () => {
         storyRoomFilter = b.dataset.storyRoom;
@@ -4836,14 +4853,14 @@ function openOnboardingModal({ forgot = false } = {}) {
   document.getElementById('obPhotoNowFile').onchange = async (e) => {
     const f = e.target.files?.[0];
     if (!f) return;
-    const res = await compressImageFile(f, 720, 0.74);
+    const res = await shrinkPhoto(f, 720, 50);
     obPhotoNow = res.dataUrl;
     document.getElementById('obPhotoNowInfo').textContent = `อัปโหลดและย่อภาพแล้ว (${res.approxKb} KB) ✓`;
   };
   document.getElementById('obPhotoThenFile').onchange = async (e) => {
     const f = e.target.files?.[0];
     if (!f) return;
-    const res = await compressImageFile(f, 720, 0.74);
+    const res = await shrinkPhoto(f, 720, 50);
     obPhotoThen = res.dataUrl;
     document.getElementById('obPhotoThenInfo').textContent = `อัปโหลดภาพปี 2535 แล้ว (${res.approxKb} KB) ✓`;
   };
@@ -5126,14 +5143,14 @@ function openProfileEditorModal(existing, defaultRoomId = 1, lockRoom = false) {
   document.getElementById('pfPhotoNow').onchange = async (e) => {
     const f = e.target.files?.[0];
     if (!f) return;
-    const res = await compressImageFile(f, 720, 0.74);
+    const res = await shrinkPhoto(f, 720, 50);
     tempPhotoNow = res.dataUrl;
     document.getElementById('pfPhotoNowStatus').textContent = `ย่อรูปเรียบร้อย (${res.approxKb} KB) ✓`;
   };
   document.getElementById('pfPhotoThen').onchange = async (e) => {
     const f = e.target.files?.[0];
     if (!f) return;
-    const res = await compressImageFile(f, 720, 0.74);
+    const res = await shrinkPhoto(f, 720, 50);
     tempPhotoThen = res.dataUrl;
     document.getElementById('pfPhotoThenStatus').textContent = `ย่อรูปเรียบร้อย (${res.approxKb} KB) ✓`;
   };
@@ -5283,7 +5300,7 @@ function openRemoveConfirmModal(ids, fromList = false) {
     <p style="margin-top:10px;"><strong>ลบไปด้วย:</strong> ข้อมูลส่วนตัว การลงทะเบียนงาน ผลโหวต และชื่อในทริปหรือกิจกรรม</p>
     <label style="display:flex;gap:10px;align-items:center;cursor:pointer;">
       <input type="checkbox" id="rmPosts" style="width:22px;height:22px;flex:none;" />
-      <span>ลบโพสต์และแชทของคนเหล่านี้ด้วย ถ้าไม่เลือก ข้อความเดิมจะยังอยู่พร้อมชื่อ</span>
+      <span>ลบโพสต์ แชท และภาพในมุมอวดภาพของคนเหล่านี้ด้วย ถ้าไม่เลือก ข้อความเดิมจะยังอยู่พร้อมชื่อ</span>
     </label>
     <label for="rmWord" style="display:block;margin-top:14px;font-weight:700;">พิมพ์คำว่า ลบ เพื่อยืนยัน</label>
     <input class="input" id="rmWord" autocomplete="off" />
@@ -5308,6 +5325,7 @@ function openRemoveConfirmModal(ids, fromList = false) {
     try {
       // ปฏิเสธคำขอที่ค้างของชื่อเหล่านี้ก่อน เครื่องนั้นจะไม่ผูกกับชื่อที่ลบ
       for (const c of access.claims.filter((x) => gone.includes(x.profileId))) await decideClaim(c.key, c.profileId, false);
+      if (withPosts) for (const id of gone) await removePhotosOf(id);
     } catch (err) {
       closeModal();
       return handleSyncError(err);
