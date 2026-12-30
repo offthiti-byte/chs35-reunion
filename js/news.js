@@ -427,6 +427,7 @@ export function renderNews(ctx) {
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           ${wishButton(ctx, BTN)}
           ${canWrite ? `<button type="button" id="helloWrite" style="${BTN}${wrote || wishSeason() ? '' : 'background:#FFC93C;border-color:#FFC93C;color:#132038;'}flex-basis:100%;min-height:50px;font-size:1.05rem;">✍️ ${wrote ? 'เขียนข้อความใหม่' : 'เขียนทักทายเพื่อนๆ'}</button>` : ''}
+          ${ctx.trusted && !canWrite && !wishSeason() ? `<button type="button" id="helloName" style="${BTN}background:#FFC93C;border-color:#FFC93C;color:#132038;flex-basis:100%;min-height:50px;font-size:1.05rem;">👤 เลือกชื่อของคุณก่อน แล้วเขียนทักทาย</button>` : ''}
           ${canWrite && !ctx.me.photoNowUrl ? `<button type="button" id="helloAvatar" style="${BTN}flex-basis:100%;min-height:50px;font-size:1.05rem;">🎭 เลือกการ์ตูนแทนตัวฉัน</button>` : ''}
           ${many ? `<button type="button" id="helloPrev" aria-label="ข้อความก่อนหน้า" style="${ROUND}">‹</button>` : ''}
           <button type="button" id="newsPause" aria-pressed="${paused}" style="${BTN}">${pauseLabel()}</button>
@@ -610,6 +611,7 @@ export function bindNews(makeCtx) {
   on('helloAvatar', () => makeCtx().pickAvatar());
   on('wishOpen', () => openWall(makeCtx, (id) => (current = id)));
   on('helloWrite', () => openHello(makeCtx()));
+  on('helloName', () => makeCtx().pickName(() => openHello(makeCtx())));
   on('helloPrev', () => showMessage(makeCtx, -1));
   on('helloNext', () => showMessage(makeCtx, 1));
   current = document.querySelector('#helloBubble [data-msg-id]')?.dataset.msgId || '';
