@@ -23,6 +23,7 @@ import {
   INITIAL_MEETINGS
 } from './data.js';
 import { diff, apply, sanitize } from './sync.js';
+import { SONG_POLL, hasSongPoll } from './songs.js';
 
 // ?demo=1 ใช้ข้อมูลสมมติล้วน ไม่อ่านและไม่เขียนข้อมูลเพื่อนจริง (ใช้กับคลิปสาธิต)
 export const IS_DEMO = typeof location !== 'undefined' && new URLSearchParams(location.search).has('demo');
@@ -63,7 +64,7 @@ export function createDefaultState() {
     globalChat: clone(INITIAL_GLOBAL_CHAT).map((m) => ({ ...m, createdAtMs: Date.now() - 3600 * 1000 })),
     healthQA: clone(INITIAL_HEALTH_QA),
     announcements: clone(INITIAL_ANNOUNCEMENTS),
-    polls: clone(INITIAL_POLLS),
+    polls: [...clone(INITIAL_POLLS), clone(SONG_POLL)],
     registrations: clone(INITIAL_REGISTRATIONS),
     trips: clone(INITIAL_TRIPS),
     carePosts: clone(INITIAL_CARE_POSTS),
@@ -199,8 +200,15 @@ export function signOutDevice() {
 const SAMPLE_ACCOUNTS = new Set(['0812345678', '6010885352', '0852218890', '0453772198']);
 const isSample = (x) => SAMPLE_ACCOUNTS.has(String(x || '').replace(/\D/g, ''));
 
+// ห้องพิเศษของเพื่อนที่เรียนด้วยกันถึง ม.3 ฐานข้อมูลเดิมมีแค่ 12 ห้อง จึงเติมให้ตอนโหลด
+const JUNIOR_ROOM = {
+  id: 13, code: 'เพื่อนเก่า ม.ต้น', motto: 'เรียนด้วยกันถึง ม.3 คิดถึงกันเสมอ', targetMembers: 40, lineGroupName: '', lineGroupUrl: ''
+};
+const hasJuniorRoom = (rooms) => (rooms || []).some((r) => Number(r.id) === JUNIOR_ROOM.id);
+
 function tidy(raw) {
   const s = sanitize(raw);
+  if (s.rooms?.length && !hasJuniorRoom(s.rooms)) s.rooms.push({ ...JUNIOR_ROOM });
   for (const ev of s.events || []) {
     if (isSample(ev.promptpayId)) ev.promptpayId = '';
     if (isSample(ev.bankAccountNo)) ev.bankAccountNo = '';
@@ -253,7 +261,14 @@ function accept(out, unsent = null) {
   // ฐานข้อมูลว่าง: ให้กรรมการเป็นผู้ส่งโครงห้องและงานเริ่มต้นขึ้นไป
   if (!remote.rooms?.length) base = { ...base, rooms: [], events: [] };
   const seed = remote.rooms?.length ? base : { ...base, rooms: blankState().rooms, events: blankState().events };
-  onRemote(clone(unsent ? apply(seed, unsent) : seed));
+  // ฐานข้อมูลยังไม่มีห้อง ม.ต้น: ให้เครื่องกรรมการส่งขึ้นไปครั้งเดียว (เพื่อนทั่วไปแก้รายชื่อห้องไม่ได้)
+  const addJunior = access.role === 'committee' && remote.rooms?.length > 0 && !hasJuniorRoom(out.payload.rooms);
+  if (addJunior) base = { ...base, rooms: base.rooms.filter((r) => Number(r.id) !== JUNIOR_ROOM.id) };
+  // หัวข้อโหวตเพลงก็เช่นกัน: เครื่องกรรมการสร้างให้ครั้งเดียว (เพื่อนทั่วไปสร้างโพลใหม่ไม่ได้)
+  const addSongs = access.role === 'committee' && remote.rooms?.length > 0 && !hasSongPoll(seed.polls);
+  const start = addSongs ? { ...seed, polls: [...seed.polls, clone(SONG_POLL)] } : seed;
+  onRemote(clone(unsent ? apply(start, unsent) : start));
+  if (addJunior || addSongs) pushStateToCloud();
 }
 
 let queue = Promise.resolve();
@@ -501,9 +516,6 @@ export function getClassDashboardStats(state) {
   const totalPaidAmount = roomRows.reduce((s, r) => s + r.paidAmount, 0);
   const totalPaidCount = roomRows.reduce((s, r) => s + r.paidCount, 0);
 
-  const rankedByMembers = [...roomRows].sort((a, b) => b.totalProfiles - a.totalProfiles || b.going - a.going);
-  const topRoom = rankedByMembers[0];
-
   // Province map (Opt-in geographic distribution for travel & visiting friends)
   const provinceMap = {};
   for (const p of state.profiles) {
@@ -534,8 +546,6 @@ export function getClassDashboardStats(state) {
 
   return {
     roomRows,
-    rankedByMembers,
-    topRoom,
     totalMembers,
     verifiedMembers,
     totalGoing,
@@ -644,7 +654,7 @@ export function exportReportCsv(state, roomFilter = 'all') {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `CHS35-Report-${event.buddhistYear}-${roomFilter === 'all' ? 'All12Rooms' : `Room6-${roomFilter}`}.csv`;
+  a.download = `CHS35-Report-${event.buddhistYear}-${roomFilter === 'all' ? 'AllRooms' : Number(roomFilter) === JUNIOR_ROOM.id ? 'JuniorHigh' : `Room6-${roomFilter}`}.csv`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

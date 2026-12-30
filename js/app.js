@@ -12,6 +12,7 @@
  */
 
 import { REMINDER_TIMELINE, THAI_REGIONS } from './data.js';
+import { thaiDay, FIRST_DAY, questionOf, answersOf, topScores, buildRound, STORY_PROMPTS, LIFE_TOPICS, ACTIVITY_PLAN, planStatus } from './activities.js';
 import { renderRoomStudentAvatarSvg } from './room-avatars.js';
 import {
   loadState,
@@ -58,14 +59,38 @@ import {
   downloadIcsCalendarFile,
   buildReminderEmail
 } from './image-utils.js';
+import { renderShops, bindShops, hasShop, isShop } from './shops.js';
+import { renderNews, bindNews, postedAt } from './news.js';
+import { renderMusicCard, bindMusicCard } from './music-admin.js';
+import { initMusic, holdMusic } from './music.js';
+import { avatarOf, avatarPicker, bindAvatarPicker, realPhoto } from './avatars.js';
+import { renderPhotoCorner, bindPhotoCorner, removePhotosOf, shrinkPhoto } from './photos.js';
+import { renderLostRoom, bindLostRoom } from './lost-room.js';
+import { renderRoomRace, raceOf, leaderLabel } from './room-race.js';
+import { openPollEditor, askDeletePoll, openAnnouncementEditor, askDeleteAnnouncement, confirmDelete, canEditPost } from './editors.js';
+import { loadPics, picTag, hasPic, shrinkPic, savePic, picError } from './pics.js';
+
+import {
+  SONG_POLL,
+  SONG_POLL_ID,
+  SONGS_PER_PERSON,
+  HITS_PLAYLIST,
+  withoutSongPoll,
+  parseTrackId,
+  trackIdOf,
+  songLink,
+  showTrackPreview,
+  openPlayer
+} from './songs.js';
 
 let state = loadState();
 let currentTab = 'home';
 let selectedRoomFilter = 1;
 let yearbookSearch = '';
-let storiesSubTab = 'stories'; // 'stories' | 'global_chat'
+let storiesSubTab = 'stories'; // 'stories' | 'photos' | 'global_chat' | 'health_qa'
 let storyRoomFilter = 'all';
-let registerSubTab = 'rsvp'; // 'rsvp' | 'travel'
+let pollsSubTab = 'polls'; // 'polls' | 'songs'
+let registerSubTab = 'rsvp'; // 'rsvp' | 'travel' | 'shops'
 let careFilter = 'all';
 let adminRoomFilter = 'all';
 let showAllFeelings = false;
@@ -437,7 +462,7 @@ function updateHeaderRoleBadge() {
   } else if (isRep(me)) {
     btn.textContent = `🤝 ตัวแทน ${getRoomCode(state, repRoomId(me))}`;
   } else {
-    btn.textContent = `🎓 ${me.nickname} (${getRoomCode(state, me.roomId)})`;
+    btn.textContent = `🎓 ${me.nickname} (${getRoomCode(state, me.roomId).replace('เพื่อนเก่า ', '')})`; // ย่อให้ปุ่มไม่ล้นหัวแอพ
   }
 }
 
@@ -505,6 +530,7 @@ function openNotificationsModal() {
   const me = getActiveProfile(state);
   const pendingReq = isPresident(me) ? (state.roomAccessRequests || []).filter((r) => r.status === 'pending').length : 0;
   const pendingSlip = isPresident(me) ? state.registrations.filter((r) => r.paymentStatus === 'pending').length : 0;
+  const openPolls = withoutSongPoll(state.polls).filter((p) => getPollScheduleState(p).canVote);
   openModal(`
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
       <h3>🔔 ศูนย์แจ้งเตือน ฉ.ส. 35</h3>
@@ -531,14 +557,18 @@ function openNotificationsModal() {
              </button>`
           : ''
       }
-      <button type="button" class="card" id="nfGoMeet" style="margin:0;padding:12px;text-align:left;cursor:pointer;">
-        <strong>📹 นัดประชุมตัวแทน 12 ห้อง (Google Meet)</strong>
-        <div style="font-size:0.82rem;color:var(--ink-muted);">วันอาทิตย์ที่ 17 มกราคม 2570 • 20:00 – 20:30 น.</div>
-      </button>
-      <button type="button" class="card" id="nfGoPoll" style="margin:0;padding:12px;text-align:left;cursor:pointer;">
-        <strong>🗳️ กำลังเปิดโหวตเวลาและสถานที่ (เสาร์ 13 มี.ค. 2570)</strong>
-        <div style="font-size:0.82rem;color:var(--ink-muted);">แตะเพื่อเข้าไปโหวตและดูรูปร้านอาหาร →</div>
-      </button>
+      ${(state.meetings || [])
+        .map((mt) => `<button type="button" class="card" data-nf-go="home" style="margin:0;padding:12px;text-align:left;cursor:pointer;">
+        <strong>📹 ${esc(mt.title)}</strong>
+        <div style="font-size:0.82rem;color:var(--ink-muted);">${esc(mt.dateLabel)}</div>
+      </button>`)
+        .join('')}
+      ${openPolls
+        .map((p) => `<button type="button" class="card" data-nf-go="polls" style="margin:0;padding:12px;text-align:left;cursor:pointer;">
+        <strong>🗳️ ${esc(p.question)}</strong>
+        <div style="font-size:0.82rem;color:var(--ink-muted);">แตะเพื่อเข้าไปโหวต →</div>
+      </button>`)
+        .join('')}
     </div>
   `);
   document.getElementById('closeNotifModal').onclick = closeModal;
@@ -546,8 +576,13 @@ function openNotificationsModal() {
   if (gRar) gRar.onclick = () => { closeModal(); setTab('admin'); };
   const gSlip = document.getElementById('nfGoSlip');
   if (gSlip) gSlip.onclick = () => { closeModal(); setTab('admin'); };
-  document.getElementById('nfGoMeet').onclick = () => { closeModal(); setTab('home'); };
-  document.getElementById('nfGoPoll').onclick = () => { closeModal(); setTab('polls'); };
+  document.querySelectorAll('[data-nf-go]').forEach((b) => {
+    b.onclick = () => {
+      if (b.dataset.nfGo === 'polls') pollsSubTab = 'polls';
+      closeModal();
+      setTab(b.dataset.nfGo);
+    };
+  });
 }
 
 function setTab(tabName) {
@@ -765,7 +800,8 @@ function renderPendingBar() {
   };
   if (IS_DEMO || !access.code) return show('');
   if (staff) {
-    show(waiting && currentTab !== 'admin' ? `🔔 มีเพื่อนรอยืนยัน ${waiting} คน <button type="button" class="btn btn-primary btn-sm" id="goWaiting">ดูรายชื่อ</button>` : '');
+    show(waiting && currentTab !== 'admin' ? `🔔 มีเพื่อนรอยืนยัน ${waiting} คน <button type="button" class="btn btn-primary btn-sm" id="goWaiting">ดูรายชื่อ</button>` : getActiveProfile(state).id === 'guest' ? '👤 เครื่องนี้ยังไม่มีชื่อ เลือกชื่อก่อนจึงจะเขียนทักทายหรืออวยพรได้ <button type="button" class="btn btn-primary btn-sm" id="whoAmIBtn">เลือกชื่อของคุณก่อน</button>' : '');
+    on('whoAmIBtn', openIdentityModal);
     return on('goWaiting', () => setTab('admin'));
   }
   const links = myLinks(state.profiles);
@@ -792,6 +828,7 @@ let greetingAudio = null;
 /** ต้องเรียกตอนเพื่อนแตะปุ่ม เพราะ iPhone ไม่ยอมให้เล่นเสียงหลังรอเซิร์ฟเวอร์ ถ้าไม่ได้เริ่มจากการแตะ */
 function unlockGreeting() {
   greetingAudio = new Audio(SILENT_AUDIO);
+  holdMusic('greeting', true);
   greetingAudio.play().catch(() => {});
 }
 
@@ -805,17 +842,27 @@ const greetingCard = () => `
 /** เล่นทันทีหนึ่งครั้ง แล้วให้แตะฟังซ้ำได้ ถ้าไม่มีไฟล์เสียงจะเหลือแค่ข้อความ */
 function startGreeting() {
   const btn = document.getElementById('greetingPlay');
-  if (!btn || !greetingAudio) return;
+  if (!btn || !greetingAudio) return holdMusic('greeting', false);
   const audio = greetingAudio;
-  audio.onerror = () => btn.remove();
-  audio.onplaying = () => (btn.textContent = '🔊 กำลังเล่น...');
-  audio.onended = () => (btn.textContent = '🔊 ฟังอีกครั้ง');
+  audio.onerror = () => {
+    btn.remove();
+    holdMusic('greeting', false);
+  };
+  audio.onplaying = () => {
+    btn.textContent = '🔊 กำลังเล่น...';
+    holdMusic('greeting', true);
+  };
+  audio.onpause = () => holdMusic('greeting', false);
+  audio.onended = () => {
+    btn.textContent = '🔊 ฟังอีกครั้ง';
+    holdMusic('greeting', false);
+  };
   btn.onclick = () => {
     audio.currentTime = 0;
     audio.play().catch(() => {});
   };
   audio.src = GREETING_AUDIO;
-  audio.play().catch(() => {});
+  audio.play().catch(() => holdMusic('greeting', false));
 }
 
 function openGreetingModal() {
@@ -883,16 +930,17 @@ function openGate(kind = '', note = '') {
   };
 }
 
-function openIdentityModal() {
-  const rooms = state.rooms.map((r) => `<option value="${r.id}">${esc(r.code)}</option>`).join('');
+/** next = งานที่กำลังจะทำก่อนถูกถามชื่อ (เช่น เขียนอวยพร) เปิดต่อให้เมื่อเครื่องกรรมการเลือกชื่อแล้ว */
+function openIdentityModal(next) {
+  const rooms = state.rooms.map((r) => `<option value="${r.id}">${esc(r.code)}</option>`).join('') + '<option value="0">จำห้องไม่ได้</option>';
   openModal(`
-    <h3>👋 คุณคือเพื่อนคนไหนคะ?</h3>
+    <h3>${isCommittee() ? '👤 เลือกชื่อของคุณก่อน' : '👋 คุณคือเพื่อนคนไหนคะ?'}</h3>
     <button type="button" class="btn btn-primary" id="idNewBtn" style="width:100%;margin:12px 0 18px;">ลงทะเบียนครั้งแรก</button>
-    <p><strong>เคยมีชื่อในแอพแล้ว</strong> เลือกห้องและแตะชื่อตัวเอง กรรมการจะยืนยันให้ค่ะ</p>
+    <p><strong>เคยมีชื่อในแอพแล้ว</strong> เลือกห้องและแตะชื่อตัวเอง ${isCommittee() ? 'เครื่องนี้จะใช้ชื่อนั้นทันที' : 'กรรมการจะยืนยันให้'}ค่ะ</p>
     <select class="input" id="idRoom">${rooms}</select>
     <div id="idList" style="display:flex;flex-direction:column;gap:8px;margin-top:10px;max-height:300px;overflow:auto;"></div>
   `);
-  document.getElementById('idNewBtn').onclick = openOnboardingModal;
+  document.getElementById('idNewBtn').onclick = () => openOnboardingModal();
   const sel = document.getElementById('idRoom');
   const list = document.getElementById('idList');
   const show = () => {
@@ -906,7 +954,11 @@ function openIdentityModal() {
         try {
           if (isCommittee()) {
             await bindOwnProfile(b.dataset.claim);
-            return closeModal();
+            if (getActiveProfile(state).id !== b.dataset.claim) return (b.disabled = false);
+            closeModal();
+            showToast(`เครื่องนี้ใช้ชื่อ “${getActiveProfile(state).nickname}” แล้วค่ะ`);
+            if (typeof next === 'function') next();
+            return;
           }
           await claimProfile(b.dataset.claim);
           openNotifyModal();
@@ -932,6 +984,34 @@ async function bindOwnProfile(id) {
   }
 }
 
+function openAvatarModal() {
+  const me = getActiveProfile(state);
+  const oldPhoto = realPhoto(me.photoNowUrl);
+  let pick = me.photoNowUrl || '';
+  openModal(`
+    <h3>🎭 เลือกการ์ตูนแทนตัวคุณ</h3>
+    <p>การ์ตูนตัวนี้จะพูดแทนคุณบนเวทีทักทาย และขึ้นแทนรูปโปรไฟล์ เปลี่ยนได้ตลอด${oldPhoto ? ' <strong>ตอนนี้คุณใช้รูปจริงอยู่ ถ้าบันทึกการ์ตูน รูปจริงจะถูกแทนที่</strong>' : ''}</p>
+    ${avatarPicker(pick)}
+    <div class="btn-row" style="justify-content:flex-end;position:sticky;bottom:-24px;background:#FFF;padding:12px 0 24px;margin:8px 0 -24px;">
+      <button type="button" class="btn btn-outline" id="avCancel">ยกเลิก</button>
+      <button type="button" class="btn btn-primary" id="avSave">ใช้ตัวนี้</button>
+    </div>
+  `);
+  bindAvatarPicker(document.querySelector('[data-avatars]'), (url) => {
+    pick = url || oldPhoto;
+  });
+  document.getElementById('avCancel').onclick = closeModal;
+  document.getElementById('avSave').onclick = () => {
+    const mine = state.profiles.find((p) => p.id === me.id);
+    if (!mine) return;
+    mine.photoNowUrl = pick;
+    persist();
+    closeModal();
+    render();
+    showToast(avatarOf(pick) ? `“${avatarOf(pick).name}” เป็นตัวแทนของคุณแล้ว 🎉` : 'บันทึกแล้ว');
+  };
+}
+
 function openAccountModal() {
   const me = getActiveProfile(state);
   const links = myLinks(state.profiles);
@@ -941,6 +1021,7 @@ function openAccountModal() {
     ${isCommittee() || isRoomRep() || !links.length ? '' : `<p>${links.some((m) => m.approved) ? '<span class="badge-soft badge-green">✅ กรรมการยืนยันแล้ว</span>' : '<span class="badge-soft badge-coral">⏳ รอกรรมการยืนยัน</span>'}</p>`}
     <div style="display:flex;flex-direction:column;gap:10px;">
       ${links.length ? '' : '<button type="button" class="btn btn-primary" id="acWho">ลงทะเบียนหรือเลือกชื่อของฉัน</button>'}
+      ${me.id !== 'guest' && newsContext().trusted ? '<button type="button" class="btn btn-primary" id="acAvatar">🎭 เลือกการ์ตูนแทนตัวฉัน</button>' : ''}
       ${isCommittee() ? '' : '<button type="button" class="btn btn-navy" id="acCommittee">👑 ใส่รหัสกรรมการหรือตัวแทนห้อง</button>'}
       <button type="button" class="btn btn-outline" id="acOut">🚪 ออกจากเครื่องนี้ (ลบข้อมูลในเครื่อง)</button>
       <button type="button" class="btn btn-outline" id="acClose">ปิด</button>
@@ -951,6 +1032,7 @@ function openAccountModal() {
     if (el) el.onclick = fn;
   };
   on('acWho', openIdentityModal);
+  on('acAvatar', openAvatarModal);
   on('acCommittee', () => {
     closeModal();
     openGate('committee');
@@ -962,16 +1044,445 @@ function openAccountModal() {
   on('acClose', closeModal);
 }
 
+// ============================================================================
+// กิจกรรมหน้ารวม: คำถามวันนี้ + เกมทายชื่อเล่น (คำถามและการสุ่มอยู่ใน activities.js)
+// ============================================================================
+
+let questionBack = 0; // ดูคำถามย้อนหลังกี่วัน
+let showAllAnswers = false;
+let answerDraft = '';
+
+/** เซิร์ฟเวอร์รับข้อความจากเพื่อนที่ยืนยันแล้วเท่านั้น จึงไม่เปิดช่องให้พิมพ์แล้วข้อความหาย */
+const canJoinActivities = () => IS_DEMO || isCommittee() || access.mine.some((m) => m.approved);
+
+function postToGlobalChat(topic, content, extra = {}) {
+  const me = getActiveProfile(state);
+  state.globalChat.push({
+    id: `gc-${Date.now()}`,
+    authorId: me.id,
+    authorName: me.id === 'guest' ? me.nickname : `${me.nickname} (${getRoomCode(state, me.roomId)})`,
+    topic,
+    content,
+    createdAt: formatThaiDateTime(new Date().toISOString()),
+    createdAtMs: Date.now(),
+    ...extra
+  });
+  persist();
+}
+
+// คำตอบเก็บเป็นเรื่องเล่ารวมทั้งรุ่น จึงกดหัวใจได้และไม่ถูกล้างตามแชทเก่า
+function postAnswer(day, text) {
+  const me = getActiveProfile(state);
+  state.stories.unshift({
+    id: `qa-${Date.now()}`,
+    roomId: 0,
+    authorId: me.id,
+    authorName: me.id === 'guest' ? me.nickname : `${me.nickname} (${getRoomCode(state, me.roomId)})`,
+    tag: '#คำถามชวนคุย',
+    title: questionOf(day).text,
+    body: text,
+    photoUrl: '',
+    questionId: `dq-${day}`,
+    reactions: { heart: 0, laugh: 0, fire: 0, teacher: 0 },
+    createdAt: formatThaiDateTime(new Date().toISOString())
+  });
+  persist();
+}
+
+const LIKED_KEY = 'chs35_liked_v1';
+let likedAnswers = [];
+try {
+  likedAnswers = IS_DEMO ? [] : JSON.parse(localStorage.getItem(LIKED_KEY) || '[]');
+} catch {}
+
+const activityLineUrl = (text) => `https://line.me/R/share?text=${encodeURIComponent(`${text}\n👉 ${location.origin}${location.pathname}`)}`;
+
+function renderActivities() {
+  const day = thaiDay() - questionBack;
+  const { text: question, quick = [] } = questionOf(day);
+  const answers = answersOf(state.stories, day);
+  const me = getActiveProfile(state);
+  const canDelete = (a) => a.authorId === me.id || isPresident(me);
+  const shown = showAllAnswers ? answers : answers.slice(0, 3);
+  const scores = topScores(state.globalChat);
+  const joined = canJoinActivities();
+  const when = questionBack === 0 ? 'วันนี้' : questionBack === 1 ? 'เมื่อวาน' : `${questionBack} วันก่อน`;
+  return `
+    <div class="card" id="sec-play" style="margin-bottom:18px;border:2px solid var(--coral);">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <span class="badge-soft badge-coral">💭 คำถามชวนคุย • ${when}</span>
+        <div style="display:flex;gap:6px;">
+          ${questionBack < 6 && day > FIRST_DAY ? '<button type="button" class="btn btn-outline btn-sm" id="olderQuestionBtn">‹ วันก่อนหน้า</button>' : ''}
+          ${questionBack > 0 ? '<button type="button" class="btn btn-outline btn-sm" id="todayQuestionBtn">คำถามวันนี้</button>' : ''}
+        </div>
+      </div>
+      <h2 style="font-size:1.3rem;line-height:1.5;margin:10px 0 12px;">${esc(question)}</h2>
+      ${
+        joined
+          ? `${quick.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">${quick.map((c) => `<button type="button" class="react-chip" data-quick-answer="${esc(c)}" style="min-height:44px;">${esc(c)}</button>`).join('')}</div>` : ''}
+             <form id="dailyAnswerForm" style="display:flex;gap:8px;flex-wrap:wrap;">
+               <input type="text" class="input" id="dailyAnswerInput" maxlength="500" required aria-label="คำตอบของคุณ" value="${esc(answerDraft)}" placeholder="พิมพ์คำตอบ หรือคุยต่อจากเพื่อน..." style="flex:1 1 220px;min-width:0;min-height:48px;" />
+               <button type="submit" class="btn btn-primary">ส่งคำตอบ</button>
+             </form>
+             <p style="margin:6px 0 0;font-size:0.84rem;color:var(--ink-muted);">ตอบเรื่องของตัวเองนะคะ เห็นเฉพาะเพื่อนที่กรรมการยืนยันแล้ว และลบคำตอบของตัวเองได้</p>`
+          : '<p style="margin:0;color:var(--ink-muted);">🔒 ลงทะเบียนและรอกรรมการยืนยันก่อน จึงจะอ่านคำตอบ ร่วมตอบ และเล่นเกมได้ค่ะ</p>'
+      }
+      ${
+        joined
+          ? `<div style="display:flex;flex-direction:column;gap:8px;margin-top:12px;">
+               ${
+                 shown
+                   .map(
+                     (a) => `<div style="padding:10px 14px;border-radius:12px;background:var(--cream);border:1px solid var(--border);overflow-wrap:anywhere;">
+                       <strong style="color:var(--navy);">${esc(a.authorName)}</strong>
+                       <p style="margin:2px 0 6px;">${esc(a.body)}</p>
+                       <div style="display:flex;gap:8px;">
+                         <button type="button" class="react-chip" data-like-answer="${a.id}" aria-pressed="${likedAnswers.includes(a.id)}">${likedAnswers.includes(a.id) ? '❤️ ถูกใจแล้ว' : '🤍 ถูกใจ'} (${Number(a.reactions?.heart) || 0})</button>
+                         ${canDelete(a) ? `<button type="button" class="btn btn-outline btn-sm" data-del-answer="${a.id}" style="min-height:32px;padding:2px 10px;">${a.authorId === me.id ? 'ลบคำตอบของฉัน' : 'ลบ'}</button>` : ''}
+                       </div>
+                     </div>`
+                   )
+                   .join('') || `<p style="margin:0;color:var(--ink-muted);">${questionBack ? 'วันนั้นยังไม่มีใครตอบ ตอบย้อนหลังได้ค่ะ' : 'ยังไม่มีใครตอบ มาเปิดวงคุยเป็นคนแรกกันค่ะ'}</p>`
+               }
+             </div>`
+          : ''
+      }
+      <div class="btn-row" style="margin-top:12px;">
+        ${joined && answers.length > 3 ? `<button type="button" class="btn btn-outline btn-sm" id="allAnswersBtn">${showAllAnswers ? 'ย่อคำตอบ' : `ดูทั้งหมด ${answers.length} คำตอบ`}</button>` : ''}
+        <a class="btn btn-line btn-sm" href="${activityLineUrl(`💭 คำถามชวนคุย ฉ.ส. 35: ${question}\nแวะมาตอบกันในแอพนะ`)}" target="_blank" rel="noopener">💬 ชวนเพื่อนใน LINE มาตอบ</a>
+      </div>
+
+      ${
+        joined
+          ? `<div style="margin-top:16px;padding:14px 16px;border-radius:16px;background:linear-gradient(135deg,#123370 0%,#1E4A99 100%);color:#FFF;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+               <div style="flex:1 1 220px;min-width:0;">
+                 <h3 style="color:#FFF;font-size:1.15rem;margin:0;">🎮 เกมทายชื่อเล่นเพื่อน</h3>
+                 <p style="margin:2px 0 0;color:#DCE7FF;font-size:0.92rem;">${
+                   scores.length
+                     ? `🏆 7 วันนี้: ${scores.map((s) => `${esc(s.name)} ${s.score}/${s.total}`).join(' • ')}`
+                     : 'ยังจำกันได้ไหม? รอบละไม่เกิน 10 ข้อ มาทำคะแนนเป็นคนแรกกัน'
+                 }</p>
+               </div>
+               <button type="button" class="btn btn-primary" id="playNicknameBtn">▶ เล่นเลย</button>
+             </div>`
+          : ''
+      }
+    </div>
+
+    ${joined ? renderStoryInvite() : ''}
+    ${renderActivityPlan()}`;
+}
+
+function renderStoryInvite() {
+  const latest = state.stories.find((x) => !x.questionId && !x.replyTo);
+  return `
+    <div class="card" id="sec-tell" style="margin-bottom:18px;">
+      <h3 style="font-size:1.2rem;margin:0;">📖 มาเล่าเรื่องสมัยเรียนกัน</h3>
+      <p style="margin:2px 0 10px;color:var(--ink-muted);">แตะหัวข้อที่ชอบ แล้วเล่าสั้นๆ แค่ 2-3 บรรทัดก็ได้ค่ะ</p>
+      ${renderStoryPrompts()}
+      ${
+        latest
+          ? `<div style="margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--cream);border:1px solid var(--border);overflow-wrap:anywhere;">
+               <strong style="color:var(--navy);">${esc(latest.title)}</strong>
+               <p style="margin:2px 0;">${esc(latest.body.length > 140 ? `${latest.body.slice(0, 140)}…` : latest.body)}</p>
+               <span style="font-size:0.84rem;color:var(--ink-muted);">${esc(latest.authorName)}</span>
+             </div>`
+          : ''
+      }
+      <div class="btn-row" style="margin-top:12px;"><button type="button" class="btn btn-navy btn-sm" id="readStoriesBtn">อ่านเรื่องของเพื่อนทั้งหมด</button></div>
+    </div>`;
+}
+
+const renderStoryPrompts = () =>
+  `<div style="display:flex;gap:8px;flex-wrap:wrap;">${STORY_PROMPTS.map((t) => `<button type="button" class="react-chip" data-story-prompt="${esc(t)}" style="min-height:44px;">${esc(t)}</button>`).join('')}</div>`;
+
+function bindStoryPrompts() {
+  document.querySelectorAll('[data-story-prompt]').forEach((b) => {
+    b.onclick = () => openStoryModal(b.dataset.storyPrompt);
+  });
+}
+
+function renderActivityPlan() {
+  return `
+    <div class="card" id="sec-plan" style="margin-bottom:18px;">
+      <h3 style="font-size:1.2rem;margin:0 0 10px;">🗓️ กิจกรรมรุ่นเรา นับถอยหลังถึงวันงาน</h3>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        ${ACTIVITY_PLAN.map((step) => {
+          const status = planStatus(step);
+          return `<div style="padding:12px 14px;border-radius:12px;border:${status === 'now' ? '2px solid var(--coral)' : '1px solid var(--border)'};background:${status === 'now' ? 'var(--coral-soft)' : 'var(--cream)'};${status === 'past' ? 'opacity:.6;' : ''}">
+            <strong style="color:var(--navy);">${step.when} ${step.title}</strong>
+            ${status === 'now' ? '<span class="badge-soft badge-coral" style="margin-left:6px;">ตอนนี้</span>' : status === 'past' ? '<span class="badge-soft" style="margin-left:6px;">ผ่านแล้ว</span>' : ''}
+            <ul style="margin:4px 0 0;padding-left:1.2em;">${step.items.map((t) => `<li>${t}</li>`).join('')}</ul>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>`;
+}
+
+function bindActivities() {
+  const on = (id, action) => {
+    const el = document.getElementById(id);
+    if (el) el.onclick = action;
+  };
+  const show = (back) => () => {
+    questionBack = back;
+    showAllAnswers = false;
+    render();
+  };
+  on('olderQuestionBtn', show(questionBack + 1));
+  on('todayQuestionBtn', show(0));
+  on('allAnswersBtn', () => {
+    showAllAnswers = !showAllAnswers;
+    render();
+  });
+  on('playNicknameBtn', openNicknameGame);
+  on('readStoriesBtn', () => {
+    storiesSubTab = 'stories';
+    setTab('stories');
+  });
+  bindStoryPrompts();
+  document.querySelectorAll('[data-like-answer]').forEach((b) => {
+    b.onclick = () => {
+      const a = state.stories.find((x) => x.id === b.dataset.likeAnswer);
+      if (!a || likedAnswers.includes(a.id)) return;
+      a.reactions = { ...a.reactions, heart: (Number(a.reactions?.heart) || 0) + 1 };
+      likedAnswers = [...likedAnswers, a.id].slice(-500);
+      if (!IS_DEMO) localStorage.setItem(LIKED_KEY, JSON.stringify(likedAnswers));
+      persist();
+      render();
+    };
+  });
+  document.querySelectorAll('[data-del-answer]').forEach((b) => {
+    b.onclick = () => {
+      state.stories = state.stories.filter((x) => x.id !== b.dataset.delAnswer);
+      persist();
+      render();
+      showToast('ลบคำตอบแล้วค่ะ');
+    };
+  });
+  const form = document.getElementById('dailyAnswerForm');
+  if (!form) return;
+  const input = document.getElementById('dailyAnswerInput');
+  // วันอาจเปลี่ยนตอนเที่ยงคืนขณะพิมพ์ จึงผูกคำตอบกับข้อที่เห็นอยู่
+  const day = thaiDay() - questionBack;
+  input.oninput = () => {
+    answerDraft = input.value;
+  };
+  const send = (text) => {
+    if (!text) return;
+    answerDraft = '';
+    postAnswer(day, text);
+    render();
+    showToast('ส่งคำตอบแล้วค่ะ เพื่อนทุกห้องอ่านและกดถูกใจได้ที่หน้านี้');
+  };
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    send(input.value.trim());
+  };
+  document.querySelectorAll('[data-quick-answer]').forEach((b) => {
+    b.onclick = () => send(b.dataset.quickAnswer);
+  });
+}
+
+function openNicknameGame() {
+  hapticTap(10);
+  const me = getActiveProfile(state);
+  const round = buildRound({
+    profiles: state.profiles,
+    meId: me.id,
+    canSeePhoto: (p) => canAccessRoom(state, me, p.roomId)
+  });
+  if (!round.length) return showToast('ยังมีเพื่อนในทำเนียบไม่พอสำหรับเล่นเกม ชวนเพื่อนมาลงทะเบียนเพิ่มกันค่ะ');
+  let score = 0;
+
+  const ask = (i) => {
+    const q = round[i];
+    const room = getRoomCode(state, q.roomId);
+    openModal(`
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+        <strong style="color:var(--navy);">🎮 ข้อ ${i + 1}/${round.length} • ถูก ${score}</strong>
+        <button type="button" class="icon-circle-btn" id="gameCloseBtn" aria-label="ปิดเกม">✕</button>
+      </div>
+      ${
+        q.kind === 'photo'
+          ? `<div style="width:100%;height:min(38vh,300px);border-radius:16px;overflow:hidden;background:var(--cream-warm);"><img src="${esc(q.photo)}" alt="รูปเพื่อนที่ให้ทาย" style="${WHOLE_PHOTO_STYLE}display:block;" /></div>
+             <h3 style="margin:12px 0;text-align:center;">${q.isThen ? 'รูปสมัยเรียน เพื่อน' : 'เพื่อน'}ห้อง ${esc(room)} คนนี้ชื่อเล่นอะไร?</h3>`
+          : `<div style="padding:22px 16px;border-radius:16px;background:var(--cream-warm);text-align:center;">
+               <div style="font-size:1.35rem;font-weight:700;color:var(--navy);overflow-wrap:anywhere;">${esc(q.fullName)}</div>
+               <div style="color:var(--ink-muted);">ห้อง ${esc(room)}${q.province ? ` • อยู่ ${esc(q.province)}` : ''}</div>
+             </div>
+             <h3 style="margin:12px 0;text-align:center;">เพื่อนคนนี้ชื่อเล่นอะไร?</h3>`
+      }
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;">
+        ${q.options.map((o, n) => `<button type="button" class="btn btn-outline" data-game-option="${n}" style="min-height:56px;font-size:1.1rem;overflow-wrap:anywhere;">${esc(o)}</button>`).join('')}
+      </div>
+      <div id="gameFeedback" role="status" style="margin-top:12px;text-align:center;min-height:86px;"></div>
+    `);
+    document.getElementById('gameCloseBtn').onclick = closeModal;
+    const buttons = [...document.querySelectorAll('[data-game-option]')];
+    buttons.forEach((b, n) => {
+      b.onclick = () => {
+        const right = q.options[n] === q.answer;
+        if (right) score += 1;
+        buttons.forEach((x, k) => {
+          x.disabled = true;
+          if (q.options[k] === q.answer) x.style.cssText += 'background:#1F7A5C;color:#FFF;border-color:#1F7A5C;opacity:1;';
+          else if (k === n) x.style.cssText += 'background:#FDECEC;color:#B3261E;border-color:#B3261E;opacity:1;';
+        });
+        document.getElementById('gameFeedback').innerHTML = `
+          <p style="margin:0 0 8px;font-weight:700;color:${right ? '#1F7A5C' : '#B3261E'};">${right ? '✅ ถูกต้อง! จำเพื่อนได้แม่นมาก' : `เกือบแล้ว เพื่อนคนนี้คือ “${esc(q.answer)}” ค่ะ`}</p>
+          <button type="button" class="btn btn-primary" id="gameNextBtn">${i + 1 < round.length ? 'ข้อต่อไป ›' : 'ดูคะแนน 🏆'}</button>`;
+        const next = document.getElementById('gameNextBtn');
+        next.onclick = () => (i + 1 < round.length ? ask(i + 1) : finish());
+        next.focus();
+        next.scrollIntoView({ block: 'nearest' });
+      };
+    });
+  };
+
+  const finish = () => {
+    const ratio = score / round.length;
+    if (ratio >= 0.7) celebrateBlossoms();
+    openModal(`
+      <div style="text-align:center;">
+        <div style="font-size:2.6rem;">${ratio >= 0.7 ? '🏆' : '🌸'}</div>
+        <h3>${ratio >= 0.7 ? 'ความจำดีเยี่ยม!' : ratio >= 0.4 ? 'จำเพื่อนได้หลายคนเลย' : 'ไม่ได้เจอกันนาน มารื้อฟื้นกันใหม่นะ'}</h3>
+        <p style="font-size:1.3rem;font-weight:700;color:var(--navy);margin:6px 0 14px;">ทายถูก ${score} จาก ${round.length} ข้อ</p>
+        <div class="btn-row" style="justify-content:center;">
+          <button type="button" class="btn btn-primary" id="gameShareBtn">📣 อวดคะแนนให้ทุกห้องเห็น</button>
+          <button type="button" class="btn btn-navy" id="gameAgainBtn">🔄 เล่นอีกรอบ</button>
+          <a class="btn btn-line" href="${activityLineUrl(`🎮 ฉันทายชื่อเล่นเพื่อน ฉ.ส. 35 ถูก ${score}/${round.length} ข้อ ใครจำเพื่อนได้มากกว่านี้มาแข่งกัน!`)}" target="_blank" rel="noopener">💬 ท้าเพื่อนใน LINE</a>
+          <button type="button" class="btn btn-outline" id="gameDoneBtn">ปิด</button>
+        </div>
+      </div>
+    `);
+    document.getElementById('gameDoneBtn').onclick = closeModal;
+    document.getElementById('gameAgainBtn').onclick = openNicknameGame;
+    document.getElementById('gameShareBtn').onclick = () => {
+      postToGlobalChat('🎮 เกมทายชื่อเล่นเพื่อน', `ทายชื่อเล่นเพื่อนถูก ${score}/${round.length} ข้อ ใครจำเพื่อนได้มากกว่านี้มาแข่งกัน!`, { gameScore: score, gameTotal: round.length });
+      closeModal();
+      render();
+      showToast('ประกาศคะแนนให้เพื่อนทุกห้องแล้วค่ะ');
+    };
+  };
+
+  ask(0);
+}
+
+/** "ฉันอยู่ไหน?" ป้ายเต็มบนหน้าแรก และป้ายย่อในหน้าแชทรวม */
+function lostRoomBanner(opts) {
+  const me = getActiveProfile(state);
+  return renderLostRoom(
+    {
+      state, me, esc,
+      trusted: IS_DEMO || isCommittee() || access.mine.some((m) => m.approved),
+      committee: isPresident(me),
+      roomCode: (id) => getRoomCode(state, id)
+    },
+    opts
+  );
+}
+
+function bindLostRoomBanner() {
+  bindLostRoom({
+    esc, openModal, closeModal,
+    toast: showToast,
+    celebrate: celebrateBlossoms,
+    getState: () => state,
+    getMe: () => getActiveProfile(state),
+    roomCode: (id) => getRoomCode(state, id),
+    pickPhoto: async (file) => (await compressImageFile(file, 720, 0.74)).dataUrl,
+    save: () => {
+      persist();
+      render();
+    },
+    go: () => {
+      setTab('home');
+      setTimeout(() => document.getElementById('sec-lost')?.scrollIntoView(), 50);
+    },
+    join: () => {
+      const me = getActiveProfile(state);
+      if (!IS_DEMO && me.id !== 'guest') {
+        return showToast(`ตอนนี้คุณอยู่ห้อง ${getRoomCode(state, me.roomId)} ถ้าไม่ใช่ แจ้งกรรมการให้ช่วยแก้นะคะ`);
+      }
+      openOnboardingModal({ forgot: true });
+    },
+    share: () => {
+      // ไม่ใส่ชื่อหรือรูปเพื่อนในข้อความ เพราะ LINE ส่งต่อออกนอกรุ่นได้
+      const text = `🙋‍♀️ “ฉันอยู่ไหน?”\nเพื่อน ฉ.ส. 35 บางคนจำห้อง ม.ปลาย ตัวเองไม่ได้ เข้าไปดูรูปแล้วช่วยกันทายหน่อย ใครเคยเรียนห้องเดียวกันมาเรียกเพื่อนกลับห้องที!\n${location.origin}${location.pathname}`;
+      openModal(`
+        <h3>💬 ชวนเพื่อนมาช่วยทาย</h3>
+        <div style="white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border-radius:12px;background:var(--cream);">${esc(text)}</div>
+        <div style="display:flex;flex-direction:column;gap:10px;margin-top:14px;">
+          <a class="btn btn-line" href="https://line.me/R/share?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">💬 ส่งใน LINE</a>
+          <button type="button" class="btn btn-outline" id="lostCopy">📋 คัดลอกข้อความ</button>
+          <button type="button" class="btn btn-outline" id="lostClose">ปิด</button>
+        </div>`);
+      document.getElementById('lostCopy').onclick = () => copyText(text, 'คัดลอกแล้ว นำไปวางในกลุ่ม LINE ได้เลย');
+      document.getElementById('lostClose').onclick = closeModal;
+    }
+  });
+}
+
+/** ข้อมูลและคำสั่งที่เวทีทักทายและข่าวใหม่ใช้ (js/news.js) */
+function newsContext() {
+  const me = getActiveProfile(state);
+  return {
+    state, me, esc, openModal, closeModal, render,
+    demo: IS_DEMO,
+    pickAvatar: openAvatarModal,
+    pickName: openIdentityModal,
+    committee: isPresident(me),
+    trusted: IS_DEMO || isCommittee() || isRoomRep() || access.mine.some((m) => m.approved),
+    toast: showToast,
+    getState: () => state,
+    roomCode: (id) => getRoomCode(state, id),
+    canAccessRoom: (id) => canAccessRoom(state, me, id),
+    myName: me.id === 'guest' ? me.nickname : `${me.nickname} (${getRoomCode(state, me.roomId)})`,
+    formatTime: formatThaiDateTime,
+    save: () => {
+      persist();
+      render();
+    },
+    openProfile: (p) => {
+      selectedRoomFilter = Number(p.roomId);
+      yearbookSearch = p.nickname;
+      setTab('yearbook');
+    },
+    go: (tab, view, id) => {
+      if (view.stories) storiesSubTab = view.stories;
+      if (view.stories === 'stories') storyRoomFilter = 'all';
+      if (view.register) registerSubTab = view.register;
+      if (view.register === 'travel') careFilter = 'all';
+      if (view.allAnnouncements) showAllAnnouncements = true;
+      setTab(tab);
+      if (!id) return;
+      // เลื่อนไปที่โพสต์นั้น โดยหาจากปุ่มหรือฟอร์มในการ์ดที่ถือรหัสเดียวกัน
+      setTimeout(() => {
+        const el = [...document.querySelectorAll('#appMain button, #appMain form')].find(
+          (x) => !x.dataset.newsId && Object.values(x.dataset).includes(id)
+        );
+        const card = el?.closest('article, .card');
+        if (!card) return;
+        card.style.scrollMarginTop = '130px';
+        card.scrollIntoView();
+      }, 80);
+    }
+  };
+}
+
 function renderHome() {
   const me = getActiveProfile(state);
   const event = getActiveEvent(state);
   const dash = getClassDashboardStats(state);
   const canSeeMoney = isPresident(me) || isDemoRep(me);
-  const maxMembersInRoom = Math.max(1, ...dash.roomRows.map((r) => r.totalProfiles));
+  const race = raceOf(dash.roomRows);
   const roomsWithLine = state.rooms.filter((r) => Boolean(r.lineGroupUrl)).length;
 
   return `
     <section class="view-section">
+      ${renderNews(newsContext())}
+
       <!-- Smart Install-to-Home-Screen Card (Commercial Mobile App Feel for iPhone & Android) -->
       ${
         !hideInstallCard && window.self === window.top
@@ -993,24 +1504,10 @@ function renderHome() {
           : ''
       }
 
-      <!-- IG-Style 12-Room Story Rings with Cute Animated High-School Girl Avatars -->
-      <div class="story-rings-strip" aria-label="ทางลัดเข้าห้อง ม.6.1 ถึง ม.6.12">
-        ${dash.roomRows
-          .map((r) => {
-            const unlocked = canAccessRoom(state, me, r.room.id);
-            return `
-          <button type="button" class="story-ring-item" data-open-room="${r.room.id}">
-            <div class="story-ring-outer" style="width:70px;height:70px;">
-              <div class="story-ring-inner" style="overflow:hidden;padding:0;">
-                ${renderRoomStudentAvatarSvg(r.room.id, 64)}
-              </div>
-              <span class="story-ring-count">${r.totalProfiles}</span>
-            </div>
-            <span style="font-family:var(--font-display);font-size:0.76rem;font-weight:700;">${unlocked ? '' : '🔒 '}${r.room.code}</span>
-          </button>`;
-          })
-          .join('')}
-      </div>
+      ${lostRoomBanner()}
+
+      <!-- แข่งรวมพล 13 ห้อง และทางลัดเข้าห้อง (js/room-race.js) -->
+      ${renderRoomRace({ rows: dash.roomRows, me, esc, unlocked: (id) => canAccessRoom(state, me, id), url: `${location.origin}${location.pathname}` })}
 
       <!-- Swipeable Hero Carousel -->
       <div class="swipe-wrapper">
@@ -1089,13 +1586,19 @@ function renderHome() {
         </div>
       </div>
 
+      ${renderActivities()}
+
       <!-- Quick-Jump Anchor Bar (Reduces Mobile Scrolling for Gen X Users) -->
       <nav class="quick-jump-bar" aria-label="ทางลัดบนหน้าแรก">
         <a href="#sec-demo" class="quick-jump-chip" style="border-color:var(--coral);color:var(--coral);">🎬 คลิปสาธิต 3 นาที</a>
+        <a href="#sec-play" class="quick-jump-chip">💭 คำถาม &amp; เกม</a>
+        <a href="#sec-plan" class="quick-jump-chip">🗓️ ปฏิทินกิจกรรม</a>
         <a href="#sec-rooms" class="quick-jump-chip">👧 แดชบอร์ด 12 ห้อง</a>
         <a href="#sec-feelings" class="quick-jump-chip">💝 ความสุขรุ่น 35</a>
         <a href="#sec-meet" class="quick-jump-chip">📹 Google Meet</a>
         <a href="#sec-polls" class="quick-jump-chip">🗳️ โพลโหวต</a>
+        <button type="button" class="quick-jump-chip" data-go-songs>🎵 เพลงรุ่นเรา</button>
+        <button type="button" class="quick-jump-chip" data-go-shops>🛍️ ร้านเพื่อน</button>
         <a href="#sec-pr" class="quick-jump-chip">📣 ประกาศ &amp; โอนเงิน</a>
       </nav>
 
@@ -1122,18 +1625,17 @@ function renderHome() {
           : ''
       }
 
-      <!-- Playful Animated Gen X Retirement Scene + First-Time Registration CTA -->
+      <!-- First-Time Registration CTA (ภาพการ์ตูนย้ายไปเป็นเวทีทักทายใน js/news.js) -->
       <div class="card card-warm" style="padding:16px;margin-bottom:20px;">
-        <img src="./public/images/happy-genx-animated.svg" alt="ภาพประกอบแอนิเมชันวัยเก๋า ฉ.ส. 35 สนุกสนานเตรียมเกษียณ" style="width:100%;border-radius:16px;border:1.5px solid var(--border);margin-bottom:14px;" />
         <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
           <div>
             <h3 style="font-size:1.15rem;margin-bottom:2px;">👋 เพื่อนใหม่เพิ่งเข้ามาครั้งแรก? ลงทะเบียนแยกห้องเรียนเลย!</h3>
-            <p style="font-size:0.88rem;color:var(--ink-muted);margin:0;">กรอกชื่อ เบอร์โทร LINE อีเมล เพื่อดึงข้อมูลเข้าห้อง ม.6.1–ม.6.12 อัตโนมัติ (มีปุ่ม <strong>“จำห้องไม่ได้”</strong> ให้ด้วย!)</p>
+            <p style="font-size:0.88rem;color:var(--ink-muted);margin:0;">กรอกชื่อ เบอร์โทร LINE อีเมล เพื่อดึงข้อมูลเข้าห้อง ม.6.1–ม.6.12 หรือห้องเพื่อนเก่า ม.ต้น อัตโนมัติ (มีปุ่ม <strong>“จำห้องไม่ได้”</strong> ให้ด้วย!)</p>
           </div>
           <div class="btn-row">
             <button type="button" class="btn btn-primary btn-sm" id="homeOnboardBtn">👋 ลงทะเบียนสมาชิกใหม่ (มีปุ่มจำห้องไม่ได้)</button>
             <a href="./demo-guide.html" class="btn btn-navy btn-sm">🎬 คลิปสาธิตวิธีใช้ (3 นาที • เสียงผู้หญิง)</a>
-            <button type="button" class="btn btn-outline btn-sm" id="homeJumpHealthQaBtn">🩺 ถาม-ตอบเพื่อนหมอ/พยาบาล</button>
+            <button type="button" class="btn btn-outline btn-sm" id="homeJumpHealthQaBtn">🌿 วัยเรา คุยกันได้</button>
           </div>
         </div>
       </div>
@@ -1150,15 +1652,15 @@ function renderHome() {
       <div class="stats-grid">
         <div class="stat-tile">
           <div class="stat-num" style="color:var(--navy);">${dash.totalMembers} คน</div>
-          <div class="stat-label">สมาชิกในระบบทั้ง 12 ห้อง</div>
+          <div class="stat-label">สมาชิกในระบบทุกห้อง</div>
         </div>
         <div class="stat-tile">
           <div class="stat-num" style="color:var(--coral);">${dash.totalGoing + dash.totalGuests} คน</div>
           <div class="stat-label">ลงทะเบียนร่วมงาน (${dash.totalGoing} เพื่อน + ${dash.totalGuests} ผู้ติดตาม)</div>
         </div>
         <div class="stat-tile">
-          <div class="stat-num" style="color:var(--green);">🏆 ${dash.topRoom?.room.code || 'ม.6.1'}</div>
-          <div class="stat-label">ห้องมาแรงอันดับ 1 (${dash.topRoom?.totalProfiles || 0} สมาชิก)</div>
+          <div class="stat-num" style="color:var(--green);">🏆 ${esc(leaderLabel(race))}</div>
+          <div class="stat-label">ห้องที่มาเยอะที่สุด (${race.leaders.length > 1 ? 'ห้องละ ' : ''}${race.max} คน)</div>
         </div>
         ${
           canSeeMoney
@@ -1167,7 +1669,7 @@ function renderHome() {
                  <div class="stat-label">🔒 ยอดโอนยืนยัน (เฉพาะประธาน/ตัวแทน)</div>
                </div>`
             : `<div class="stat-tile">
-                 <div class="stat-num" style="color:var(--navy);">${roomsWithLine}/12 ห้อง</div>
+                 <div class="stat-num" style="color:var(--navy);">${roomsWithLine}/${state.rooms.length} ห้อง</div>
                  <div class="stat-label">เชื่อมต่อกลุ่ม LINE ห้องแล้ว</div>
                </div>`
         }
@@ -1177,7 +1679,7 @@ function renderHome() {
       <div class="card" id="sec-rooms">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
           <div>
-            <h3 style="font-size:1.15rem;">👧 แดชบอร์ดทั้ง 12 ห้อง (ม.6.1 – ม.6.12) น่ารักสดใสเคลื่อนไหวได้!</h3>
+            <h3 style="font-size:1.15rem;">👧 แดชบอร์ดทั้ง 12 ห้อง และเพื่อนเก่า ม.ต้น น่ารักสดใสเคลื่อนไหวได้!</h3>
             <p style="font-size:0.84rem;color:var(--ink-muted);margin:0;">แตะที่การ์ดนักเรียนสาวแต่ละห้องเพื่อเข้าดูเพื่อน เพิ่มสมาชิก หรือส่งคำขอเข้าเยี่ยมห้อง</p>
           </div>
           <span class="badge-soft badge-coral">รวม ${dash.totalMembers} สมาชิก</span>
@@ -1186,13 +1688,13 @@ function renderHome() {
         <div class="room-cute-grid">
           ${dash.roomRows
             .map((r) => {
-              const widthPct = Math.max(14, Math.round((r.totalProfiles / maxMembersInRoom) * 100));
-              const isLeader = r.room.id === dash.topRoom?.room.id;
+              const widthPct = Math.max(14, Math.round((r.verifiedCount / Math.max(1, race.max)) * 100));
+              const isLeader = race.leaders.includes(r);
               const unlocked = canAccessRoom(state, me, r.room.id);
               const reps = getRoomReps(state, r.room.id);
               return `
                 <div class="room-cute-card ${isLeader ? 'is-leader' : ''}" data-open-room="${r.room.id}">
-                  ${isLeader ? '<span class="badge-soft badge-coral" style="position:absolute;top:8px;right:8px;font-size:0.68rem;padding:2px 7px;">🏆 อันดับ 1</span>' : ''}
+                  ${isLeader ? '<span class="badge-soft badge-coral" style="position:absolute;top:8px;right:8px;font-size:0.68rem;padding:2px 7px;">👑 นำอยู่</span>' : ''}
                   ${!unlocked ? '<span style="position:absolute;top:8px;left:8px;font-size:0.85rem;" title="ล็อกห้อง (ขออนุญาตแอดมิน)">🔒</span>' : ''}
                   <div style="margin-top:4px;">${renderRoomStudentAvatarSvg(r.room.id, 78)}</div>
                   <strong style="font-family:var(--font-display);color:var(--navy);font-size:1.05rem;">ห้อง ${r.room.code}</strong>
@@ -1201,7 +1703,7 @@ function renderHome() {
                     <div class="leaderboard-bar-fill" style="width:${widthPct}%;"></div>
                   </div>
                   <div style="display:flex;justify-content:space-between;width:100%;font-size:0.78rem;font-weight:700;">
-                    <span style="color:var(--coral);">สมาชิก ${r.totalProfiles} คน</span>
+                    <span style="color:var(--coral);">มา ${r.verifiedCount} คน</span>
                     <span style="color:var(--green);">ไปงาน ${r.going}</span>
                   </div>
                 </div>
@@ -1309,7 +1811,8 @@ function renderHome() {
         <button class="btn btn-outline btn-sm" data-jump-tab="polls">ไปโหวต / ดูภาพประกอบทั้งหมด →</button>
       </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px;margin-bottom:20px;">
-        ${state.polls
+        ${renderSongTeaser()}
+        ${withoutSongPoll(state.polls)
           .map((poll) => {
             const sched = getPollScheduleState(poll);
             const totalVotes = poll.options.reduce((s, o) => s + o.votes.length, 0);
@@ -1342,19 +1845,16 @@ function renderHome() {
       <div class="section-head" id="sec-pr">
         <div>
           <h2 class="section-title">📣 ประชาสัมพันธ์กลาง &amp; กิจกรรมโรงเรียนเฉลิมขวัญสตรี</h2>
-          <p class="section-sub">ประธานรุ่นและเพื่อนที่ได้รับมอบหมายร่วมลงข่าวได้ • เพื่อนทุกคนแสดงความเห็นและตกลงกันใต้ประกาศได้เลย</p>
+          <p class="section-sub">เพื่อนที่กรรมการยืนยันแล้วลงประกาศได้ทุกคน และตกลงกันใต้ประกาศได้เลย<br />⚠️ เรื่องโอนเงิน เชื่อเฉพาะประกาศที่มีกล่อง 💳 ช่องทางโอนเงิน เท่านั้น</p>
         </div>
         <div class="btn-row">
-          ${
-            isPresident(me) || (me.isPrDelegate && me.isVerified)
-              ? '<button type="button" class="btn btn-primary btn-sm" id="homePostAnnBtn">📢 โพสต์ประกาศ / กิจกรรมโรงเรียน</button>'
-              : ''
-          }
+          <button type="button" class="btn btn-primary" id="homePostAnnBtn">📢 ลงประกาศ</button>
           <a href="${esc(event.venueMapUrl)}" target="_blank" rel="noopener" class="btn btn-outline btn-sm">🗺️ แผนที่งานเลี้ยงรุ่น</a>
         </div>
       </div>
       <div>
-        ${state.announcements
+        ${[...state.announcements]
+          .sort((a, b) => Number(Boolean(b.isPinned)) - Number(Boolean(a.isPinned)))
           .slice(0, showAllAnnouncements ? 50 : 2)
           .map((a) => {
             const comments = a.comments || [];
@@ -1364,10 +1864,12 @@ function renderHome() {
           <article class="card ${a.isPinned ? 'card-warm' : ''}">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
               <span class="badge-soft ${a.isPinned ? 'badge-coral' : 'badge-navy'}">${a.isPinned ? '📌 ' : ''}${esc(a.tag)}</span>
-              <span style="font-size:0.82rem;color:var(--ink-muted);">${esc(a.createdAt)}</span>
+              <span style="font-size:0.82rem;color:var(--ink-muted);">${postedAt(a) && String(a.createdAt).startsWith('โดย ') ? `${formatThaiDateTime(postedAt(a))} • ` : ''}${esc(a.createdAt)}</span>
             </div>
-            <h3 style="font-size:1.14rem;margin-bottom:6px;">${esc(a.title)}</h3>
-            <p style="margin-bottom:10px;color:var(--ink);white-space:pre-line;">${esc(a.body)}</p>
+            <h3 style="font-size:1.14rem;margin-bottom:6px;overflow-wrap:anywhere;">${esc(a.title)}</h3>
+            ${a.whenAt ? `<p style="margin-bottom:6px;font-weight:700;color:var(--navy);">📅 ${esc(formatThaiDateTime(a.whenAt))}</p>` : ''}
+            <p style="margin-bottom:10px;color:var(--ink);white-space:pre-line;overflow-wrap:anywhere;">${esc(a.body)}</p>
+            ${picTag(a, `ภาพประกอบ ${a.title}`, 'display:block;max-width:100%;max-height:420px;border-radius:14px;margin-bottom:12px;', esc)}
             ${renderPaymentAttachmentBox(a.paymentInfo, a.title, a.id)}
             <div class="btn-row" style="margin-bottom:12px;">
               <button type="button" class="btn ${isJoined ? 'btn-green' : 'btn-outline'} btn-sm" data-join-ann="${a.id}">
@@ -1376,6 +1878,8 @@ function renderHome() {
               <button type="button" class="btn btn-outline btn-sm" data-share-ann="${a.id}">📋 คัดลอกส่ง LINE / FB</button>
               <a href="https://line.me/R/msg/text/?${encodeURIComponent(`📣 ${a.title}\n${a.body}\n👉 ${location.href.split('#')[0]}`)}" target="_blank" rel="noopener" class="btn btn-line btn-sm">💬 ส่งเข้า LINE</a>
               ${isPresident(me) ? `<button type="button" class="btn btn-primary btn-sm" data-email-ann="${a.id}">👑📧 ส่งอีเมลผู้ลงทะเบียน</button>` : ''}
+              ${canEditPost(editorApp(), a) ? `<button type="button" class="btn btn-outline btn-sm" data-edit-ann="${a.id}">✏️ แก้ไข</button>
+              <button type="button" class="btn btn-outline btn-sm" data-del-ann="${a.id}">🗑️ ลบ</button>` : ''}
             </div>
 
             <!-- Discussion / Consensus Thread under each Announcement -->
@@ -1410,7 +1914,7 @@ function renderHome() {
           </article>
         `;
           })
-          .join('')}
+          .join('') || '<div class="card" style="text-align:center;"><p style="margin:0;">ยังไม่มีประกาศค่ะ</p></div>'}
       </div>
       ${
         state.announcements.length > 2
@@ -1426,9 +1930,14 @@ function renderHome() {
 }
 
 function bindHomeEvents() {
+  document.querySelectorAll('[data-go-shops]').forEach((b) => (b.onclick = goShops));
+  bindActivities();
+  bindNews(newsContext);
+  bindLostRoomBanner();
   document.querySelectorAll('[data-jump-tab]').forEach((b) => {
     b.onclick = () => setTab(b.dataset.jumpTab);
   });
+  document.querySelectorAll('[data-go-songs]').forEach((b) => (b.onclick = goSongs));
 
   document.querySelectorAll('[data-open-room]').forEach((card) => {
     card.onclick = () => {
@@ -1618,6 +2127,13 @@ function bindHomeEvents() {
       copyText(`📣 ${a.title}\n\n${a.body}${payText}\n\n👉 เปิดเว็บแอป ฉ.ส. 35 (มี QR สแกนได้เลย): ${location.href.split('#')[0]}`, 'คัดลอกประกาศพร้อมข้อมูลบัญชีส่งเข้า LINE / Facebook แล้ว!');
     };
   });
+  document.querySelectorAll('[data-edit-ann]').forEach((btn) => {
+    btn.onclick = () => openAnnouncementEditor(editorApp(), btn.dataset.editAnn);
+  });
+  document.querySelectorAll('[data-del-ann]').forEach((btn) => {
+    btn.onclick = () => askDeleteAnnouncement(editorApp(), btn.dataset.delAnn);
+  });
+  loadPics();
   bindPaymentAttachmentButtons();
   document.querySelectorAll('[data-email-ann]').forEach((btn) => {
     btn.onclick = () => {
@@ -1793,13 +2309,13 @@ function renderYearbook() {
     ? state.profiles.filter((p) => Number(p.roomId) === activeRoom.id).length
     : state.profiles.length;
 
-  const unknownRoomProfiles = state.profiles.filter((p) => Number(p.roomId) === 0);
+  const unknownRoomProfiles = state.profiles.filter((p) => Number(p.roomId) === 0 && (p.isVerified || isPresident(me) || p.id === me.id));
 
   return `
     <section class="view-section">
       <div class="section-head" style="margin-top:4px;">
         <div>
-          <h2 class="section-title">📖 หนังสือรุ่นออนไลน์ &amp; ห้องเรียนทั้ง 12 ห้อง</h2>
+          <h2 class="section-title">📖 หนังสือรุ่นออนไลน์ &amp; ห้องเรียนทั้ง 12 ห้อง + เพื่อนเก่า ม.ต้น</h2>
           <p class="section-sub">แต่ละห้องดูแลโดย <strong>ตัวแทนห้อง</strong> และล็อกความเป็นส่วนตัวระหว่างห้อง (หากต้องการเข้าห้องอื่นต้องขออนุญาตแอดมิน • คุยข้ามห้องได้ในแชทรวม)</p>
         </div>
         <div class="btn-row">
@@ -2075,9 +2591,9 @@ function renderYearbookCard(p, me) {
             <div class="yb-photo-face yb-photo-back" style="background:linear-gradient(135deg,#123370 0%,#1E4A99 100%);color:#FFF;">
               ${
                 p.photoThenUrl
-                  ? `<img src="${p.photoThenUrl}" alt="รูปสมัย ม.6 ปี 2535 ${esc(p.nickname)}" />`
+                  ? `<img src="${p.photoThenUrl}" alt="รูปสมัยเรียน ฉ.ส. ${esc(p.nickname)}" />`
                   : `<div class="yb-avatar-circle" style="background:#D62828;border-color:#FFF;">2535</div>
-                     <strong style="color:#FFF;font-family:var(--font-display);">ความทรงจำ ม.6 ปี 2535</strong>
+                     <strong style="color:#FFF;font-family:var(--font-display);">ความทรงจำสมัยเรียน ฉ.ส.</strong>
                      <span style="font-size:0.82rem;color:#DCE7FF;">ฉายา: “${esc(p.schoolAlias || 'เพื่อนรักรุ่น 35')}”</span>`
               }
               <span class="yb-photo-tag">📸 วันวาน 2535</span>
@@ -2093,13 +2609,14 @@ function renderYearbookCard(p, me) {
               ? `<div style="font-size:0.84rem;color:var(--ink-muted);">ชื่อเดิมสมัยเรียน: ${esc(p.maidenName)}</div>`
               : ''
           }
-          ${p.schoolAlias ? `<div style="font-size:0.85rem;color:var(--coral);margin-top:2px;">✨ ฉายาสมัย ม.6: ${esc(p.schoolAlias)}</div>` : ''}
+          ${p.schoolAlias ? `<div style="font-size:0.85rem;color:var(--coral);margin-top:2px;">✨ ฉายาสมัยเรียน: ${esc(p.schoolAlias)}</div>` : ''}
         </div>
 
         <div class="yb-meta-list">
           <div>📍 <strong>อยู่ที่:</strong> ${esc(p.province || '-')}</div>
           <div>💼 <strong>ปัจจุบัน / ฝากร้าน:</strong> ${esc(p.occupation || '-')}</div>
         </div>
+        ${hasShop(state, p.id) ? '<button type="button" class="btn btn-gold btn-sm" data-go-shops>🛍️ ดูร้านของเพื่อนคนนี้</button>' : ''}
 
         ${p.bioQuote ? `<div class="yb-quote-box">“${esc(p.bioQuote)}”</div>` : ''}
 
@@ -2130,6 +2647,7 @@ function renderYearbookCard(p, me) {
 }
 
 function bindYearbookEvents() {
+  document.querySelectorAll('[data-go-shops]').forEach((b) => (b.onclick = goShops));
   document.querySelectorAll('[data-room-select]').forEach((btn) => {
     btn.onclick = () => {
       selectedRoomFilter = btn.dataset.roomSelect === 'all' ? 'all' : Number(btn.dataset.roomSelect);
@@ -2164,6 +2682,7 @@ function bindYearbookEvents() {
       if (!p || !sel) return;
       p.roomId = Number(sel.value);
       p.isVerified = true;
+      p.foundAtMs = Date.now();
       persist();
       selectedRoomFilter = p.roomId;
       render();
@@ -2194,7 +2713,7 @@ function bindYearbookEvents() {
             }
           </div>
           <div style="text-align:center;background:var(--cream);padding:12px;border-radius:14px;border:1px solid var(--border);">
-            <div style="font-size:0.82rem;font-weight:700;color:var(--coral);margin-bottom:8px;">🎞️ ภาพวันวาน ม.6 ปี 2535</div>
+            <div style="font-size:0.82rem;font-weight:700;color:var(--coral);margin-bottom:8px;">🎞️ ภาพวันวานสมัยเรียน ฉ.ส.</div>
             ${
               m.photoThenUrl
                 ? `<img src="${m.photoThenUrl}" alt="${esc(m.nickname)} 2535" class="member-photo-full" style="display:block;max-width:100%;max-height:60vh;margin:0 auto;" />`
@@ -2460,11 +2979,114 @@ function bindYearbookEvents() {
 // TAB 3: STORIES (PER ROOM & ALL) + WHOLE-CLASS CHAT (แชทรวมทั้งรุ่น 12 ห้อง)
 // ============================================================================
 
+/** คำตอบกลับเก็บเป็นรายการในเรื่องเล่าของห้องเดียวกัน เรียงเก่าไปใหม่ */
+function renderStoryReplies(story, me, canModerate) {
+  const replies = state.stories.filter((x) => x.replyTo === story.id).reverse();
+  return `
+    <div style="margin-top:12px;display:flex;flex-direction:column;gap:8px;">
+      ${replies
+        .map(
+          (x) => `<div style="padding:8px 12px;border-radius:12px;background:var(--cream);border:1px solid var(--border);overflow-wrap:anywhere;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><strong style="color:var(--navy);">${esc(x.authorName)}</strong>
+            ${canModerate || x.authorId === me.id ? `<button type="button" class="btn btn-outline btn-sm" data-del-story="${x.id}" style="min-height:32px;padding:2px 10px;">ลบ</button>` : ''}</div>
+            <p style="margin:0;">${esc(x.body)}</p>
+          </div>`
+        )
+        .join('')}
+      ${
+        canJoinActivities()
+          ? `<form data-reply-story="${story.id}" style="display:flex;gap:8px;flex-wrap:wrap;">
+               <input type="text" class="input" maxlength="500" required aria-label="ตอบกลับเรื่องนี้" placeholder="คุยต่อกับเพื่อน..." style="flex:1 1 180px;min-width:0;min-height:44px;" />
+               <button type="submit" class="btn btn-navy btn-sm">ตอบกลับ</button>
+             </form>`
+          : ''
+      }
+    </div>`;
+}
+
+function openStoryModal(prompt = '') {
+  if (!canJoinActivities()) return showToast('ลงทะเบียนและรอกรรมการยืนยันก่อน จึงจะเล่าเรื่องได้ค่ะ');
+  const me = getActiveProfile(state);
+  if (me.id === 'guest') return openIdentityModal(() => openStoryModal(prompt));
+  let tempStoryImg = '';
+  openModal(`
+    <h3>✍️ โพสต์เรื่องเล่าสู่กันฟัง (เก็บความทรงจำ ฉ.ส. 35)</h3>
+    <form id="postStoryForm" class="form-grid" style="margin-top:12px;">
+      <div class="form-group">
+        <label>โพสต์ลงห้องไหน?</label>
+        <select class="input" id="stRoom">
+          <option value="0">✨ รวมทั้งรุ่น เห็นทุกห้อง</option>
+          ${state.rooms
+            .filter((r) => canAccessRoom(state, me, r.id))
+            .map((r) => `<option value="${r.id}">เฉพาะห้อง ${r.code}</option>`)
+            .join('')}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>เลือกแท็กความหลัง</label>
+        <select class="input" id="stTag">
+          <option value="#รูปเก่าเล่าใหม่">#รูปเก่าเล่าใหม่</option>
+          <option value="#ครูที่คิดถึง">#ครูที่คิดถึง</option>
+          <option value="#ความลับม6">#ความลับม6</option>
+          <option value="#วีรกรรมหลังห้อง">#วีรกรรมหลังห้อง</option>
+        </select>
+      </div>
+      <div class="form-group"><label>หัวข้อเรื่องเล่า *</label><input class="input" id="stTitle" required value="${esc(prompt)}" placeholder="เช่น จำได้ไหมวันสอบปลายภาคปี 35..." /></div>
+      <div class="form-group"><label>เนื้อหาเรื่องเล่า *</label><textarea class="input" id="stBody" required placeholder="เล่าสู่กันฟังแบบเป็นกันเองเลยเพื่อน..."></textarea></div>
+      <div class="form-group">
+        <label>📸 แนบรูปภาพประกอบ (ไม่บังคับ • ย่ออัตโนมัติ &lt;150KB)</label>
+        <input type="file" accept="image/*" id="stPhotoFile" class="input" style="padding:8px;" />
+        <small id="stPhotoInfo" style="color:var(--green);"></small>
+      </div>
+      <div class="btn-row" style="justify-content:flex-end;">
+        <button type="button" class="btn btn-outline btn-sm" id="cancelStBtn">ยกเลิก</button>
+        <button type="submit" class="btn btn-primary btn-sm">🌸 โพสต์เรื่องเล่าทันที</button>
+      </div>
+    </form>
+  `);
+  document.getElementById('cancelStBtn').onclick = closeModal;
+  document.getElementById('stPhotoFile').onchange = async (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    const res = await compressImageFile(f, 900, 0.7);
+    tempStoryImg = res.dataUrl;
+    document.getElementById('stPhotoInfo').textContent = `ย่อรูปสำเร็จ (${res.approxKb} KB) ✓`;
+  };
+  document.getElementById('postStoryForm').onsubmit = (e) => {
+    e.preventDefault();
+    state.stories.unshift({
+      id: `st-${Date.now()}`,
+      roomId: Number(document.getElementById('stRoom').value),
+      authorId: me.id,
+      authorName: me.id === 'guest' ? me.nickname : `${me.nickname} (${getRoomCode(state, me.roomId)})`,
+      tag: document.getElementById('stTag').value,
+      title: document.getElementById('stTitle').value.trim(),
+      body: document.getElementById('stBody').value.trim(),
+      photoUrl: tempStoryImg,
+      reactions: { heart: 1, laugh: 0, fire: 0, teacher: 0 },
+      createdAt: formatThaiDateTime(new Date().toISOString())
+    });
+    persist();
+    closeModal();
+    render();
+    showToast('โพสต์เรื่องเล่าสู่กันฟังเรียบร้อยแล้ว!');
+  };
+}
+
+const photoApp = {
+  esc, openModal, closeModal, showToast, render,
+  myName: () => {
+    const me = getActiveProfile(state);
+    return `${me.nickname} (${getRoomCode(state, me.roomId)})`;
+  }
+};
+
 function renderStoriesAndChat() {
   const me = getActiveProfile(state);
   const canModerate = isPresident(me) || isDemoRep(me);
 
-  const visibleStories = state.stories.filter((s) => {
+  const ownStories = state.stories.filter((s) => !s.questionId && !s.replyTo); // คำตอบของคำถามชวนคุยแสดงที่หน้าแรก
+  const visibleStories = ownStories.filter((s) => {
     if (storyRoomFilter === 'all') return true;
     return String(s.roomId) === String(storyRoomFilter);
   });
@@ -2478,11 +3100,14 @@ function renderStoriesAndChat() {
         </div>
       </div>
 
+      ${lostRoomBanner({ compact: true })}
+
       <!-- 3 Large Gen-X Sub-Tabs: Stories | Global Chat | Doctor & Nurse Health Q&A -->
       <div class="subtab-bar">
-        <button class="subtab-btn ${storiesSubTab === 'stories' ? 'active' : ''}" id="subStoriesBtn">📖 เรื่องเล่าสู่กันฟัง (${state.stories.length})</button>
+        <button class="subtab-btn ${storiesSubTab === 'stories' ? 'active' : ''}" id="subStoriesBtn">📖 เรื่องเล่าสู่กันฟัง (${ownStories.length})</button>
+        <button class="subtab-btn ${storiesSubTab === 'photos' ? 'active' : ''}" id="subPhotosBtn">📸 อวดภาพ</button>
         <button class="subtab-btn ${storiesSubTab === 'global_chat' ? 'active' : ''}" id="subGlobalChatBtn">💬 แชทรวม 12 ห้อง (${state.globalChat.length})</button>
-        <button class="subtab-btn ${storiesSubTab === 'health_qa' ? 'active' : ''}" id="subHealthQaBtn">🩺 ถาม-ตอบสุขภาพวัยเก๋า (${(state.healthQA || []).length})</button>
+        <button class="subtab-btn ${storiesSubTab === 'health_qa' ? 'active' : ''}" id="subHealthQaBtn">🌿 วัยเรา คุยกันได้ (${(state.healthQA || []).length})</button>
       </div>
 
       ${
@@ -2498,6 +3123,7 @@ function renderStoriesAndChat() {
           </div>
           <button class="btn btn-primary btn-sm" id="newStoryBtn">✍️ โพสต์เรื่องเล่าสู่กันฟัง</button>
         </div>
+        ${canJoinActivities() ? `<div class="card" style="padding:14px;"><strong>เล่าเรื่องอะไรดี? แตะหัวข้อเริ่มได้เลย</strong><div style="margin-top:8px;">${renderStoryPrompts()}</div></div>` : ''}
 
         <div>
           ${
@@ -2514,7 +3140,7 @@ function renderStoriesAndChat() {
                           </div>
                           <div style="display:flex;align-items:center;gap:8px;">
                             <span style="font-size:0.82rem;color:var(--ink-muted);">${esc(s.authorName)} • ${esc(s.createdAt)}</span>
-                            ${canModerate ? `<button class="btn btn-outline btn-sm" data-del-story="${s.id}" style="min-height:32px;padding:2px 8px;">🗑️ ซ่อน</button>` : ''}
+                            ${canModerate || s.authorId === me.id ? `<button class="btn btn-outline btn-sm" data-del-story="${s.id}" style="min-height:32px;padding:2px 8px;">🗑️ ${s.authorId === me.id ? 'ลบเรื่องของฉัน' : 'ซ่อน'}</button>` : ''}
                           </div>
                         </div>
                         <h3 style="font-size:1.18rem;margin-bottom:6px;">${esc(s.title)}</h3>
@@ -2526,6 +3152,7 @@ function renderStoriesAndChat() {
                           <button class="react-chip" data-react-story="${s.id}" data-react-key="fire">🔥 ตัวแม่ (${s.reactions.fire || 0})</button>
                           <button class="react-chip" data-react-story="${s.id}" data-react-key="teacher">🙏 กราบครู (${s.reactions.teacher || 0})</button>
                         </div>
+                        ${renderStoryReplies(s, me, canModerate)}
                       </article>
                     `;
                   })
@@ -2539,6 +3166,7 @@ function renderStoriesAndChat() {
       `
           : ''
       }
+      ${storiesSubTab === 'photos' ? renderPhotoCorner(photoApp) : ''}
       ${
         storiesSubTab === 'global_chat'
           ? `
@@ -2601,11 +3229,12 @@ function renderStoriesAndChat() {
         <div class="card card-warm">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
             <div>
-              <h3 style="font-size:1.2rem;">🩺 มุมสนุกสนานเตรียมวัยเกษียณ &amp; ถาม-ตอบเพื่อนหมอ–พยาบาล–เภสัช</h3>
-              <p style="font-size:0.88rem;color:var(--ink-muted);margin:0;">ตั้งคำถามเรื่องสุขภาพ ข้อเข่า การนอน วิตามิน หรือการเตรียมเกษียณ เพื่อนหมอ พยาบาล และสมาชิกทุกคนเข้ามาช่วยตอบกันได้ (เป็นการแลกเปลี่ยนเบื้องต้นฉันเพื่อนรัก)</p>
+              <h3 style="font-size:1.2rem;">🌿 วัยเรา คุยกันได้</h3>
+              <p style="font-size:0.88rem;color:var(--ink-muted);margin:0;">สุขภาพ วัยทอง ดูแลพ่อแม่ ลูกโต เตรียมเกษียณ คุยกันฉันเพื่อน อาการที่กังวลควรปรึกษาแพทย์ประจำตัวด้วยนะคะ</p>
             </div>
-            <button class="btn btn-primary btn-sm" id="askHealthQBtn">❓ ตั้งคำถามใหม่</button>
+            <button class="btn btn-primary btn-sm" id="askHealthQBtn">✍️ เริ่มเรื่องใหม่</button>
           </div>
+          ${canJoinActivities() ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">${LIFE_TOPICS.map((t) => `<button type="button" class="react-chip" data-life-topic="${esc(t)}" style="min-height:44px;">${esc(t)}</button>`).join('')}</div>` : ''}
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             ${state.profiles
               .filter((p) => p.isHealthExpert)
@@ -2620,7 +3249,8 @@ function renderStoriesAndChat() {
           <article class="card">
             <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
               <span class="badge-soft badge-navy">${esc(q.category)}</span>
-              <span style="font-size:0.82rem;color:var(--ink-muted);">ถามโดย ${esc(q.authorName)} • ${esc(q.createdAt)}</span>
+              <span style="font-size:0.82rem;color:var(--ink-muted);">โดย ${esc(q.authorName)} • ${esc(q.createdAt)}</span>
+              ${canModerate || (q.authorId && q.authorId === me.id) ? `<button type="button" class="btn btn-outline btn-sm" data-del-life="${q.id}" style="min-height:32px;padding:2px 10px;">ลบ</button>` : ''}
             </div>
             <h3 style="font-size:1.12rem;margin-bottom:12px;">❓ ${esc(q.question)}</h3>
 
@@ -2658,9 +3288,14 @@ function renderStoriesAndChat() {
 }
 
 function bindStoriesEvents() {
+  bindLostRoomBanner();
   const me = getActiveProfile(state);
   document.getElementById('subStoriesBtn').onclick = () => {
     storiesSubTab = 'stories';
+    render();
+  };
+  document.getElementById('subPhotosBtn').onclick = () => {
+    storiesSubTab = 'photos';
     render();
   };
   document.getElementById('subGlobalChatBtn').onclick = () => {
@@ -2672,7 +3307,9 @@ function bindStoriesEvents() {
     render();
   };
 
-  if (storiesSubTab === 'stories') {
+  if (storiesSubTab === 'photos') {
+    bindPhotoCorner(photoApp);
+  } else if (storiesSubTab === 'stories') {
     document.querySelectorAll('[data-story-room]').forEach((b) => {
       b.onclick = () => {
         storyRoomFilter = b.dataset.storyRoom;
@@ -2693,77 +3330,39 @@ function bindStoriesEvents() {
 
     document.querySelectorAll('[data-del-story]').forEach((b) => {
       b.onclick = () => {
-        state.stories = state.stories.filter((x) => x.id !== b.dataset.delStory);
+        state.stories = state.stories.filter((x) => x.id !== b.dataset.delStory && x.replyTo !== b.dataset.delStory);
         persist();
         render();
-        showToast('ซ่อนเรื่องเล่าดังกล่าวแล้ว (โดยผู้ดูแล)');
+        showToast('ลบเรียบร้อยแล้วค่ะ');
       };
     });
 
-    document.getElementById('newStoryBtn').onclick = () => {
-      let tempStoryImg = '';
-      openModal(`
-        <h3>✍️ โพสต์เรื่องเล่าสู่กันฟัง (เก็บความทรงจำ ฉ.ส. 35)</h3>
-        <form id="postStoryForm" class="form-grid" style="margin-top:12px;">
-          <div class="form-group">
-            <label>โพสต์ลงห้องไหน?</label>
-            <select class="input" id="stRoom">
-              <option value="0">✨ เรื่องเล่ารวมทั้งรุ่น (เห็นครบทั้ง 12 ห้อง)</option>
-              ${state.rooms
-                .map((r) => `<option value="${r.id}" ${Number(me.roomId) === r.id ? 'selected' : ''}>ห้อง ${r.code}</option>`)
-                .join('')}
-            </select>
-          </div>
-          <div class="form-group">
-            <label>เลือกแท็กความหลัง</label>
-            <select class="input" id="stTag">
-              <option value="#รูปเก่าเล่าใหม่">#รูปเก่าเล่าใหม่</option>
-              <option value="#ครูที่คิดถึง">#ครูที่คิดถึง</option>
-              <option value="#ความลับม6">#ความลับม6</option>
-              <option value="#วีรกรรมหลังห้อง">#วีรกรรมหลังห้อง</option>
-            </select>
-          </div>
-          <div class="form-group"><label>หัวข้อเรื่องเล่า *</label><input class="input" id="stTitle" required placeholder="เช่น จำได้ไหมวันสอบปลายภาคปี 35..." /></div>
-          <div class="form-group"><label>เนื้อหาเรื่องเล่า *</label><textarea class="input" id="stBody" required placeholder="เล่าสู่กันฟังแบบเป็นกันเองเลยเพื่อน..."></textarea></div>
-          <div class="form-group">
-            <label>📸 แนบรูปภาพประกอบ (ไม่บังคับ • ย่ออัตโนมัติ &lt;150KB)</label>
-            <input type="file" accept="image/*" id="stPhotoFile" class="input" style="padding:8px;" />
-            <small id="stPhotoInfo" style="color:var(--green);"></small>
-          </div>
-          <div class="btn-row" style="justify-content:flex-end;">
-            <button type="button" class="btn btn-outline btn-sm" id="cancelStBtn">ยกเลิก</button>
-            <button type="submit" class="btn btn-primary btn-sm">🌸 โพสต์เรื่องเล่าทันที</button>
-          </div>
-        </form>
-      `);
-      document.getElementById('cancelStBtn').onclick = closeModal;
-      document.getElementById('stPhotoFile').onchange = async (e) => {
-        const f = e.target.files?.[0];
-        if (!f) return;
-        const res = await compressImageFile(f, 900, 0.7);
-        tempStoryImg = res.dataUrl;
-        document.getElementById('stPhotoInfo').textContent = `ย่อรูปสำเร็จ (${res.approxKb} KB) ✓`;
-      };
-      document.getElementById('postStoryForm').onsubmit = (e) => {
+    document.getElementById('newStoryBtn').onclick = () => openStoryModal();
+    bindStoryPrompts();
+    document.querySelectorAll('[data-reply-story]').forEach((f) => {
+      f.onsubmit = (e) => {
         e.preventDefault();
+        const story = state.stories.find((x) => x.id === f.dataset.replyStory);
+        const text = f.querySelector('input').value.trim();
+        if (!story || !text) return;
         state.stories.unshift({
-          id: `st-${Date.now()}`,
-          roomId: Number(document.getElementById('stRoom').value),
+          id: `rp-${Date.now()}`,
+          roomId: story.roomId,
+          replyTo: story.id,
           authorId: me.id,
-          authorName: `${me.nickname} (${getRoomCode(state, me.roomId)})`,
-          tag: document.getElementById('stTag').value,
-          title: document.getElementById('stTitle').value.trim(),
-          body: document.getElementById('stBody').value.trim(),
-          photoUrl: tempStoryImg,
-          reactions: { heart: 1, laugh: 0, fire: 0, teacher: 0 },
-          createdAt: 'เมื่อสักครู่'
+          authorName: me.id === 'guest' ? me.nickname : `${me.nickname} (${getRoomCode(state, me.roomId)})`,
+          tag: '#ตอบกลับ',
+          title: `ตอบ: ${story.title}`,
+          body: text,
+          photoUrl: '',
+          reactions: { heart: 0, laugh: 0, fire: 0, teacher: 0 },
+          createdAt: formatThaiDateTime(new Date().toISOString())
         });
         persist();
-        closeModal();
         render();
-        showToast('โพสต์เรื่องเล่าสู่กันฟังเรียบร้อยแล้ว!');
+        showToast('ตอบกลับแล้วค่ะ');
       };
-    };
+    });
   } else if (storiesSubTab === 'global_chat') {
     document.querySelectorAll('[data-quick-greet]').forEach((b) => {
       b.onclick = () => {
@@ -2812,23 +3411,21 @@ function bindStoriesEvents() {
   } else if (storiesSubTab === 'health_qa') {
     const askBtn = document.getElementById('askHealthQBtn');
     if (askBtn) {
-      askBtn.onclick = () => {
+      const askLifeTopic = (topic = LIFE_TOPICS[0]) => {
+        if (!canJoinActivities()) return showToast('ลงทะเบียนและรอกรรมการยืนยันก่อน จึงจะร่วมคุยได้ค่ะ');
         openModal(`
-          <h3>❓ ตั้งคำถามสุขภาพ / เตรียมวัยเกษียณ</h3>
+          <h3>🌿 วัยเรา คุยกันได้</h3>
           <form id="newQaForm" class="form-grid" style="margin-top:12px;">
             <div class="form-group">
               <label>หมวดหมู่</label>
               <select class="input" id="qaCat">
-                <option value="🦴 ข้อเข่า & การออกกำลังกายวัย 50+">🦴 ข้อเข่า &amp; การออกกำลังกายวัย 50+</option>
-                <option value="😴 การนอนหลับ & วิตามินวัยเตรียมเกษียณ">😴 การนอนหลับ &amp; วิตามินวัยเตรียมเกษียณ</option>
-                <option value="❤️ ความดัน เบาหวาน & ตรวจสุขภาพประจำปี">❤️ ความดัน เบาหวาน &amp; ตรวจสุขภาพประจำปี</option>
-                <option value="💰 เตรียมความพร้อม & กิจกรรมสนุกหลังเกษียณ">💰 เตรียมความพร้อม &amp; กิจกรรมสนุกหลังเกษียณ</option>
+                ${LIFE_TOPICS.map((t) => `<option value="${esc(t)}" ${t === topic ? 'selected' : ''}>${esc(t)}</option>`).join('')}
               </select>
             </div>
-            <div class="form-group"><label>คำถามที่อยากปรึกษาเพื่อนๆ / เพื่อนหมอ-พยาบาล *</label><textarea class="input" id="qaText" required placeholder="พิมพ์คำถามแบบเป็นกันเองได้เลยเพื่อน..."></textarea></div>
+            <div class="form-group"><label>อยากเล่าหรืออยากถามอะไรเพื่อน *</label><textarea class="input" id="qaText" required placeholder="เล่าเท่าที่สบายใจนะคะ เพื่อนวัยเดียวกันเข้าใจกัน"></textarea></div>
             <div class="btn-row" style="justify-content:flex-end;">
               <button type="button" class="btn btn-outline btn-sm" id="cancelQaBtn">ยกเลิก</button>
-              <button type="submit" class="btn btn-primary btn-sm">🩺 ส่งคำถาม</button>
+              <button type="submit" class="btn btn-primary btn-sm">🌿 โพสต์ให้เพื่อนคุยต่อ</button>
             </div>
           </form>
         `);
@@ -2840,6 +3437,7 @@ function bindStoriesEvents() {
             id: `qa-${Date.now()}`,
             category: document.getElementById('qaCat').value,
             question: document.getElementById('qaText').value.trim(),
+            authorId: me.id,
             authorName: `${me.nickname} (${getRoomCode(state, me.roomId)})`,
             createdAt: 'เมื่อสักครู่',
             answers: []
@@ -2847,9 +3445,21 @@ function bindStoriesEvents() {
           persist();
           closeModal();
           render();
-          showToast('ส่งคำถามเข้ามุมสุขภาพวัยเก๋าแล้ว!');
+          showToast('โพสต์แล้วค่ะ รอเพื่อนมาคุยต่อนะคะ');
         };
       };
+      askBtn.onclick = () => askLifeTopic();
+      document.querySelectorAll('[data-life-topic]').forEach((b) => {
+        b.onclick = () => askLifeTopic(b.dataset.lifeTopic);
+      });
+      document.querySelectorAll('[data-del-life]').forEach((b) => {
+        b.onclick = () => {
+          state.healthQA = state.healthQA.filter((x) => x.id !== b.dataset.delLife);
+          persist();
+          render();
+          showToast('ลบเรียบร้อยแล้วค่ะ');
+        };
+      });
     }
 
     document.querySelectorAll('.health-reply-form').forEach((form) => {
@@ -2880,19 +3490,27 @@ function bindStoriesEvents() {
 // TAB 4: SCHEDULED VISUAL POLLS (Photos + "ดีอย่างไร" + Video Links + Timer)
 // ============================================================================
 
+const renderPollsSubTabs = () => `
+      <div class="subtab-bar">
+        <button class="subtab-btn ${pollsSubTab === 'polls' ? 'active' : ''}" data-polls-sub="polls">🗳️ โหวตเรื่องงาน</button>
+        <button class="subtab-btn ${pollsSubTab === 'songs' ? 'active' : ''}" data-polls-sub="songs">🎵 เพลงรุ่นเรา</button>
+      </div>`;
+
 function renderPolls() {
   const me = getActiveProfile(state);
+  if (pollsSubTab === 'songs') return renderSongs(me);
   return `
     <section class="view-section">
+      ${renderPollsSubTabs()}
       <div class="section-head" style="margin-top:4px;">
         <div>
           <h2 class="section-title">🗳️ โหวตพร้อมภาพ-วิดีโอ &amp; กำหนดวัน-เวลาปิดโหวต</h2>
-          <p class="section-sub">ทุกตัวเลือกใส่ภาพประกอบ คำบรรยาย “ดีอย่างไร” และลิงก์วิดีโอรีวิวได้ เพื่อให้เพื่อนเห็นภาพจริงก่อนตัดสินใจโหวต</p>
+          <p class="section-sub">เพื่อนที่กรรมการยืนยันแล้วตั้งหัวข้อเองได้ทุกคน ทุกตัวเลือกใส่ภาพประกอบ คำบรรยาย “ดีอย่างไร” และลิงก์วิดีโอรีวิวได้ เพื่อให้เพื่อนเห็นภาพจริงก่อนตัดสินใจโหวต</p>
         </div>
-        ${isPresident(me) ? '<button class="btn btn-primary btn-sm" id="newPollBtn">➕ สร้างโพล &amp; ตั้งเวลาปิดโหวต</button>' : ''}
+        <button class="btn btn-primary" id="newPollBtn">➕ ตั้งหัวข้อโหวต</button>
       </div>
 
-      ${state.polls
+      ${withoutSongPoll(state.polls)
         .map((poll) => {
           const sched = getPollScheduleState(poll);
           const totalVotes = poll.options.reduce((s, o) => s + o.votes.length, 0);
@@ -2909,15 +3527,19 @@ function renderPolls() {
                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                   <span style="font-size:0.84rem;color:var(--ink-muted);">รวม ${totalVotes} เสียง</span>
                   ${
-                    isPresident(me)
-                      ? `<button class="btn btn-outline btn-sm" data-edit-poll-time="${poll.id}" style="min-height:34px;padding:4px 10px;">⏰ ตั้งเวลาเปิด/ปิด</button>
-                         <button class="btn btn-outline btn-sm" data-toggle-poll="${poll.id}" style="min-height:34px;padding:4px 10px;">${poll.manualClosed ? 'เปิดโหวต' : 'ปิดทันที'}</button>`
+                    canEditPost(editorApp(), poll)
+                      ? `<button class="btn btn-primary btn-sm" data-edit-poll="${poll.id}" style="min-height:34px;padding:4px 10px;">✏️ แก้ไข</button>
+                         <button class="btn btn-outline btn-sm" data-edit-poll-time="${poll.id}" style="min-height:34px;padding:4px 10px;">⏰ ตั้งเวลาเปิด/ปิด</button>
+                         <button class="btn btn-outline btn-sm" data-toggle-poll="${poll.id}" style="min-height:34px;padding:4px 10px;">${poll.manualClosed ? 'เปิดโหวต' : 'ปิดทันที'}</button>
+                         <button class="btn btn-outline btn-sm" data-del-poll="${poll.id}" style="min-height:34px;padding:4px 10px;">🗑️ ลบ</button>`
                       : ''
                   }
                 </div>
               </div>
 
-              <h3 style="font-size:1.22rem;margin-bottom:6px;">${esc(poll.question)}</h3>
+              <h3 style="font-size:1.22rem;margin-bottom:6px;overflow-wrap:anywhere;">${esc(poll.question)}</h3>
+              ${poll.authorName ? `<p style="font-size:0.86rem;color:var(--ink-muted);margin-bottom:6px;">🙋‍♀️ ตั้งโดย ${esc(poll.authorName)}</p>` : ''}
+              ${poll.detail ? `<p style="white-space:pre-line;overflow-wrap:anywhere;margin-bottom:8px;">${esc(poll.detail)}</p>` : ''}
               <p style="font-size:0.84rem;color:var(--ink-muted);margin-bottom:14px;">
                 📅 ช่วงเปิดโหวต: <strong>${formatThaiDateTime(poll.opensAt)}</strong> ถึง <strong>${formatThaiDateTime(poll.closesAt)}</strong>
               </p>
@@ -2938,12 +3560,8 @@ function renderPolls() {
                     const pct = totalVotes > 0 ? Math.round((opt.votes.length / totalVotes) * 100) : 0;
                     return `
                       <div class="poll-option ${voted ? 'selected' : ''}" data-vote-poll="${poll.id}" data-vote-opt="${opt.id}" role="button" tabindex="0">
-                        <div style="display:grid;grid-template-columns:${opt.photoUrl ? '110px 1fr' : '1fr'};gap:14px;align-items:start;">
-                          ${
-                            opt.photoUrl
-                              ? `<img src="${esc(opt.photoUrl)}" alt="${esc(opt.label)}" style="width:110px;height:86px;object-fit:cover;border-radius:10px;border:1.5px solid var(--border);" />`
-                              : ''
-                          }
+                        <div style="display:grid;grid-template-columns:${hasPic(opt) ? '110px minmax(0,1fr)' : 'minmax(0,1fr)'};gap:14px;align-items:start;">
+                          ${hasPic(opt) ? `<div style="width:110px;height:86px;">${picTag(opt, opt.label, 'width:110px;height:86px;object-fit:cover;border-radius:10px;border:1.5px solid var(--border);', esc)}</div>` : ''}
                           <div>
                             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
                               <div>
@@ -2980,13 +3598,255 @@ function renderPolls() {
             </article>
           `;
         })
+        .join('') || '<div class="card" style="text-align:center;padding:28px;"><h3>ยังไม่มีหัวข้อโหวต</h3><p>ตั้งหัวข้อแรกให้เพื่อนช่วยกันเลือกได้เลยค่ะ</p></div>'}
+    </section>
+  `;
+}
+
+// ----------------------------------------------------------------------------
+// เพลงรุ่นเรา: ฟังผ่าน Spotify เสนอเพลง และโหวตเพลงสำหรับงานเลี้ยงรุ่น
+// ----------------------------------------------------------------------------
+const songPoll = () => state.polls.find((p) => p.id === SONG_POLL_ID);
+
+function goSongs() {
+  pollsSubTab = 'songs';
+  setTab('polls');
+}
+
+function renderSongTeaser() {
+  const poll = songPoll() || SONG_POLL;
+  const top = [...poll.options].sort((a, b) => b.votes.length - a.votes.length)[0];
+  return `
+          <article class="card card-navy" style="margin:0;display:flex;flex-direction:column;justify-content:space-between;">
+            <div>
+              <span class="badge-gold">🎵 เพลงรุ่นเรา</span>
+              <h3 style="font-size:1.04rem;margin:8px 0;">${esc(poll.question)}</h3>
+              <p style="margin:0;font-size:0.9rem;">${top?.votes.length ? `🥇 นำอยู่: ${esc(top.label)} (${top.votes.length} เสียง)` : `มี ${poll.options.length} เพลงให้ฟังและเลือก หรือเสนอเพลงโปรดของคุณ`}</p>
+            </div>
+            <button type="button" class="btn btn-gold btn-sm" data-go-songs style="margin-top:12px;">🎧 ฟังและโหวตเพลง</button>
+          </article>`;
+}
+
+function renderSongs(me) {
+  const live = songPoll();
+  const poll = live || SONG_POLL;
+  const sched = getPollScheduleState(poll);
+  const canVote = Boolean(live) && sched.canVote;
+  const songs = [...poll.options].sort((a, b) => b.votes.length - a.votes.length);
+  const mine = songs.filter((o) => o.votes.includes(me.id)).length;
+  return `
+    <section class="view-section">
+      ${renderPollsSubTabs()}
+      <div class="section-head" style="margin-top:4px;">
+        <div>
+          <h2 class="section-title">🎵 เพลงรุ่นเรา</h2>
+          <p class="section-sub">${esc(poll.question)} เลือกได้คนละ ${SONGS_PER_PERSON} เพลง ไม่ต้องมีบัญชี Spotify ก็โหวตได้</p>
+        </div>
+      </div>
+
+      <article class="card card-navy">
+        <h3 style="font-size:1.12rem;margin:0 0 6px;">🎧 เปิดเพลงคลอระหว่างใช้แอพ</h3>
+        <p style="margin:0 0 12px;font-size:0.92rem;">เพลย์ลิสต์ “${esc(HITS_PLAYLIST.title)}” ของ Spotify เปลี่ยนไปหน้าอื่นเพลงก็ยังเล่นต่อ ถ้าได้ยินแค่ช่วงสั้นๆ ให้กดเปิดใน Spotify</p>
+        <div class="btn-row">
+          <button type="button" class="btn btn-gold btn-sm" id="playHitsBtn">🎧 เปิดเครื่องเล่น</button>
+          <a class="btn btn-outline btn-sm" href="https://open.spotify.com/${HITS_PLAYLIST.path}" target="_blank" rel="noopener">เปิดใน Spotify ↗</a>
+        </div>
+      </article>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0 12px;">
+        <div>
+          <span class="badge-soft ${canVote ? 'badge-green' : 'badge-coral'}">${live ? esc(sched.label) : '⏳ รอกรรมการเปิดโหวต'}</span>
+          <strong style="display:block;margin-top:6px;color:var(--navy);">คุณเลือกแล้ว ${mine} จาก ${SONGS_PER_PERSON} เพลง</strong>
+        </div>
+        <div class="btn-row">
+          ${canVote ? '<button type="button" class="btn btn-primary btn-sm" id="suggestSongBtn">➕ เสนอเพลง</button>' : ''}
+          ${live && isPresident(me) ? `<button type="button" class="btn btn-outline btn-sm" data-edit-poll-time="${poll.id}">⏰ ตั้งเวลาเปิด/ปิด</button>` : ''}
+        </div>
+      </div>
+
+      ${songs
+        .map((o, i) => {
+          const voted = o.votes.includes(me.id);
+          return `
+            <article class="card" style="padding:14px;margin-bottom:10px;${voted ? 'border-color:var(--coral);' : ''}">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+                <div style="min-width:0;overflow-wrap:anywhere;">
+                  <strong style="color:var(--navy);font-size:1.08rem;">${o.votes.length ? `${i + 1}. ` : ''}${esc(o.label)}</strong>
+                  <div style="font-size:0.92rem;">${esc(o.detail)}</div>
+                  <div style="font-size:0.8rem;color:var(--ink-muted);">${o.proposedBy ? `เสนอโดย ${esc(o.proposedBy)}` : esc(o.genre || '')}</div>
+                </div>
+                <strong style="flex:0 0 auto;color:var(--coral);white-space:nowrap;">${o.votes.length} เสียง</strong>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
+                ${canVote || voted ? `<button type="button" class="btn ${voted ? 'btn-primary' : 'btn-outline'} btn-sm" data-vote-song="${esc(o.id)}" aria-pressed="${voted}" ${canVote ? '' : 'disabled'}>${voted ? '❤️ เลือกแล้ว' : '🤍 โหวต'}</button>` : ''}
+                ${trackIdOf(o) ? `<button type="button" class="btn btn-outline btn-sm" data-play-song="${esc(o.id)}">▶ ฟัง</button>` : ''}
+                <a class="btn btn-outline btn-sm" href="${esc(songLink(o))}" target="_blank" rel="noopener">${trackIdOf(o) ? 'Spotify ↗' : 'ค้นหาใน Spotify ↗'}</a>
+                ${live && isPresident(me) ? `<button type="button" class="btn btn-outline btn-sm" data-remove-song="${esc(o.id)}" aria-label="ลบเพลง ${esc(o.label)}">🗑️</button>` : ''}
+              </div>
+            </article>`;
+        })
         .join('')}
     </section>
   `;
 }
 
+/** โหวตได้เมื่อรู้แล้วว่าเป็นใครและกรรมการยืนยันแล้ว ไม่อย่างนั้นเซิร์ฟเวอร์จะทิ้งคะแนนไปเงียบๆ */
+function readyToVote(me) {
+  if (me.id === 'guest') {
+    openIdentityModal();
+    return false;
+  }
+  if (!IS_DEMO && !isCommittee() && !access.mine.some((m) => m.approved)) {
+    showToast('โหวตและเสนอเพลงได้เมื่อกรรมการยืนยันคุณแล้วค่ะ');
+    return false;
+  }
+  return true;
+}
+
+const pickedSongs = (me) => songPoll().options.filter((o) => o.votes.includes(me.id)).length;
+
+function bindSongEvents() {
+  document.getElementById('playHitsBtn').onclick = () => openPlayer(HITS_PLAYLIST.path, HITS_PLAYLIST.title);
+  document.querySelectorAll('[data-play-song]').forEach((btn) => {
+    btn.onclick = () => {
+      const o = (songPoll() || SONG_POLL).options.find((x) => x.id === btn.dataset.playSong);
+      if (o) openPlayer(`track/${trackIdOf(o)}`, o.label);
+    };
+  });
+  document.querySelectorAll('[data-vote-song]').forEach((btn) => {
+    btn.onclick = () => {
+      const me = getActiveProfile(state);
+      const o = songPoll()?.options.find((x) => x.id === btn.dataset.voteSong);
+      if (!o || !readyToVote(me)) return;
+      const voted = o.votes.includes(me.id);
+      if (!voted && pickedSongs(me) >= SONGS_PER_PERSON) return showToast(`เลือกครบ ${SONGS_PER_PERSON} เพลงแล้ว แตะ “เลือกแล้ว” ที่เพลงเดิมเพื่อเปลี่ยนใจค่ะ`);
+      o.votes = voted ? o.votes.filter((id) => id !== me.id) : [...o.votes, me.id];
+      persist();
+      render();
+      showToast(voted ? `เอา “${o.label}” ออกจากเพลงที่เลือกแล้ว` : `โหวต “${o.label}” แล้วค่ะ ❤️`);
+    };
+  });
+  document.querySelectorAll('[data-remove-song]').forEach((btn) => {
+    btn.onclick = () => {
+      const poll = songPoll();
+      const o = poll?.options.find((x) => x.id === btn.dataset.removeSong);
+      if (!o) return;
+      openModal(`
+        <h3>🗑️ ลบเพลง “${esc(o.label)}”?</h3>
+        <p>คะแนนโหวต ${o.votes.length} เสียงของเพลงนี้จะหายไปด้วย</p>
+        <div class="btn-row" style="justify-content:flex-end;">
+          <button type="button" class="btn btn-outline btn-sm" id="keepSongBtn">ไม่ลบ</button>
+          <button type="button" class="btn btn-primary btn-sm" id="dropSongBtn">ลบเพลงนี้</button>
+        </div>`);
+      document.getElementById('keepSongBtn').onclick = closeModal;
+      document.getElementById('dropSongBtn').onclick = () => {
+        const now = songPoll();
+        now.options = now.options.filter((x) => x.id !== o.id);
+        persist();
+        closeModal();
+        render();
+      };
+    };
+  });
+  const suggest = document.getElementById('suggestSongBtn');
+  if (suggest) suggest.onclick = openSuggestSongModal;
+}
+
+function openSuggestSongModal() {
+  const me = getActiveProfile(state);
+  if (!readyToVote(me)) return;
+  openModal(`
+    <h3>➕ เสนอเพลงให้เพื่อนโหวต</h3>
+    <form id="songForm" class="form-grid" style="margin-top:10px;">
+      <div class="form-group"><label for="sgName">ชื่อเพลง *</label><input class="input" id="sgName" required maxlength="80" /></div>
+      <div class="form-group"><label for="sgArtist">ศิลปิน *</label><input class="input" id="sgArtist" required maxlength="80" /></div>
+      <div class="form-group">
+        <label for="sgLink">ลิงก์เพลงจาก Spotify (ไม่มีก็ได้)</label>
+        <input class="input" id="sgLink" inputmode="url" placeholder="https://open.spotify.com/track/..." />
+        <small id="sgHint">ใน Spotify แตะ ⋯ ที่เพลง › แชร์ › คัดลอกลิงก์ แล้วนำมาวางที่นี่</small>
+        <div id="sgPreview" style="margin-top:8px;"></div>
+      </div>
+      <div class="btn-row" style="justify-content:flex-end;">
+        <button type="button" class="btn btn-outline btn-sm" id="sgCancel">ยกเลิก</button>
+        <button type="submit" class="btn btn-primary btn-sm">เสนอเพลงนี้</button>
+      </div>
+    </form>`);
+  const el = (id) => document.getElementById(id);
+  const hint = el('sgHint').textContent;
+  el('sgCancel').onclick = closeModal;
+  el('sgLink').oninput = () => {
+    const text = el('sgLink').value.trim();
+    const id = parseTrackId(text);
+    el('sgHint').textContent = !text ? hint : id ? 'ดูด้านล่างว่าเป็นเพลงที่ต้องการนะคะ' : 'ลิงก์นี้ไม่ใช่ลิงก์เพลงของ Spotify ลบออกแล้วเสนอด้วยชื่อเพลงอย่างเดียวได้ค่ะ';
+    showTrackPreview(el('sgPreview'), id);
+  };
+  el('songForm').onsubmit = (e) => {
+    e.preventDefault();
+    const poll = songPoll();
+    const link = el('sgLink').value.trim();
+    const track = parseTrackId(link);
+    const label = el('sgName').value.trim();
+    const detail = el('sgArtist').value.trim();
+    if (!poll || !label || !detail) return;
+    if (link && !track) return showToast('ลิงก์นี้ไม่ใช่ลิงก์เพลงของ Spotify ค่ะ');
+    const key = (o) => `${o.label}|${o.detail}`.toLowerCase().replace(/\s+/g, '');
+    if (poll.options.some((o) => (track && trackIdOf(o) === track) || key(o) === key({ label, detail }))) return showToast('มีเพลงนี้ในรายการแล้ว กดโหวตได้เลยค่ะ');
+    const room = pickedSongs(me) < SONGS_PER_PERSON;
+    poll.options.push({
+      id: track ? `song-${track}` : `song-x${Date.now()}`,
+      label, detail, genre: '', photoUrl: '', videoUrl: '',
+      proposedBy: `${me.nickname} (${getRoomCode(state, me.roomId)})`,
+      votes: room ? [me.id] : []
+    });
+    persist();
+    closeModal();
+    render();
+    showToast(room ? `เสนอและโหวต “${label}” แล้วค่ะ ❤️` : `เสนอ “${label}” แล้ว คุณเลือกครบ ${SONGS_PER_PERSON} เพลงจึงยังไม่นับคะแนนให้เพลงนี้`);
+  };
+}
+
+function editorApp() {
+  const me = getActiveProfile(state);
+  return {
+    me, esc, openModal, closeModal,
+    committee: isPresident(me),
+    canPost: me.id !== 'guest' && (IS_DEMO || access.mine.some((m) => m.approved)),
+    myName: `${me.nickname} (${getRoomCode(state, me.roomId)})`,
+    banks: THAI_BANKS,
+    compress: compressImageFile,
+    toast: showToast,
+    getState: () => state,
+    save: () => {
+      persist();
+      render();
+    },
+    emailAnnouncement: openAnnouncementEmailModal
+  };
+}
+
+/** ตั้งโหวตหรือลงประกาศได้เมื่อกรรมการยืนยันแล้ว */
+function readyToPost() {
+  const app = editorApp();
+  if (app.committee || app.canPost) return app;
+  if (app.me.id === 'guest') openIdentityModal();
+  else showToast('ตั้งโหวตและลงประกาศได้เมื่อกรรมการยืนยันคุณแล้วค่ะ');
+  return null;
+}
+function openNewAnnouncementModal() {
+  const app = readyToPost();
+  if (app) openAnnouncementEditor(app);
+}
+
 function bindPollsEvents() {
   const me = getActiveProfile(state);
+
+  document.querySelectorAll('[data-polls-sub]').forEach((b) => {
+    b.onclick = () => {
+      pollsSubTab = b.dataset.pollsSub;
+      render();
+    };
+  });
+  if (pollsSubTab === 'songs') bindSongEvents();
 
   // Stop link click inside poll option from triggering vote
   document.querySelectorAll('[data-stop-prop]').forEach((a) => {
@@ -3020,6 +3880,14 @@ function bindPollsEvents() {
       render();
       showToast(poll.manualClosed ? 'ปิดโหวตเรียบร้อยแล้ว' : 'เปิดโหวตอีกครั้งตามช่วงเวลาที่ตั้งไว้');
     };
+  });
+
+  loadPics();
+  document.querySelectorAll('[data-edit-poll]').forEach((btn) => {
+    btn.onclick = () => openPollEditor(editorApp(), btn.dataset.editPoll);
+  });
+  document.querySelectorAll('[data-del-poll]').forEach((btn) => {
+    btn.onclick = () => askDeletePoll(editorApp(), btn.dataset.delPoll);
   });
 
   // Edit Poll Open/Close Schedule
@@ -3066,7 +3934,7 @@ function bindPollsEvents() {
           <div class="form-group"><label>ชื่อร้าน / สถานที่ / ตัวเลือกที่เสนอ *</label><input class="input" id="soLabel" required placeholder="เช่น ร้านอาหารริมน่านการ์เด้น" /></div>
           <div class="form-group"><label>คำบรรยาย (ดีอย่างไร? บรรยากาศ/ราคา/ที่จอดรถ) *</label><textarea class="input" id="soDetail" required placeholder="เช่น อาหารอร่อย ห้องแอร์จุได้ 150 คน จอดรถสะดวกมาก..."></textarea></div>
           <div class="form-group">
-            <label>📸 แนบรูปภาพสถานที่/ตัวอย่าง (ย่ออัตโนมัติ &lt;150KB)</label>
+            <label>📸 แนบรูปภาพสถานที่/ตัวอย่าง (ย่ออัตโนมัติ)</label>
             <input type="file" accept="image/*" id="soPhotoFile" class="input" style="padding:8px;" />
             <small id="soPhotoInfo" style="color:var(--green);"></small>
           </div>
@@ -3081,18 +3949,34 @@ function bindPollsEvents() {
       document.getElementById('soPhotoFile').onchange = async (e) => {
         const f = e.target.files?.[0];
         if (!f) return;
-        const res = await compressImageFile(f, 800, 0.72);
-        tempOptImg = res.dataUrl;
-        document.getElementById('soPhotoInfo').textContent = `ย่อรูปเรียบร้อย (${res.approxKb} KB) ✓`;
+        try {
+          tempOptImg = await shrinkPic(f);
+          document.getElementById('soPhotoInfo').textContent = 'แนบรูปแล้ว ✓';
+        } catch (err) {
+          showToast(picError(err));
+        }
       };
-      document.getElementById('suggestOptForm').onsubmit = (e) => {
+      document.getElementById('suggestOptForm').onsubmit = async (e) => {
         e.preventDefault();
-        poll.options.push({
+        const send = e.target.querySelector('[type=submit]');
+        const [label, detail, videoUrl] = ['soLabel', 'soDetail', 'soVideo'].map((id) => document.getElementById(id).value.trim());
+        let photoId = '';
+        send.disabled = true;
+        try {
+          if (tempOptImg) photoId = await savePic(tempOptImg);
+        } catch (err) {
+          send.disabled = false;
+          return showToast(picError(err));
+        }
+        const live = state.polls.find((p) => p.id === poll.id);
+        if (!live) return closeModal();
+        live.options.push({
           id: `opt-${Date.now()}`,
-          label: document.getElementById('soLabel').value.trim(),
-          detail: document.getElementById('soDetail').value.trim(),
-          photoUrl: tempOptImg,
-          videoUrl: document.getElementById('soVideo').value.trim(),
+          label,
+          detail,
+          photoUrl: '',
+          photoId,
+          videoUrl,
           proposedBy: `${me.nickname} (${getRoomCode(state, me.roomId)})`,
           votes: [me.id]
         });
@@ -3108,45 +3992,8 @@ function bindPollsEvents() {
   const newBtn = document.getElementById('newPollBtn');
   if (newBtn) {
     newBtn.onclick = () => {
-      openModal(`
-        <h3>🗳️ สร้างโพลใหม่ &amp; ตั้งวัน-เวลาปิดโหวต</h3>
-        <form id="createPollForm" class="form-grid two-col" style="margin-top:12px;">
-          <div class="form-group"><label>หมวดหมู่</label><input class="input" id="cpCat" value="สถานที่ / กิจกรรม" required /></div>
-          <div class="form-group"><label>คำถามโหวต *</label><input class="input" id="cpQ" required placeholder="เช่น เลือกร้านเลี้ยงรุ่นปีนี้ที่ไหนดี?" /></div>
-          <div class="form-group"><label>วัน-เวลาเปิดโหวต *</label><input class="input" type="datetime-local" id="cpOpen" value="2026-12-30T09:00" required /></div>
-          <div class="form-group"><label>วัน-เวลาปิดโหวตอัตโนมัติ *</label><input class="input" type="datetime-local" id="cpClose" value="2027-01-31T23:59" required /></div>
-          <div class="form-group" style="grid-column:1/-1;"><label>ตัวเลือกที่ 1 *</label><input class="input" id="cpO1" required placeholder="ชื่อตัวเลือกที่ 1" /></div>
-          <div class="form-group" style="grid-column:1/-1;"><label>คำบรรยายตัวเลือกที่ 1 (ดีอย่างไร)</label><input class="input" id="cpD1" placeholder="จุดเด่น / ราคา / บรรยากาศ" /></div>
-          <div class="form-group" style="grid-column:1/-1;"><label>ตัวเลือกที่ 2 *</label><input class="input" id="cpO2" required placeholder="ชื่อตัวเลือกที่ 2" /></div>
-          <div class="form-group" style="grid-column:1/-1;"><label>คำบรรยายตัวเลือกที่ 2 (ดีอย่างไร)</label><input class="input" id="cpD2" placeholder="จุดเด่น / ราคา / บรรยากาศ" /></div>
-          <label class="toggle-row" style="grid-column:1/-1;"><input type="checkbox" id="cpAllowSuggest" checked /> เปิดให้เพื่อนร่วมรุ่นเสนอตัวเลือกเพิ่มพร้อมรูป/วิดีโอได้</label>
-          <div class="btn-row" style="grid-column:1/-1;justify-content:flex-end;">
-            <button type="button" class="btn btn-outline btn-sm" id="cancelCpBtn">ยกเลิก</button>
-            <button type="submit" class="btn btn-primary btn-sm">เผยแพร่โพลทันที</button>
-          </div>
-        </form>
-      `);
-      document.getElementById('cancelCpBtn').onclick = closeModal;
-      document.getElementById('createPollForm').onsubmit = (e) => {
-        e.preventDefault();
-        state.polls.unshift({
-          id: `poll-${Date.now()}`,
-          category: document.getElementById('cpCat').value.trim(),
-          question: document.getElementById('cpQ').value.trim(),
-          opensAt: document.getElementById('cpOpen').value,
-          closesAt: document.getElementById('cpClose').value,
-          manualClosed: false,
-          allowSuggestions: document.getElementById('cpAllowSuggest').checked,
-          options: [
-            { id: 'o1', label: document.getElementById('cpO1').value.trim(), detail: document.getElementById('cpD1').value.trim(), photoUrl: '', videoUrl: '', proposedBy: 'ประธานรุ่น', votes: [] },
-            { id: 'o2', label: document.getElementById('cpO2').value.trim(), detail: document.getElementById('cpD2').value.trim(), photoUrl: '', videoUrl: '', proposedBy: 'ประธานรุ่น', votes: [] }
-          ]
-        });
-        persist();
-        closeModal();
-        render();
-        showToast('สร้างโพลพร้อมกำหนดวัน-เวลาปิดโหวตเรียบร้อย!');
-      };
+      const app = readyToPost();
+      if (app) openPollEditor(app);
     };
   }
 }
@@ -3161,10 +4008,52 @@ function renderRegisterAndTravel() {
       <div class="subtab-bar" style="margin-top:4px;">
         <button class="subtab-btn ${registerSubTab === 'rsvp' ? 'active' : ''}" id="subRsvpBtn">🎟️ ลงทะเบียน โอนเงิน &amp; E-Ticket</button>
         <button class="subtab-btn ${registerSubTab === 'travel' ? 'active' : ''}" id="subTravelBtn">✈️ เที่ยววัยเก๋า • 🙏 งานบุญ/อาสา • พิกัดเพื่อน</button>
+        <button class="subtab-btn ${registerSubTab === 'shops' ? 'active' : ''}" id="subShopsBtn">🛍️ ร้านเพื่อน ฝากธุรกิจ</button>
       </div>
-      ${registerSubTab === 'rsvp' ? renderRsvpBody() : renderTravelBody()}
+      ${registerSubTab === 'rsvp' ? renderRsvpBody() : registerSubTab === 'shops' ? renderShopsBody() : renderTravelBody()}
     </section>
   `;
+}
+
+function goShops() {
+  registerSubTab = 'shops';
+  setTab('register');
+}
+
+const shopTrusted = () => IS_DEMO || isCommittee() || access.mine.some((m) => m.approved);
+
+function renderShopsBody() {
+  const me = getActiveProfile(state);
+  return renderShops({
+    state, me, esc,
+    trusted: shopTrusted(),
+    committee: isPresident(me),
+    roomCode: (id) => getRoomCode(state, id)
+  });
+}
+
+function bindShopsBody() {
+  bindShops({
+    esc, openModal, closeModal,
+    toast: showToast,
+    copy: copyText,
+    getState: () => state,
+    getMe: () => getActiveProfile(state),
+    isCommittee: () => isPresident(getActiveProfile(state)),
+    canPost: () => {
+      // ร้านต้องลงในชื่อจริงของเพื่อน เครื่องกรรมการที่ยังไม่เลือกชื่อจึงต้องเลือกก่อน
+      if (getActiveProfile(state).id !== 'guest') return true;
+      openIdentityModal();
+      return false;
+    },
+    roomCode: (id) => getRoomCode(state, id),
+    provinces: buildProvinceSelectOptions,
+    save: () => {
+      persist();
+      render();
+    },
+    sync: () => (IS_DEMO ? Promise.resolve(true) : pushNow())
+  });
 }
 
 function renderRsvpBody() {
@@ -3320,7 +4209,7 @@ function renderTravelBody() {
   const me = getActiveProfile(state);
   const event = getActiveEvent(state);
   const dash = getClassDashboardStats(state);
-  const filteredCare = state.carePosts.filter((c) => careFilter === 'all' || c.category === careFilter);
+  const filteredCare = state.carePosts.filter((c) => !isShop(c) && (careFilter === 'all' || c.category === careFilter));
 
   return `
     <!-- MERIT, VOLUNTEER & HELP RALLY HUB (เรียกระดมพลงานบุญ งานอาสา ประกาศขอความช่วยเหลือ) -->
@@ -3342,7 +4231,7 @@ function renderTravelBody() {
           const volNames = (rl.volunteerIds || [])
             .map((pid) => {
               const p = state.profiles.find((x) => x.id === pid);
-              return p ? `${p.nickname}(${getRoomCode(state, p.roomId).replace('ม.', '')})` : '';
+              return p ? `${p.nickname}(${getRoomCode(state, p.roomId).replace(/^ม\./, '')})` : '';
             })
             .filter(Boolean);
           const lineMsg = `${rl.typeLabel}\n📣 ${rl.title}\n📅 ${rl.dateLabel}\n📍 ${rl.location}\n\n${rl.description}\n\n👉 ลงชื่ออาสา/ดูรายละเอียดที่เว็บ ฉ.ส. 35: ${location.href.split('#')[0]}`;
@@ -3395,7 +4284,7 @@ function renderTravelBody() {
           const names = t.joinedProfileIds
             .map((pid) => {
               const p = state.profiles.find((x) => x.id === pid);
-              return p ? `${p.nickname}(${getRoomCode(state, p.roomId).replace('ม.', '')})` : '';
+              return p ? `${p.nickname}(${getRoomCode(state, p.roomId).replace(/^ม\./, '')})` : '';
             })
             .filter(Boolean);
           return `
@@ -3436,13 +4325,13 @@ function renderTravelBody() {
     <!-- Care & Friends-Help-Friends -->
     <div class="section-head">
       <div>
-        <h2 class="section-title">💐 สายใยรุ่น 35: ฝากร้านหลังเกษียณ • ข่าวมงคล • ห่วงใย</h2>
+        <h2 class="section-title">💐 สายใยรุ่น 35: ข่าวมงคล • ห่วงใย</h2>
       </div>
-      <button class="btn btn-navy btn-sm" id="addCarePostBtn">✍️ โพสต์แบ่งปัน / ฝากร้านเพื่อน</button>
+      <button class="btn btn-navy btn-sm" id="addCarePostBtn">✍️ โพสต์แบ่งปัน</button>
     </div>
     <div class="room-pills" style="margin-bottom:12px;">
       <button class="room-pill ${careFilter === 'all' ? 'active' : ''}" data-care-filter="all">ทั้งหมด</button>
-      <button class="room-pill ${careFilter === 'shop' ? 'active' : ''}" data-care-filter="shop">🛍️ ฝากร้านเพื่อน</button>
+      <button class="room-pill" id="careToShopsBtn">🛍️ ฝากร้านเพื่อน →</button>
       <button class="room-pill ${careFilter === 'milestone' ? 'active' : ''}" data-care-filter="milestone">🎉 ข่าวมงคล/เกษียณ</button>
       <button class="room-pill ${careFilter === 'care' ? 'active' : ''}" data-care-filter="care">💐 ห่วงใย/เยี่ยมไข้</button>
     </div>
@@ -3495,9 +4384,15 @@ function bindRegisterAndTravelEvents() {
     registerSubTab = 'travel';
     render();
   };
+  document.getElementById('subShopsBtn').onclick = () => {
+    registerSubTab = 'shops';
+    render();
+  };
 
   if (registerSubTab === 'rsvp') {
     bindRsvpBodyEvents();
+  } else if (registerSubTab === 'shops') {
+    bindShopsBody();
   } else {
     bindTravelBodyEvents();
   }
@@ -3859,6 +4754,13 @@ function bindTravelBodyEvents() {
       showToast('เพิ่มทริปพร้อมข้อมูลโอนเงินเรียบร้อยแล้ว!');
     };
   };
+  document.querySelectorAll('[data-edit-ann]').forEach((btn) => {
+    btn.onclick = () => openAnnouncementEditor(editorApp(), btn.dataset.editAnn);
+  });
+  document.querySelectorAll('[data-del-ann]').forEach((btn) => {
+    btn.onclick = () => askDeleteAnnouncement(editorApp(), btn.dataset.delAnn);
+  });
+  loadPics();
   bindPaymentAttachmentButtons();
   document.querySelectorAll('[data-email-ann]').forEach((btn) => {
     btn.onclick = () => {
@@ -3957,6 +4859,7 @@ function bindTravelBodyEvents() {
     };
   });
 
+  document.getElementById('careToShopsBtn').onclick = goShops;
   document.querySelectorAll('[data-care-filter]').forEach((b) => {
     b.onclick = () => {
       careFilter = b.dataset.careFilter;
@@ -3974,14 +4877,13 @@ function bindTravelBodyEvents() {
     };
   });
   document.getElementById('addCarePostBtn').onclick = () => {
-    const labels = { shop: '🛍️ เพื่อนช่วยเพื่อน / ฝากร้าน', milestone: '🎉 ข่าวมงคล / ยินดีกับเพื่อน', care: '💐 ส่งกำลังใจ / ข่าวห่วงใย' };
+    const labels = { milestone: '🎉 ข่าวมงคล / ยินดีกับเพื่อน', care: '💐 ส่งกำลังใจ / ข่าวห่วงใย' };
     openModal(`
-      <h3>💐 โพสต์แบ่งปันเรื่องราว / ฝากร้านเพื่อน ฉ.ส. 35</h3>
+      <h3>💐 โพสต์แบ่งปันเรื่องราว ฉ.ส. 35</h3>
       <form id="careForm" class="form-grid" style="margin-top:12px;">
         <div class="form-group">
           <label>หมวดหมู่</label>
           <select class="input" id="cfCat">
-            <option value="shop">🛍️ เพื่อนช่วยเพื่อน / ฝากร้าน</option>
             <option value="milestone">🎉 ข่าวมงคล / เกษียณ</option>
             <option value="care">💐 ข่าวห่วงใย / เยี่ยมไข้</option>
           </select>
@@ -4123,6 +5025,7 @@ function renderAdmin() {
       <!-- Pending Queue -->
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px;margin-bottom:18px;">
         ${renderClaimsCard()}
+        ${presidentMode ? renderMusicCard(esc) : ''}
         ${
           presidentMode
             ? `
@@ -4207,6 +5110,8 @@ function renderAdmin() {
             <button class="btn btn-outline btn-sm" id="presPrDelegateBtn">📢 มอบหมายเพื่อนช่วยประชาสัมพันธ์กิจกรรมโรงเรียน</button>
             <button class="btn btn-navy btn-sm" id="presCreateMeetBtn">📹 นัดประชุม Google Meet 12 ห้อง</button>
             <button class="btn btn-outline btn-sm" id="presAnnouncementBtn">📌 เพิ่มข่าวประชาสัมพันธ์</button>
+            <button class="btn btn-navy btn-sm" id="presEditPollsBtn">✏️ แก้ไข / ลบหัวข้อโหวต</button>
+            <button class="btn btn-navy btn-sm" id="presEditAnnsBtn">✏️ แก้ไข / ลบประกาศ</button>
             <button class="btn btn-outline btn-sm" id="presEventSettingsBtn">⚙️ แก้ไขงานปี ${event.buddhistYear} (ธีม/วัน/กำหนดโอน)</button>
             <button class="btn btn-navy btn-sm" id="presCreateEventBtn">➕ สร้างงานเลี้ยงรุ่นครั้งใหม่</button>
             <button class="btn btn-outline btn-sm" id="presEmailBtn">📧 ส่งอีเมล &amp; ปฏิทินเตือนนัด</button>
@@ -4251,7 +5156,7 @@ function renderAdmin() {
           ${
             presidentMode
               ? `<select id="adminRoomFilterSel" class="input" style="max-width:200px;min-height:40px;">
-                   <option value="all" ${effectiveRoomFilter === 'all' ? 'selected' : ''}>แสดงครบทั้ง 12 ห้อง</option>
+                   <option value="all" ${effectiveRoomFilter === 'all' ? 'selected' : ''}>แสดงครบทุกห้อง</option>
                    ${state.rooms.map((r) => `<option value="${r.id}" ${effectiveRoomFilter === String(r.id) ? 'selected' : ''}>เฉพาะ ${r.code}</option>`).join('')}
                  </select>`
               : ''
@@ -4278,7 +5183,7 @@ function renderAdmin() {
                         <div class="btn-row" style="gap:6px;">
                           <button class="btn btn-outline btn-sm" data-admin-copy-line="${r.id}" style="min-height:34px;padding:4px 10px;">📋 สรุป LINE</button>
                           <button class="btn btn-outline btn-sm" data-admin-edit-line="${r.id}" style="min-height:34px;padding:4px 10px;">💬 แก้ LINE</button>
-                          ${presidentMode ? `<button class="btn btn-navy btn-sm" data-appoint-rep="${r.id}" style="min-height:34px;padding:4px 10px;">🤝 ตั้งตัวแทน</button>${isCommittee() ? `<button class="btn btn-outline btn-sm" data-rep-code="${r.id}" style="min-height:34px;padding:4px 10px;">🔑 รหัสตัวแทน${access.repRooms.includes(r.id) ? ' ✓' : ''}</button>` : ''}` : ''}
+                          ${presidentMode ? `<button class="btn btn-navy btn-sm" data-appoint-rep="${r.id}" style="min-height:34px;padding:4px 10px;">🤝 ตั้งตัวแทน</button>${isCommittee() && r.id <= 12 ? `<button class="btn btn-outline btn-sm" data-rep-code="${r.id}" style="min-height:34px;padding:4px 10px;">🔑 รหัสตัวแทน${access.repRooms.includes(r.id) ? ' ✓' : ''}</button>` : ''}` : ''}
                         </div>
                       </td>
                     </tr>`;
@@ -4293,6 +5198,7 @@ function renderAdmin() {
 }
 
 function bindAdminEvents() {
+  bindMusicCard({ esc, toast: showToast });
   const me = getActiveProfile(state);
   const event = getActiveEvent(state);
 
@@ -4426,6 +5332,20 @@ function bindAdminEvents() {
     document.getElementById('presPrDelegateBtn').onclick = () => openPrDelegateModal();
     document.getElementById('presCreateMeetBtn').onclick = () => openMeetEditorModal(null);
     document.getElementById('presAnnouncementBtn').onclick = () => openNewAnnouncementModal();
+    document.getElementById('presEditPollsBtn').onclick = () => {
+      pollsSubTab = 'polls';
+      setTab('polls');
+    };
+    document.getElementById('presEditAnnsBtn').onclick = () => {
+      showAllAnnouncements = true;
+      setTab('home');
+      setTimeout(() => {
+        const head = document.getElementById('sec-pr');
+        if (!head) return;
+        head.style.scrollMarginTop = '130px';
+        head.scrollIntoView();
+      }, 80);
+    };
     document.getElementById('presEventSettingsBtn').onclick = () => openEventSettingsModal(event, false);
     document.getElementById('presCreateEventBtn').onclick = () => openEventSettingsModal(null, true);
     document.getElementById('presEmailBtn').onclick = () => openEmailReminderModal();
@@ -4457,7 +5377,7 @@ function bindAdminEvents() {
 // First-Time Friendly Onboarding Modal (with "จำห้องตัวเองไม่ได้" button!)
 // ============================================================================
 
-function openOnboardingModal() {
+function openOnboardingModal({ forgot = false } = {}) {
   const current = getActiveProfile(state);
   if (!IS_DEMO && !isCommittee() && current.id !== 'guest') return openProfileEditorModal(current, current.roomId, true);
   let forgotRoom = false;
@@ -4470,7 +5390,7 @@ function openOnboardingModal() {
       <button class="icon-circle-btn" id="closeObModal">✕</button>
     </div>
     <p style="font-size:0.9rem;color:var(--ink-muted);">
-      กรอกข้อมูลและ <strong>อัปโหลดภาพตัวเอง</strong> เพื่อดึงเข้าห้อง <strong>ม.6.1–ม.6.12</strong> ให้เพื่อนร่วมห้องได้เห็นหน้ากันและคุยกันในแชทรวมของห้องครับ
+      กรอกข้อมูล แล้ว <strong>เลือกการ์ตูนแทนตัว หรืออัปโหลดภาพตัวเอง</strong> เพื่อดึงเข้าห้อง <strong>ม.6.1–ม.6.12</strong> หรือ <strong>เพื่อนเก่า ม.ต้น</strong> ให้เพื่อนร่วมห้องได้เจอและคุยกันในแชทรวมของห้องครับ
     </p>
     <form id="onboardingForm" class="form-grid two-col" style="margin-top:10px;">
       <div class="form-group">
@@ -4478,11 +5398,11 @@ function openOnboardingModal() {
         <input class="input" id="obNick" required placeholder="เช่น น้อย, เปิ้ล, หมวย" />
       </div>
       <div class="form-group">
-        <label>ชื่อ-สกุลเดิมสมัย ม.6 *</label>
-        <input class="input" id="obMaiden" required placeholder="ชื่อ-นามสกุลตอนปี 2535" />
+        <label>ชื่อ-สกุลเดิมสมัยเรียน *</label>
+        <input class="input" id="obMaiden" required placeholder="ชื่อ-นามสกุลตอนเรียน ฉ.ส." />
       </div>
       <div class="form-group" style="grid-column:1/-1;">
-        <label>ห้องเรียน ม.6 ของคุณ (ม.6.1 – ม.6.12)</label>
+        <label>ห้องเรียนของคุณ (ม.6.1 – ม.6.12 หรือ เพื่อนเก่า ม.ต้น ถ้าเรียนถึง ม.3)</label>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
           <select class="input" id="obRoom" style="flex:1;min-width:180px;">
             ${state.rooms.map((r) => `<option value="${r.id}">${r.code} — ${esc(r.motto)}</option>`).join('')}
@@ -4493,13 +5413,17 @@ function openOnboardingModal() {
           ✓ ไม่เป็นไรเลยเพื่อน! ระบบจะลงชื่อไว้ในกลุ่ม “รอเพื่อนช่วยดูห้อง” เดี๋ยวประธานรุ่นหรือเพื่อนๆ จะช่วยย้ายเข้าห้องเดิมให้ครับ
         </small>
       </div>
+      <div class="form-group" style="grid-column:1/-1;">
+        <label>🎭 เลือกการ์ตูนแทนตัวเอง (ไม่ต้องใส่รูปจริงก็ได้)</label>
+        ${avatarPicker('')}
+      </div>
       <div class="form-group">
-        <label>📸 ภาพตัวเองปัจจุบัน (เพื่อนในห้องจะเห็นรูปนี้!)</label>
+        <label>📸 หรือใช้ภาพตัวเองปัจจุบัน (ไม่บังคับ)</label>
         <input type="file" accept="image/*" id="obPhotoNowFile" class="input" style="padding:8px;" />
         <small id="obPhotoNowInfo" style="color:var(--green);">ย่อขนาดอัตโนมัติ &lt;150KB ไม่เปลืองพื้นที่</small>
       </div>
       <div class="form-group">
-        <label>🎞️ ภาพสมัย ม.6 ปี 2535 (ไม่บังคับ — เอาไว้พลิกดูสนุกๆ)</label>
+        <label>🎞️ ภาพสมัยเรียน ฉ.ส. (ไม่บังคับ — เอาไว้พลิกดูสนุกๆ)</label>
         <input type="file" accept="image/*" id="obPhotoThenFile" class="input" style="padding:8px;" />
         <small id="obPhotoThenInfo" style="color:var(--ink-muted);">อัปโหลดทีหลังได้</small>
       </div>
@@ -4539,17 +5463,23 @@ function openOnboardingModal() {
 
   document.getElementById('closeObModal').onclick = closeModal;
   document.getElementById('cancelObBtn').onclick = closeModal;
+  const clearObAvatar = bindAvatarPicker(document.getElementById('onboardingForm'), (url) => {
+    obPhotoNow = url;
+    document.getElementById('obPhotoNowFile').value = '';
+    document.getElementById('obPhotoNowInfo').textContent = url ? `ใช้การ์ตูน “${avatarOf(url).name}” แทนรูปแล้ว ✓` : 'เลือกการ์ตูนหรือภาพตัวเองทีหลังได้';
+  });
   document.getElementById('obPhotoNowFile').onchange = async (e) => {
     const f = e.target.files?.[0];
     if (!f) return;
-    const res = await compressImageFile(f, 720, 0.74);
+    const res = await shrinkPhoto(f, 720, 50);
     obPhotoNow = res.dataUrl;
+    clearObAvatar();
     document.getElementById('obPhotoNowInfo').textContent = `อัปโหลดและย่อภาพแล้ว (${res.approxKb} KB) ✓`;
   };
   document.getElementById('obPhotoThenFile').onchange = async (e) => {
     const f = e.target.files?.[0];
     if (!f) return;
-    const res = await compressImageFile(f, 720, 0.74);
+    const res = await shrinkPhoto(f, 720, 50);
     obPhotoThen = res.dataUrl;
     document.getElementById('obPhotoThenInfo').textContent = `อัปโหลดภาพปี 2535 แล้ว (${res.approxKb} KB) ✓`;
   };
@@ -4572,6 +5502,7 @@ function openOnboardingModal() {
     forgotBtn.style.color = forgotRoom ? '#FFFFFF' : '#D62828';
     forgotBtn.textContent = forgotRoom ? '✓ เลือก “จำห้องไม่ได้” แล้ว (แตะยกเลิก)' : '🤔 จำห้องตัวเองไม่ได้';
   };
+  if (forgot && !isRoomRep()) forgotBtn.click();
 
   document.getElementById('onboardingForm').onsubmit = async (e) => {
     e.preventDefault();
@@ -4611,7 +5542,7 @@ function openOnboardingModal() {
     persist();
     closeModal();
     if (!IS_DEMO) {
-      if (!(await pushNow())) return;
+      if (!(await pushNow())) return holdMusic('greeting', false);
       if (isCommittee() || isRoomRep()) await bindOwnProfile(newId);
       else {
         render();
@@ -4794,13 +5725,14 @@ function openProfileEditorModal(existing, defaultRoomId = 1, lockRoom = false) {
       <div class="form-group">
         <label>ห้องเรียน *</label>
         <select class="input" id="pfRoom" ${lockRoom && !isPresident(me) ? 'disabled' : ''}>
-          ${state.rooms.map((r) => `<option value="${r.id}" ${Number(existing?.roomId || defaultRoomId) === r.id ? 'selected' : ''}>${r.code}</option>`).join('')}
+          ${existing && Number(existing.roomId) === 0 ? '<option value="0" selected>จำห้องไม่ได้</option>' : ''}
+          ${state.rooms.map((r) => `<option value="${r.id}" ${Number(existing?.roomId ?? defaultRoomId) === r.id ? 'selected' : ''}>${r.code}</option>`).join('')}
         </select>
       </div>
       <div class="form-group"><label>ชื่อเล่น * (ตัวโตจำง่าย)</label><input class="input" id="pfNick" required value="${esc(existing?.nickname || '')}" placeholder="เช่น นก, ตุ๊กตา, เอ๋" /></div>
-      <div class="form-group"><label>ชื่อ-สกุลเดิมสมัย ม.6 *</label><input class="input" id="pfMaiden" required value="${esc(existing?.maidenName || '')}" /></div>
+      <div class="form-group"><label>ชื่อ-สกุลเดิมสมัยเรียน *</label><input class="input" id="pfMaiden" required value="${esc(existing?.maidenName || '')}" /></div>
       <div class="form-group"><label>ชื่อ-สกุลปัจจุบัน (ถ้าเปลี่ยน)</label><input class="input" id="pfCurrent" value="${esc(existing?.currentName || '')}" /></div>
-      <div class="form-group"><label>ฉายาสมัยเรียน ม.6</label><input class="input" id="pfAlias" value="${esc(existing?.schoolAlias || '')}" /></div>
+      <div class="form-group"><label>ฉายาสมัยเรียน</label><input class="input" id="pfAlias" value="${esc(existing?.schoolAlias || '')}" /></div>
       <div class="form-group">
         <label>จังหวัดที่อยู่ปัจจุบัน (แยก 6 ภูมิภาค)</label>
         <select class="input" id="pfProvince">
@@ -4812,8 +5744,9 @@ function openProfileEditorModal(existing, defaultRoomId = 1, lockRoom = false) {
       <div class="form-group"><label>อีเมล (รับเตือนนัดเลี้ยงรุ่น)</label><input class="input" type="email" id="pfEmail" value="${esc(existing?.email || '')}" /></div>
       <div class="form-group"><label>อาชีพ / ฝากร้านเพื่อน</label><input class="input" id="pfOcc" value="${esc(existing?.occupation || '')}" /></div>
       <div class="form-group" style="grid-column:1/-1;"><label>ข้อความเฟรนด์ชิปถึงเพื่อน ฉ.ส. 35</label><textarea class="input" id="pfQuote">${esc(existing?.bioQuote || '')}</textarea></div>
-      <div class="form-group"><label>📸 รูปปัจจุบัน (ย่ออัตโนมัติ)</label><input type="file" accept="image/*" id="pfPhotoNow" class="input" style="padding:8px;" /><small id="pfPhotoNowStatus" style="color:var(--green);">${tempPhotoNow ? 'มีรูปแล้ว ✓' : 'ไม่บังคับ'}</small></div>
-      <div class="form-group"><label>🎞️ รูปสมัย ม.6 ปี 2535</label><input type="file" accept="image/*" id="pfPhotoThen" class="input" style="padding:8px;" /><small id="pfPhotoThenStatus" style="color:var(--green);">${tempPhotoThen ? 'มีรูปแล้ว ✓' : 'ไม่บังคับ'}</small></div>
+      <div class="form-group" style="grid-column:1/-1;"><label>🎭 การ์ตูนแทนตัว (ใช้แทนรูปปัจจุบัน)</label>${avatarPicker(tempPhotoNow)}</div>
+      <div class="form-group"><label>📸 รูปปัจจุบัน (ย่ออัตโนมัติ)</label><input type="file" accept="image/*" id="pfPhotoNow" class="input" style="padding:8px;" /><small id="pfPhotoNowStatus" style="color:var(--green);">${avatarOf(tempPhotoNow) ? 'ใช้การ์ตูนแทนรูปอยู่ ✓' : tempPhotoNow ? 'มีรูปแล้ว ✓' : 'ไม่บังคับ'}</small></div>
+      <div class="form-group"><label>🎞️ รูปสมัยเรียน ฉ.ส.</label><input type="file" accept="image/*" id="pfPhotoThen" class="input" style="padding:8px;" /><small id="pfPhotoThenStatus" style="color:var(--green);">${tempPhotoThen ? 'มีรูปแล้ว ✓' : 'ไม่บังคับ'}</small></div>
       <div class="toggle-row" style="grid-column:1/-1;">
         <label style="margin:0;cursor:pointer;"><input type="checkbox" id="pfShowPhone" ${existing?.showPhone !== false ? 'checked' : ''} /> แสดงเบอร์โทรให้เพื่อนรุ่น 35</label>
         <label style="margin:0;cursor:pointer;"><input type="checkbox" id="pfShowLine" ${existing?.showLine !== false ? 'checked' : ''} /> แสดง LINE ID</label>
@@ -4827,17 +5760,24 @@ function openProfileEditorModal(existing, defaultRoomId = 1, lockRoom = false) {
 
   document.getElementById('closeProfModal').onclick = closeModal;
   document.getElementById('cancelProfBtn').onclick = closeModal;
+  const oldPhoto = realPhoto(existing?.photoNowUrl);
+  const clearPfAvatar = bindAvatarPicker(document.getElementById('profileEditorForm'), (url) => {
+    tempPhotoNow = url || oldPhoto;
+    document.getElementById('pfPhotoNow').value = '';
+    document.getElementById('pfPhotoNowStatus').textContent = url ? (oldPhoto ? 'เมื่อบันทึก การ์ตูนจะแทนรูปเดิม (แตะการ์ตูนซ้ำเพื่อใช้รูปเดิม)' : 'ใช้การ์ตูนแทนรูปแล้ว ✓') : oldPhoto ? 'ใช้รูปเดิม ✓' : 'ไม่บังคับ';
+  });
   document.getElementById('pfPhotoNow').onchange = async (e) => {
     const f = e.target.files?.[0];
     if (!f) return;
-    const res = await compressImageFile(f, 720, 0.74);
+    const res = await shrinkPhoto(f, 720, 50);
     tempPhotoNow = res.dataUrl;
+    clearPfAvatar();
     document.getElementById('pfPhotoNowStatus').textContent = `ย่อรูปเรียบร้อย (${res.approxKb} KB) ✓`;
   };
   document.getElementById('pfPhotoThen').onchange = async (e) => {
     const f = e.target.files?.[0];
     if (!f) return;
-    const res = await compressImageFile(f, 720, 0.74);
+    const res = await shrinkPhoto(f, 720, 50);
     tempPhotoThen = res.dataUrl;
     document.getElementById('pfPhotoThenStatus').textContent = `ย่อรูปเรียบร้อย (${res.approxKb} KB) ✓`;
   };
@@ -4987,7 +5927,7 @@ function openRemoveConfirmModal(ids, fromList = false) {
     <p style="margin-top:10px;"><strong>ลบไปด้วย:</strong> ข้อมูลส่วนตัว การลงทะเบียนงาน ผลโหวต และชื่อในทริปหรือกิจกรรม</p>
     <label style="display:flex;gap:10px;align-items:center;cursor:pointer;">
       <input type="checkbox" id="rmPosts" style="width:22px;height:22px;flex:none;" />
-      <span>ลบโพสต์และแชทของคนเหล่านี้ด้วย ถ้าไม่เลือก ข้อความเดิมจะยังอยู่พร้อมชื่อ</span>
+      <span>ลบโพสต์ แชท และภาพในมุมอวดภาพของคนเหล่านี้ด้วย ถ้าไม่เลือก ข้อความเดิมจะยังอยู่พร้อมชื่อ</span>
     </label>
     <label for="rmWord" style="display:block;margin-top:14px;font-weight:700;">พิมพ์คำว่า ลบ เพื่อยืนยัน</label>
     <input class="input" id="rmWord" autocomplete="off" />
@@ -5012,6 +5952,7 @@ function openRemoveConfirmModal(ids, fromList = false) {
     try {
       // ปฏิเสธคำขอที่ค้างของชื่อเหล่านี้ก่อน เครื่องนั้นจะไม่ผูกกับชื่อที่ลบ
       for (const c of access.claims.filter((x) => gone.includes(x.profileId))) await decideClaim(c.key, c.profileId, false);
+      if (withPosts) for (const id of gone) await removePhotosOf(id);
     } catch (err) {
       closeModal();
       return handleSyncError(err);
@@ -5040,7 +5981,7 @@ function removeMembers(ids, withPosts) {
   ])
     (list || []).forEach((x) => x[key] && (x[key] = without(x[key])));
   if (withPosts)
-    for (const key of ['roomMessages', 'globalChat', 'stories', 'healthQA', 'carePosts'])
+    for (const key of ['roomMessages', 'globalChat', 'stories', 'healthQA', 'carePosts', 'polls', 'announcements'])
       state[key] = (state[key] || []).filter((x) => !gone.has(x.authorId));
 }
 
@@ -5219,89 +6160,6 @@ function openPrDelegateModal() {
   };
 }
 
-function openNewAnnouncementModal() {
-  const me = getActiveProfile(state);
-  const pres = isPresident(me);
-  let tempAnnQr = '';
-  openModal(`
-    <h3>📌 เพิ่มข่าวประชาสัมพันธ์ / กิจกรรมโรงเรียน ฉ.ส.</h3>
-    <form id="newAnnForm" class="form-grid two-col" style="margin-top:12px;">
-      <div class="form-group" style="grid-column:1/-1;">
-        <label>ประเภทประกาศ</label>
-        <select class="input" id="anTag">
-          <option value="🏫 กิจกรรมโรงเรียน ฉ.ส.">🏫 กิจกรรมโรงเรียนเฉลิมขวัญสตรี (วันสถาปนา/มุทิตาจิต/รวมรุ่น)</option>
-          <option value="🙏 ระดมพลงานบุญ / อาสา / ขอความช่วยเหลือ">🙏 ระดมพลงานบุญ / งานอาสา / ขอความช่วยเหลือ</option>
-          <option value="📣 ประกาศจากประธานรุ่น">📣 ประกาศประชาสัมพันธ์กลางรุ่น ฉ.ส. 35</option>
-          <option value="💳 ประกาศแจ้งโอนเงิน">💳 ประกาศแจ้งโอนเงินงานเลี้ยงรุ่น / ทริป</option>
-        </select>
-      </div>
-      <div class="form-group" style="grid-column:1/-1;"><label>หัวข้อประกาศ *</label><input class="input" id="anTitle" required placeholder="เช่น ชวนเพื่อน ฉ.ส. 35 ร่วมงานวันสถาปนาโรงเรียน..." /></div>
-      <div class="form-group" style="grid-column:1/-1;"><label>รายละเอียด *</label><textarea class="input" id="anBody" required placeholder="วัน เวลา สถานที่ และประเด็นที่อยากให้เพื่อนช่วยกันแสดงความเห็นหรือตกลงกัน..."></textarea></div>
-      <div style="grid-column:1/-1;padding:12px;border-radius:12px;background:var(--cream);border:1px solid var(--border);">
-        <strong style="color:var(--navy);display:block;margin-bottom:8px;">💳 แนบ QR โอนเงินและข้อมูลบัญชีธนาคารในประกาศนี้ (ไม่บังคับ)</strong>
-        <div class="form-grid two-col">
-          <div class="form-group"><label>ธนาคาร</label><select class="input" id="anBank"><option value="">-- ไม่ระบุ --</option>${THAI_BANKS.map((b) => `<option value="${b}">${b}</option>`).join('')}</select></div>
-          <div class="form-group"><label>ชื่อ–นามสกุล เจ้าของบัญชี</label><input class="input" id="anHolder" placeholder="ชื่อ-นามสกุลผู้รับโอน" /></div>
-          <div class="form-group"><label>เลขที่บัญชีธนาคาร</label><input class="input" id="anAcct" placeholder="xxx-x-xxxxx-x" /></div>
-          <div class="form-group"><label>เลขพร้อมเพย์ (สร้าง QR อัตโนมัติ)</label><input class="input" id="anPp" placeholder="เบอร์ 10 หลัก หรือเลข 13 หลัก" /></div>
-          <div class="form-group"><label>ยอดเงินที่ต้องโอน (บาท)</label><input class="input" type="number" id="anAmt" placeholder="เช่น 1200" /></div>
-          <div class="form-group"><label>หรืออัปโหลดรูป QR Code บัญชี</label><input type="file" accept="image/*" id="anQrFile" class="input" style="padding:8px;" /><small id="anQrInfo" style="color:var(--green);"></small></div>
-        </div>
-      </div>
-      ${pres ? '<label class="toggle-row" style="grid-column:1/-1;"><input type="checkbox" id="anPin" checked /> ปักหมุดบนสุดของหน้าแรก</label>' : ''}
-      ${pres ? '<label class="toggle-row" style="grid-column:1/-1;"><input type="checkbox" id="anSendEmail" /> 👑 เปิดหน้าส่งอีเมลประกาศนี้หาเพื่อนที่ลงทะเบียนทันทีหลังบันทึก (เฉพาะแอดมินคนเดียว)</label>' : ''}
-      <div class="btn-row" style="grid-column:1/-1;justify-content:flex-end;">
-        <button type="button" class="btn btn-outline btn-sm" id="cancelAnBtn">ยกเลิก</button>
-        <button type="submit" class="btn btn-primary btn-sm">📣 ประกาศทันที</button>
-      </div>
-    </form>
-  `);
-  document.getElementById('cancelAnBtn').onclick = closeModal;
-  document.getElementById('anQrFile').onchange = async (e) => {
-    const f = e.target.files?.[0];
-    if (!f) return;
-    const res = await compressImageFile(f, 640, 0.78);
-    tempAnnQr = res.dataUrl;
-    document.getElementById('anQrInfo').textContent = `แนบ QR แล้ว (${res.approxKb} KB) ✓`;
-  };
-  document.getElementById('newAnnForm').onsubmit = (e) => {
-    e.preventDefault();
-    const acct = document.getElementById('anAcct').value.trim();
-    const pp = document.getElementById('anPp').value.trim();
-    const paymentInfo = acct || pp || tempAnnQr
-      ? {
-          bankName: document.getElementById('anBank').value,
-          accountHolder: document.getElementById('anHolder').value.trim(),
-          accountNo: acct,
-          promptpayId: pp,
-          amount: Number(document.getElementById('anAmt').value || 0),
-          qrImageUrl: tempAnnQr
-        }
-      : null;
-    const authorLabel = pres ? 'ประธานรุ่น' : `${me.nickname} (${getRoomCode(state, me.roomId)} • ฝ่ายประชาสัมพันธ์กิจกรรม)`;
-    const newAnn = {
-      id: `ann-${Date.now()}`,
-      title: document.getElementById('anTitle').value.trim(),
-      body: document.getElementById('anBody').value.trim(),
-      tag: document.getElementById('anTag').value,
-      isPinned: pres ? Boolean(document.getElementById('anPin')?.checked) : false,
-      createdAt: `เมื่อสักครู่ • โดย ${authorLabel}`,
-      paymentInfo,
-      participants: [me.id],
-      comments: []
-    };
-    state.announcements.unshift(newAnn);
-    const shouldEmail = pres && Boolean(document.getElementById('anSendEmail')?.checked);
-    persist();
-    closeModal();
-    render();
-    showToast('ประกาศข่าวลงหน้าแรกพร้อมช่องแสดงความเห็นเรียบร้อยแล้ว!');
-    if (shouldEmail) {
-      openAnnouncementEmailModal(newAnn);
-    }
-  };
-}
-
 /**
  * President-ONLY Mass Announcement Email Blaster (Admin Exclusive!)
  */
@@ -5394,6 +6252,7 @@ function openEventSettingsModal(event, isNew = false) {
     customQrDataUrl: ''
   };
   let tempCustomQr = target.customQrDataUrl || '';
+  const canDropEvent = !isNew && !target.isActive && state.events.length > 1 && !state.registrations.some((r) => r.eventId === target.id);
   openModal(`
     <h3>${isNew ? '➕ สร้างงานเลี้ยงรุ่นครั้งใหม่ (ตั้งธีม/สถานที่/วิธีจ่าย/กำหนดวันโอน)' : `⚙️ ตั้งค่างานเลี้ยงรุ่นปี ${target.buddhistYear} & บัญชีรับเงิน`}</h3>
     <form id="evSetForm" class="form-grid two-col" style="margin-top:12px;">
@@ -5414,12 +6273,28 @@ function openEventSettingsModal(event, isNew = false) {
       <div class="form-group"><label>📱 เลข PromptPay กลาง (สร้าง QR อัตโนมัติ)</label><input class="input" id="esPp" value="${esc(target.promptpayId)}" required /></div>
       <div class="form-group"><label>หรืออัปโหลดรูป QR บัญชีโดยตรง</label><input type="file" accept="image/*" id="esQrFile" class="input" style="padding:8px;" /><small id="esQrInfo" style="color:var(--green);">${tempCustomQr ? 'มีรูป QR แล้ว ✓' : 'ไม่บังคับ (ใช้ PromptPay อัตโนมัติได้)'}</small></div>
       <div class="btn-row" style="grid-column:1/-1;justify-content:flex-end;">
+        ${canDropEvent ? '<button type="button" class="btn btn-outline btn-sm" id="dropEsBtn">🗑️ ลบงานนี้</button>' : ''}
         <button type="button" class="btn btn-outline btn-sm" id="cancelEsBtn">ยกเลิก</button>
         <button type="submit" class="btn btn-primary btn-sm">💾 ${isNew ? 'สร้างและเปิดใช้งานรอบนี้' : 'บันทึกการตั้งค่า'}</button>
       </div>
     </form>
   `);
   document.getElementById('cancelEsBtn').onclick = closeModal;
+  const dropEsBtn = document.getElementById('dropEsBtn');
+  if (dropEsBtn) {
+    dropEsBtn.onclick = () =>
+      confirmDelete(editorApp(), {
+        title: 'ลบงานเลี้ยงรุ่นนี้?',
+        note: `“${target.title}” ยังไม่มีใครลงทะเบียน ลบแล้วเรียกคืนในแอพไม่ได้`,
+        button: 'ลบงานนี้',
+        onYes: () => {
+          state.events = state.events.filter((ev) => ev.id !== target.id);
+          state.activeEventId = (state.events.find((ev) => ev.isActive) || state.events[0]).id;
+          editorApp().save();
+          showToast('ลบงานนี้แล้วค่ะ');
+        }
+      });
+  }
   document.getElementById('esQrFile').onchange = async (e) => {
     const f = e.target.files?.[0];
     if (!f) return;
@@ -5601,6 +6476,7 @@ function initApp() {
   }
 
   document.getElementById('brandHomeBtn').onclick = () => setTab('home');
+  if (window.self === window.top) initMusic(showToast); // ในคลิปสาธิตมีเสียงบรรยายอยู่แล้ว
   document.getElementById('roleSwitchBtn').onclick = openRoleSwitcherModal;
   const gsBtn = document.getElementById('globalSearchBtn');
   if (gsBtn) gsBtn.onclick = openGlobalSearchModal;
