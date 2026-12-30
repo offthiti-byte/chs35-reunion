@@ -7,6 +7,8 @@
  * สไตล์อยู่ในไฟล์นี้ เครื่องที่ยังค้าง styles.css เก่าจะได้แสดงถูกต้อง
  */
 
+import { titleIcon } from './icons.js';
+
 const SHOP_LABEL = '🛍️ เพื่อนช่วยเพื่อน / ฝากร้าน';
 const TYPES = ['🍜 อาหาร ขนม เครื่องดื่ม', '🏡 ที่พัก ท่องเที่ยว', '💆‍♀️ สุขภาพ ความงาม', '👗 เสื้อผ้า ของใช้', '🌾 เกษตร ของฝาก', '🧰 บริการ งานช่าง ที่ปรึกษา', '✨ อื่นๆ'];
 const PAYMENT_TALK = /พร้อมเพย์|พร้อมเพล|เลข(ที่)?\s*บัญชี|prompt\s*pay|\d{3}-\d-\d{5}-\d/i;
@@ -56,7 +58,7 @@ export function renderShops(ctx) {
   return `
     <div class="section-head" style="margin-top:4px;">
       <div>
-        <h2 class="section-title">🛍️ ร้านเพื่อน ฉ.ส. 35</h2>
+        <h2 class="section-title">${titleIcon('shop')}<span>ร้านเพื่อน ฉ.ส. 35</span></h2>
         <p class="section-sub">ใครมีร้าน มีธุรกิจ หรือรับงานอะไรอยู่ มาฝากไว้ที่นี่ เพื่อนจะได้อุดหนุนกัน</p>
       </div>
       ${trusted ? '<button type="button" class="btn btn-primary" data-shop-new>➕ ฝากร้านของฉัน</button>' : ''}

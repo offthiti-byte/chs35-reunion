@@ -51,13 +51,20 @@ export const facePic = (p, esc, size = 52) =>
 /** แถบทักทายบนหน้าแรก ขึ้นเฉพาะเครื่องที่เป็นเจ้าของชื่อ ไม่ขึ้นตอนที่เพิ่งขอใช้ชื่อเดิม */
 export function renderHello({ me, status, room, esc }) {
   if (status !== 'confirmed' && status !== 'new') return '';
-  return `<section aria-label="บัญชีของฉัน" style="display:flex;align-items:center;gap:12px;background:#FFFFFF;color:#132038;border:1.5px solid #D5DEEE;border-radius:18px;padding:10px 12px;margin:0 0 12px;">
-      ${facePic(me, esc, 44)}
-      <div style="flex:1 1 0;min-width:0;overflow-wrap:anywhere;line-height:1.35;">
-        <strong style="font-size:1.15rem;color:#123370;">สวัสดีค่ะ ${esc(callName(me))}</strong>
-        <div style="font-size:0.92rem;">${esc(room)}</div>
+  const ok = status === 'confirmed';
+  return `<section class="member-card" aria-label="บัญชีของฉัน" style="position:relative;background:#122B62;color:#FFFFFF;border-radius:22px;padding:16px;margin:0 0 14px;overflow:hidden;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:0.82rem;">
+        <span class="member-card-brand">เฉลิมขวัญสตรี • รุ่น 35</span>
+        <button type="button" class="btn btn-sm member-card-btn" id="helloAccount" style="flex:0 0 auto;min-height:44px;background:#FFFFFF;color:#122B62;">บัญชีของฉัน ›</button>
       </div>
-      <button type="button" class="btn btn-outline btn-sm" id="helloAccount" style="flex:0 0 auto;min-height:44px;">บัญชีของฉัน</button>
+      <div style="display:flex;align-items:center;gap:14px;margin-top:10px;">
+        ${facePic(me, esc, 54)}
+        <div style="flex:1 1 0;min-width:0;overflow-wrap:anywhere;line-height:1.35;">
+          <div style="font-size:0.88rem;">สวัสดีค่ะ</div>
+          <strong class="member-card-name" style="display:block;font-size:1.4rem;">${esc(callName(me))}</strong>
+          <div style="font-size:0.95rem;">${esc(room)} • ${ok ? '✓ ยืนยันแล้ว' : '⏳ รอกรรมการยืนยัน'}</div>
+        </div>
+      </div>
     </section>`;
 }
 
