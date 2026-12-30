@@ -14,6 +14,7 @@ const STATIC_ASSETS = [
   './js/vendor/qrcode.js',
   './js/store.js',
   './js/news.js',
+  './js/newyear.js',
   './js/reactions.js',
   './js/avatars.js',
   './js/tunes.js',
