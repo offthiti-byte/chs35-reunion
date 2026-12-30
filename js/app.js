@@ -61,6 +61,7 @@ import {
 } from './image-utils.js';
 import { renderBirthdayStage, renderBirthdayInvite, bindBirthday, openMyBirthday, forgetBirthdays } from './birthday.js';
 import { callName, shortName, usesRealName, setNameChoice, STATUS_BADGE, facePic, renderHello, nameChoice, paintOwner, myPosts, renderMyPosts, findByName, findSamePerson } from './account.js';
+import { openShareCard } from './share-card.js';
 import { renderShops, bindShops, hasShop, isShop } from './shops.js';
 import { renderNews, bindNews, postedAt } from './news.js';
 import { startFaces, forgetUnusedFaces } from './faces.js';
@@ -1073,6 +1074,7 @@ function accountShortcuts(confirmed, posts) {
       ? [
           ['acPosts', '📝', `โพสต์ของฉัน (${posts.length})`],
           ['acShop', '🛍️', count('carePosts', 'ร้านของฉัน') ? 'แก้ร้านของฉัน' : 'ฝากร้าน'],
+          ['acShare', '💌', 'การ์ดของฉัน'],
           ['acPhotos', '📸', 'อวดภาพ'],
           ['acPolls', '🗳️', count('polls') ? `โหวตที่ฉันตั้ง (${count('polls')})` : 'ตั้งโหวต'],
           ...(wishSeason() ? [['acWish', '🎆', 'คำอวยพรปีใหม่']] : [])
@@ -1137,6 +1139,7 @@ function openAccountModal() {
   on('acEdit', () => openProfileEditorModal(getActiveProfile(state), me.roomId, true));
   on('acAvatar', openAvatarModal);
   on('acBirthday', () => openMyBirthday(newsContext));
+  on('acShare', () => openShareCard(newsContext));
   on('acPosts', openMyPostsModal);
   const go = (id, open) =>
     on(id, () => {
@@ -2143,6 +2146,8 @@ function bindHomeEvents() {
   bindBirthday(newsContext);
   const helloBtn = document.getElementById('helloAccount');
   if (helloBtn) helloBtn.onclick = openAccountModal;
+  const cardBtn = document.getElementById('helloShareCard');
+  if (cardBtn) cardBtn.onclick = () => openShareCard(newsContext);
   bindLostRoomBanner();
   document.querySelectorAll('[data-jump-tab]').forEach((b) => {
     b.onclick = () => setTab(b.dataset.jumpTab);

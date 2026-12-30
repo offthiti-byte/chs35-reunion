@@ -24,6 +24,7 @@ const STATIC_ASSETS = [
   './js/music.js',
   './js/music-admin.js',
   './js/account.js',
+  './js/share-card.js',
   './js/shops.js',
   './js/songs.js',
   './js/photos.js',
