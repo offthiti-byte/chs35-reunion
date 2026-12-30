@@ -1186,8 +1186,8 @@ function renderHome() {
           <article class="card card-warm" style="scroll-snap-align:start;flex:0 0 290px;margin:0;display:flex;flex-direction:column;justify-content:space-between;border-top:4px solid var(--coral);">
             <div>
               <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
-                <div style="width:46px;height:46px;border-radius:50%;overflow:hidden;flex-shrink:0;background:${p.avatarTone || '#123370'};color:#FFF;display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-weight:700;border:2px solid var(--coral);">
-                  ${p.photoNowUrl ? `<img src="${p.photoNowUrl}" alt="${esc(p.nickname)}" class="avatar-photo" />` : esc((p.nickname || '?').slice(0, 2))}
+                <div class="member-thumb member-thumb-feeling" style="background:${p.photoNowUrl ? '#EAF0FB' : p.avatarTone || '#123370'};">
+                  ${p.photoNowUrl ? `<img src="${p.photoNowUrl}" alt="${esc(p.nickname)}" />` : esc((p.nickname || '?').slice(0, 2))}
                 </div>
                 <div>
                   <strong style="color:var(--navy);font-family:var(--font-display);font-size:1rem;">“${esc(p.nickname)}”</strong>
@@ -1892,16 +1892,14 @@ function renderYearbook() {
               .map(
                 (m) => `
               <button type="button" class="story-ring-item" data-zoom-member="${m.id}" title="ดูภาพของ ${esc(m.nickname)}">
-                <div class="story-ring-outer" style="width:68px;height:68px;">
-                  <div class="story-ring-inner" style="overflow:hidden;padding:0;background:${m.avatarTone || '#123370'};color:#FFF;">
-                    ${
-                      m.photoNowUrl
-                        ? `<img src="${m.photoNowUrl}" alt="${esc(m.nickname)}" class="avatar-photo" />`
-                        : `<span>${esc((m.nickname || '?').slice(0, 2))}</span>`
-                    }
-                  </div>
+                <div class="member-thumb member-thumb-strip" style="background:${m.photoNowUrl ? '#EAF0FB' : m.avatarTone || '#123370'};">
+                  ${
+                    m.photoNowUrl
+                      ? `<img src="${m.photoNowUrl}" alt="${esc(m.nickname)}" />`
+                      : `<span>${esc((m.nickname || '?').slice(0, 2))}</span>`
+                  }
                 </div>
-                <span style="font-family:var(--font-display);font-size:0.78rem;font-weight:600;max-width:72px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(m.nickname)}</span>
+                <span style="font-family:var(--font-display);font-size:0.78rem;font-weight:600;max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(m.nickname)}</span>
               </button>`
               )
               .join('')}
