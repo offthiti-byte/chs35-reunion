@@ -1357,7 +1357,7 @@ function bindLostRoomBanner() {
   });
 }
 
-/** ข้อมูลและคำสั่งที่บอร์ดทักทายและข่าวใหม่ใช้ (js/news.js) */
+/** ข้อมูลและคำสั่งที่เวทีทักทายและข่าวใหม่ใช้ (js/news.js) */
 function newsContext() {
   const me = getActiveProfile(state);
   return {
@@ -1572,9 +1572,8 @@ function renderHome() {
           : ''
       }
 
-      <!-- Playful Animated Gen X Retirement Scene + First-Time Registration CTA -->
+      <!-- First-Time Registration CTA (ภาพการ์ตูนย้ายไปเป็นเวทีทักทายใน js/news.js) -->
       <div class="card card-warm" style="padding:16px;margin-bottom:20px;">
-        <img src="./public/images/happy-genx-animated.svg" alt="ภาพประกอบแอนิเมชันวัยเก๋า ฉ.ส. 35 สนุกสนานเตรียมเกษียณ" style="width:100%;border-radius:16px;border:1.5px solid var(--border);margin-bottom:14px;" />
         <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
           <div>
             <h3 style="font-size:1.15rem;margin-bottom:2px;">👋 เพื่อนใหม่เพิ่งเข้ามาครั้งแรก? ลงทะเบียนแยกห้องเรียนเลย!</h3>

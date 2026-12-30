@@ -1,5 +1,5 @@
 /**
- * ฉ.ส. 35 — บอร์ดวิ่งหน้าแรก: คำทักทายของเพื่อนใหม่ (เด่นที่สุด) สลับกับข่าวโพสต์ใหม่
+ * ฉ.ส. 35 — เวทีทักทายบนสุดของหน้าแรก: การ์ตูนพูดแทนเพื่อนทีละข้อความ และข่าวโพสต์ใหม่วิ่งที่แถบล่าง
  *
  * เพิ่มโพสต์ชนิดใหม่: เติม 1 บรรทัดใน SOURCES (รหัสต้องมีเวลา Date.now() อยู่ข้างใน เช่น st-1767093600000)
  * คำทักทายเก็บในสมุดเฟรนด์ชิป (friendshipNotes) hello = ทักเพื่อนทั้งรุ่น อยู่ในสมุดตัวเอง, greet = ทักเพื่อนคนหนึ่ง อยู่ในสมุดคนนั้น
@@ -8,11 +8,14 @@
  */
 import { isShop, visibleShops } from './shops.js';
 
+import { REACTIONS, countOf, loadReactions, react, scatter } from './reactions.js';
+
 const DAY = 86400000;
 const NEWS_DAYS = 14;
-const PER_KIND = 3; // ไม่ให้ข่าวชนิดเดียวกินบอร์ดทั้งบอร์ด รายการเต็มอยู่ใน "ดูทั้งหมด"
+const PER_KIND = 3; // ไม่ให้ข่าวชนิดเดียวกินแถบทั้งแถบ รายการเต็มอยู่ใน "ดูทั้งหมด"
 const HELLO_DAYS = 30;
-const ON_BOARD = { hello: 8, greet: 4, news: 6 };
+const ON_STAGE = { hello: 10, greet: 5 };
+const IN_RIBBON = 8;
 const IN_LIST = 40;
 const SPEED = 45; // พิกเซลต่อวินาที ช้าพอให้อ่านทัน
 const PAUSE_KEY = 'chs35_news_paused';
@@ -99,19 +102,19 @@ function collectMessages(ctx, now = Date.now()) {
   return out.filter((m) => m.at && m.text && now - m.at < HELLO_DAYS * DAY).sort((a, b) => b.at - a.at);
 }
 
-/** ลำดับบนบอร์ด: คำทักทาย 2 ใบ สลับข่าว 1 ใบ */
-function forBoard(messages, news) {
+/** ข้อความที่ขึ้นเวที ใหม่สุดก่อน */
+function forStage(messages) {
+  const top = (type) => messages.filter((m) => m.type === type).slice(0, ON_STAGE[type]);
+  return [...top('hello'), ...top('greet')].sort((a, b) => b.at - a.at);
+}
+
+function forRibbon(messages, news) {
   const said = new Set(messages.filter((m) => m.type === 'hello').map((m) => m.owner.id));
   const used = {};
-  const stories = news
-    .filter((n) => !(n.src.kind === 'member' && said.has(n.id))) // มีคำทักทายบนบอร์ดแล้ว ไม่ต้องขึ้นซ้ำ
+  return news
+    .filter((n) => !(n.src.kind === 'member' && said.has(n.id))) // ขึ้นเวทีแล้ว ไม่ต้องขึ้นซ้ำ
     .filter((n) => (used[n.src.kind] = (used[n.src.kind] || 0) + 1) <= PER_KIND)
-    .slice(0, ON_BOARD.news);
-  const top = (type) => messages.filter((m) => m.type === type).slice(0, ON_BOARD[type]);
-  const notes = [...top('hello'), ...top('greet')].sort((a, b) => b.at - a.at);
-  const out = [];
-  while (notes.length || stories.length) out.push(...notes.splice(0, 2), ...stories.splice(0, 1));
-  return out;
+    .slice(0, IN_RIBBON);
 }
 
 function ago(at, now = Date.now()) {
@@ -220,13 +223,13 @@ function addNote(ctx, ownerId, text, flag) {
 function openHello(ctx) {
   ctx.openModal(`
     <h3 style="margin-bottom:4px;">✍️ ทักทายเพื่อนทั้งรุ่น</h3>
-    <p style="margin:0 0 12px;">ข้อความของคุณจะวิ่งบนบอร์ดหน้าแรกให้เพื่อนทุกห้องเห็น</p>
-    ${composer(ctx, HELLOS, 'เช่น นก 6/5 อยู่เชียงใหม่ ใครผ่านมาแวะหาได้นะ', '📢 ขึ้นบอร์ด')}
-    <p style="margin:10px 0 0;font-size:0.86rem;">เขียนใหม่เมื่อไรก็ได้ บอร์ดจะแสดงข้อความล่าสุด ถ้าอยากลบ แจ้งกรรมการค่ะ</p>
+    <p style="margin:0 0 12px;">ข้อความของคุณจะขึ้นเวทีหน้าแรกให้เพื่อนทุกห้องเห็น</p>
+    ${composer(ctx, HELLOS, 'เช่น นก 6/5 อยู่เชียงใหม่ ใครผ่านมาแวะหาได้นะ', '📢 ขึ้นเวที')}
+    <p style="margin:10px 0 0;font-size:0.86rem;">เขียนใหม่เมื่อไรก็ได้ เวทีจะแสดงข้อความล่าสุด ถ้าอยากลบ แจ้งกรรมการค่ะ</p>
     <button type="button" class="btn btn-outline btn-sm" id="helloClose" style="margin-top:12px;">ปิด</button>`);
   document.getElementById('helloClose').onclick = ctx.closeModal;
   bindComposer(HELLOS, (text) => {
-    if (addNote(ctx, ctx.me.id, text, 'hello')) ctx.toast('ข้อความของคุณขึ้นบอร์ดแล้วค่ะ 🎉');
+    if (addNote(ctx, ctx.me.id, text, 'hello')) ctx.toast('ข้อความของคุณขึ้นเวทีแล้วค่ะ 🎉');
     ctx.closeModal();
   });
 }
@@ -284,7 +287,7 @@ function openGreet(ctx, id, back) {
       done
         ? '<p style="padding:12px;border-radius:12px;background:#E4F5EE;color:#14533E;font-weight:600;">✅ คุณทักทายเพื่อนแล้ว เพื่อนจะเห็นเมื่อเปิดแอพ</p>'
         : `${composer(ctx, GREETINGS, 'เช่น จำเราได้ไหม นั่งข้างกันตอน ม.5', 'ส่งคำทักทาย')}
-           <p style="margin:10px 0 0;font-size:0.86rem;">คำทักทายอาจขึ้นบอร์ดหน้าแรก เพื่อนในรุ่นอ่านได้</p>`
+           <p style="margin:10px 0 0;font-size:0.86rem;">คำทักทายอาจขึ้นเวทีหน้าแรก เพื่อนในรุ่นอ่านได้</p>`
     }
     <div class="btn-row" style="margin-top:14px;">
       ${canVisit ? '<button type="button" class="btn btn-outline btn-sm" id="greetVisit">📖 ดูประวัติเพื่อน</button>' : ''}
@@ -305,67 +308,164 @@ function openGreet(ctx, id, back) {
 }
 
 // ---------------------------------------------------------------------------
-// บอร์ดวิ่ง
+// เวทีทักทาย
 // ---------------------------------------------------------------------------
 let paused = load(PAUSE_KEY) === '1';
-let running = null;
+let running = null; // ข่าววิ่งที่แถบล่าง
+let nextTimer = 0;
+let current = ''; // ข้อความที่อยู่บนเวที หน้าแรกถูกวาดใหม่บ่อย จะได้ไม่กระโดดกลับไปอันแรก
 
 const calm = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const pauseLabel = () => (paused ? '▶ เล่นต่อ' : '⏸ หยุด');
-const BTN = 'flex:1 1 0;min-height:44px;padding:6px 14px;border-radius:999px;border:1.5px solid #FFFFFF;background:transparent;color:#FFFFFF;font:inherit;font-weight:600;cursor:pointer;white-space:nowrap;';
+const BTN = 'flex:1 1 0;min-height:46px;padding:6px 8px;border-radius:999px;border:1.5px solid #FFFFFF;background:rgba(15,23,42,0.35);color:#FFFFFF;font:inherit;font-weight:600;cursor:pointer;white-space:nowrap;';
+const ROUND = 'flex:0 0 46px;width:46px;height:46px;border-radius:50%;border:0;background:rgba(15,23,42,0.45);color:#FFFFFF;font-size:1.5rem;line-height:1;cursor:pointer;padding:0;';
 
-const CARD = 'flex:0 0 auto;display:flex;align-items:center;gap:12px;width:300px;max-width:82vw;height:8.8rem;margin:0 12px 0 0;padding:12px 14px;border-radius:18px;text-align:left;font:inherit;cursor:pointer;box-sizing:border-box;overflow:hidden;';
-const clamp = (lines) => `line-height:1.6;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:${lines};overflow:hidden;overflow-wrap:anywhere;`;
+const STAGE_CSS = `
+#newsStrip .hs-friend{transform-origin:50% 100%;animation:hsIdle 3.4s ease-in-out infinite;}
+#newsStrip .hs-friend:nth-child(2){animation-delay:-1.1s}#newsStrip .hs-friend:nth-child(3){animation-delay:-2.2s}
+#newsStrip .hs-friend svg{display:block;height:min(118px,29vw);width:auto;overflow:visible;transform-origin:50% 100%;transition:transform .4s}
+#newsStrip .hs-friend.on{animation:hsHop .9s ease-in-out infinite}
+#newsStrip .hs-friend.on svg{transform:scale(1.16)}
+#newsStrip .hs-arm,#newsStrip .hs-eyes,#newsStrip .hs-talk{transform-box:fill-box}
+#newsStrip .hs-arm{transform-origin:0% 100%}#newsStrip .hs-arm.r{transform-origin:100% 100%}
+#newsStrip .on .hs-arm{animation:hsWave .7s ease-in-out infinite}#newsStrip .on .hs-arm.r{animation-name:hsWaveR}
+#newsStrip .hs-eyes{transform-origin:50% 50%;animation:hsBlink 4s infinite}
+#newsStrip .hs-talk{transform-origin:50% 0;opacity:0}#newsStrip .on .hs-talk{opacity:1;animation:hsTalk .36s ease-in-out infinite}#newsStrip .on .hs-smile{opacity:0}
+#newsStrip .hs-in{animation:hsIn .55s cubic-bezier(.2,1.3,.4,1)}
+#newsStrip.still .hs-friend,#newsStrip.still .hs-friend *{animation-play-state:paused!important}
+@keyframes hsIdle{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@keyframes hsHop{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-9px) rotate(2deg)}}
+@keyframes hsWave{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(-42deg)}}
+@keyframes hsWaveR{0%,100%{transform:rotate(8deg)}50%{transform:rotate(42deg)}}
+@keyframes hsBlink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+@keyframes hsTalk{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}
+@keyframes hsIn{from{transform:translateX(60px) scale(.92);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){#newsStrip *{animation:none!important;transition:none!important}}`;
 
-function face(p, ctx) {
-  const box = 'flex:0 0 auto;width:60px;height:80px;border-radius:12px;box-sizing:border-box;overflow:hidden;';
-  const photo = p?.photoNowUrl || p?.photoThenUrl;
-  if (photo) return `<img src="${ctx.esc(photo)}" alt="" style="${box}object-fit:contain;background:#F3F5FA;" />`;
-  return `<span aria-hidden="true" style="${box}display:flex;align-items:center;justify-content:center;background:${ctx.esc(p?.avatarTone || '#123370')};color:#FFFFFF;font-weight:700;font-size:1.3rem;">${ctx.esc([...(p?.nickname || '👑')].slice(0, 2).join(''))}</span>`;
-}
+// การ์ตูนชุดเดียวกับภาพเดิมของหน้าแรก (public/images/happy-genx-animated.svg)
+const smile = (x) => `<path class="hs-smile" d="M${x - 9} 121 Q${x} 131 ${x + 9} 121" fill="none" stroke="#E11D48" stroke-width="3" stroke-linecap="round"/><ellipse class="hs-talk" cx="${x}" cy="124" rx="6.5" ry="6" fill="#B91C1C"/>`;
+const eyes = (x) => `<g class="hs-eyes"><circle cx="${x - 9}" cy="108" r="3.4" fill="#1E1B4B"/><circle cx="${x + 9}" cy="108" r="3.4" fill="#1E1B4B"/></g>`;
+const FRIENDS = [
+  `<svg viewBox="100 72 142 145" aria-hidden="true"><rect x="150" y="138" width="56" height="70" rx="22" fill="#2563EB" stroke="#FFF" stroke-width="2.5"/><path d="M156 146 Q178 162 200 146" fill="none" stroke="#FDE047" stroke-width="8" stroke-linecap="round"/><path class="hs-arm" d="M204 156 L236 124" stroke="#FBD0AE" stroke-width="11" stroke-linecap="round"/><circle cx="178" cy="110" r="27" fill="#FBD0AE"/><path d="M150 107 Q154 75 178 78 Q204 75 206 107 Q194 92 178 93 Q162 92 150 107 Z" fill="#1E1B4B"/><rect x="161" y="104" width="14" height="9" rx="4" fill="#EC4899"/><rect x="181" y="104" width="14" height="9" rx="4" fill="#EC4899"/><path d="M175 108H181" stroke="#FFF" stroke-width="2"/>${smile(178)}<rect x="104" y="162" width="34" height="46" rx="8" fill="#F43F5E" stroke="#FFF" stroke-width="2"/><path d="M114 162V146H128V162" fill="none" stroke="#FFF" stroke-width="3"/><circle cx="112" cy="211" r="4.5" fill="#1E1B4B"/><circle cx="130" cy="211" r="4.5" fill="#1E1B4B"/></svg>`,
+  `<svg viewBox="372 72 104 145" aria-hidden="true"><rect x="379" y="136" width="62" height="72" rx="22" fill="#FFF" stroke="#10B981" stroke-width="3.5"/><path d="M401 138 L410 170 L419 138 Z" fill="#7C3AED"/><path d="M393 142 Q389 174 410 174 Q431 174 427 142" fill="none" stroke="#E11D48" stroke-width="4"/><circle cx="410" cy="178" r="6.5" fill="#E11D48"/><path class="hs-arm" d="M438 156 L468 126" stroke="#FCD5B5" stroke-width="11" stroke-linecap="round"/><circle cx="410" cy="109" r="27" fill="#FCD5B5"/><path d="M383 105 Q387 76 410 76 Q433 76 437 105 Q424 91 410 92 Q396 91 383 105 Z" fill="#312E81"/>${eyes(410)}${smile(410)}</svg>`,
+  `<svg viewBox="573 72 98 145" aria-hidden="true"><rect x="610" y="138" width="56" height="70" rx="22" fill="#F43F5E" stroke="#FFF" stroke-width="2.5"/><path d="M625 138 L638 154 L651 138 Z" fill="#FDE047"/><path class="hs-arm r" d="M612 156 L580 126" stroke="#FBD0AE" stroke-width="11" stroke-linecap="round"/><circle cx="638" cy="110" r="27" fill="#FBD0AE"/><path d="M611 106 Q615 76 638 78 Q662 76 665 106 Q652 92 638 93 Q623 92 611 106 Z" fill="#4C1D95"/>${eyes(638)}${smile(638)}</svg>`
+];
+const TAIL = ['18%', '50%', '82%'];
+const clamp = (lines) => `display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:${lines};overflow:hidden;overflow-wrap:anywhere;`;
 
-function boardCard(x, ctx) {
+function bubble(ctx, list, i) {
   const { esc } = ctx;
-  if (x.type) {
-    return `<button type="button" data-msg-id="${esc(x.id)}" style="${CARD}background:#FFFFFF;color:#132038;border:3px solid ${x.type === 'hello' ? '#FFC93C' : '#9AD8BF'};">
-      ${face(x.author, ctx)}
-      <span style="min-width:0;line-height:1.4;">
-        <strong style="${clamp(1)}color:#B51D1D;font-size:0.92rem;">${esc(x.name)}${x.type === 'greet' ? ` ถึง ${esc(x.owner.nickname)}` : ''}</strong>
-        <span style="${clamp(3)}font-size:1.05rem;font-weight:600;">${esc(x.text)}</span>
-      </span></button>`;
+  const m = list[i];
+  const tail = `<span aria-hidden="true" style="position:absolute;bottom:-14px;left:calc(${TAIL[Math.max(i, 0) % 3]} - 14px);border:14px solid transparent;border-bottom:0;border-top-color:#FFFFFF;"></span>`;
+  const box = 'position:relative;width:100%;border-radius:22px;padding:12px 14px;background:#FFFFFF;color:#132038;box-sizing:border-box;box-shadow:0 8px 22px rgba(15,23,42,0.28);';
+  if (!m) {
+    return `<div class="hs-in" style="${box}"><span style="min-width:0;"><strong style="display:block;font-size:1.3rem;color:#B51D1D;">ยินดีต้อนรับกลับบ้าน ฉ.ส. 35</strong>
+      <span style="font-size:1.1rem;">${ctx.trusted ? 'ยังไม่มีใครขึ้นเวที มาทักทายเพื่อนๆ เป็นคนแรกกัน!' : 'เที่ยวสนุก ร่วมบุญอาสา คุยกับเพื่อนครบ 12 ห้อง เมื่อกรรมการยืนยันแล้ว จะเห็นคำทักทายของเพื่อนตรงนี้ค่ะ'}</span></span>${tail}</div>`;
   }
-  const greeted = x.src.kind === 'member' && greetedBy(ctx.state.profiles.find((p) => p.id === x.id), ctx.me);
-  return `<button type="button" data-news-kind="${x.src.kind}" data-news-id="${esc(x.id)}" style="${CARD}width:260px;background:#0B204A;color:#FFFFFF;border:2px solid rgba(255,255,255,0.45);">
-      <span aria-hidden="true" style="font-size:1.8rem;">${x.src.icon}</span>
-      <span style="min-width:0;line-height:1.4;">
-        <strong style="color:#FFE08A;font-size:0.92rem;">${x.src.label}</strong>
-        <span style="${clamp(3)}font-size:1rem;">${esc(x.text)}${greeted ? ' ✅' : ''}</span>
-      </span></button>`;
+  const photo = m.author?.photoNowUrl || m.author?.photoThenUrl;
+  return `<div class="hs-in" style="${box}"><button type="button" data-msg-id="${esc(m.id)}" style="display:flex;align-items:center;gap:14px;width:100%;min-height:9rem;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;">
+    ${photo ? `<img src="${esc(photo)}" alt="รูปของ ${esc(m.author.nickname)}" style="flex:0 0 auto;width:96px;height:128px;object-fit:contain;border-radius:14px;background:#F3F5FA;box-sizing:border-box;" />` : ''}
+    <span style="min-width:0;flex:1;line-height:1.5;">
+      <strong style="${clamp(2)}font-size:1.15rem;color:#B51D1D;">${esc(m.name)}</strong>
+      ${m.type === 'greet' ? `<span style="font-size:0.9rem;color:#4E5E7A;">ถึง ${esc(m.owner.nickname)}</span>` : ''}
+      <span style="${clamp(m.type === 'greet' ? 3 : 4)}font-size:1.2rem;font-weight:600;">${esc(m.text)}</span>
+    </span></button>
+    <div id="helloReacts" style="display:flex;gap:8px;margin-top:10px;">${reactButtons(m)}</div>${tail}</div>`;
 }
+
+const reactButtons = (m) =>
+  REACTIONS.map(
+    (r) => `<button type="button" data-react-kind="${r.kind}" aria-label="${r.label} ${countOf(m.id, r.kind)}" style="flex:1 1 0;min-width:0;min-height:50px;border:0;border-radius:16px;background:#EEF2FB;color:#132038;font:inherit;font-weight:700;cursor:pointer;padding:4px;white-space:nowrap;touch-action:manipulation;"><span style="font-size:1.5rem;">${r.emoji}</span> <span data-count>${countOf(m.id, r.kind) || ''}</span></button>`
+  ).join('');
+
+const ribbonItem = (n, ctx) => `<button type="button" data-news-kind="${n.src.kind}" data-news-id="${ctx.esc(n.id)}"
+    style="flex:0 0 auto;min-height:48px;padding:6px 18px;border:0;background:transparent;color:#FFFFFF;font:inherit;font-size:1.05rem;white-space:nowrap;cursor:pointer;">${n.src.icon} <strong style="color:#FFE08A;">${n.src.label}</strong> ${ctx.esc(n.text)}</button>`;
 
 export function renderNews(ctx) {
   const messages = collectMessages(ctx);
-  const items = forBoard(messages, collectNews(ctx));
+  const list = forStage(messages);
+  const ribbon = forRibbon(messages, collectNews(ctx));
   const canWrite = ctx.trusted && ctx.me.id !== 'guest';
-  if (!items.length && !canWrite) return renderInbox(ctx);
   const wrote = messages.some((m) => m.type === 'hello' && m.owner.id === ctx.me.id);
+  const i = Math.max(0, list.findIndex((m) => m.id === current));
+  const many = list.length > 1;
   return `${renderInbox(ctx)}
-    <section id="newsStrip" aria-label="บอร์ดทักทายเพื่อน" aria-live="off" style="background:linear-gradient(120deg,#D62828 0%,#8E1B4B 50%,#123370 100%);color:#FFFFFF;border-radius:22px;margin:0 0 16px;overflow:hidden;box-shadow:0 10px 28px rgba(18,51,112,0.25);">
-      <div style="padding:14px 16px 10px;">
-        <h2 style="margin:0;font-size:1.45rem;line-height:1.3;color:#FFFFFF;">${ctx.trusted ? '📢 บอร์ดทักทายเพื่อน' : '🆕 มีอะไรใหม่'}</h2>
-        ${items.length ? '' : '<p style="margin:4px 0 0;">ยังไม่มีข้อความ มาทักทายเพื่อนๆ เป็นคนแรกกัน!</p>'}
-      </div>
-      <div id="newsWindow" style="overflow-x:auto;overflow-y:hidden;">
-        <div id="newsTrack" style="display:flex;width:max-content;">
-          <div data-news-set style="display:flex;padding-left:12px;">${items.map((x) => boardCard(x, ctx)).join('')}</div>
+    <style>${STAGE_CSS}</style>
+    <section id="newsStrip" class="${paused ? 'still' : ''}" aria-label="เวทีทักทายเพื่อน" aria-live="off" style="position:relative;background:radial-gradient(circle at 88% 6%,#FDE047 0 26px,rgba(253,224,71,0.35) 27px 40px,transparent 41px),linear-gradient(135deg,#38BDF8 0%,#8B3FE0 48%,#E8557A 100%);color:#FFFFFF;border-radius:22px;margin:0 0 16px;overflow:hidden;box-shadow:0 10px 28px rgba(18,51,112,0.25);">
+      <div style="padding:14px 14px 0;">
+        <h2 style="margin:0 60px 10px 2px;font-size:1.3rem;line-height:1.3;color:#FFFFFF;text-shadow:0 1px 4px rgba(15,23,42,0.6);">👋 เพื่อนทักทายเพื่อน</h2>
+        <div id="helloBubble">${bubble(ctx, list, list.length ? i : -1)}</div>
+        <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:4px;margin-top:22px;">
+          <div id="helloFriends" style="flex:1;display:flex;justify-content:space-around;align-items:flex-end;min-width:0;">
+            ${FRIENDS.map((f, n) => `<div class="hs-friend ${n === (list.length ? i % 3 : 0) ? 'on' : ''}">${f}</div>`).join('')}
+          </div>
         </div>
       </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;padding:12px 16px 14px;">
-        ${canWrite ? `<button type="button" id="helloWrite" style="${BTN}${wrote ? '' : 'background:#FFC93C;border-color:#FFC93C;color:#132038;'}flex-basis:100%;min-height:50px;font-size:1.05rem;">✍️ ${wrote ? 'เขียนข้อความใหม่' : 'เขียนทักทายเพื่อนๆ'}</button>` : ''}
-        <button type="button" id="newsPause" aria-pressed="${paused}" style="${BTN}display:none;">${pauseLabel()}</button>
-        ${items.length ? `<button type="button" id="newsAll" style="${BTN}">ดูทั้งหมด</button>` : ''}
+      <div style="position:relative;margin-top:-10px;padding:18px 14px 12px;background:linear-gradient(90deg,#0F766E 0%,#0E7490 50%,#1D4ED8 100%);border-radius:26px 26px 0 0;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          ${canWrite ? `<button type="button" id="helloWrite" style="${BTN}${wrote ? '' : 'background:#FFC93C;border-color:#FFC93C;color:#132038;'}flex-basis:100%;min-height:50px;font-size:1.05rem;">✍️ ${wrote ? 'เขียนข้อความใหม่' : 'เขียนทักทายเพื่อนๆ'}</button>` : ''}
+          ${many ? `<button type="button" id="helloPrev" aria-label="ข้อความก่อนหน้า" style="${ROUND}">‹</button>` : ''}
+          <button type="button" id="newsPause" aria-pressed="${paused}" style="${BTN}">${pauseLabel()}</button>
+          ${list.length || ribbon.length ? `<button type="button" id="newsAll" style="${BTN}">ดูทั้งหมด</button>` : ''}
+          ${many ? `<button type="button" id="helloNext" aria-label="ข้อความถัดไป" style="${ROUND}">›</button>` : ''}
+        </div>
+      </div>
+      <div id="newsWindow" aria-label="ข่าวใหม่" style="background:linear-gradient(90deg,#0F172A 0%,#4338CA 55%,#BE123C 100%);overflow-x:auto;overflow-y:hidden;">
+        <div id="newsTrack" style="display:flex;width:max-content;min-width:100%;">
+          <div data-news-set style="display:flex;">${ribbon.length ? ribbon.map((n) => ribbonItem(n, ctx)).join('') : '<span style="padding:11px 18px;white-space:nowrap;">✨ ฉ.ส. 35 วัยเก๋าสุขใจ สดใสทุกวัน • เที่ยวสนุก • ร่วมบุญอาสา • คุยกันครบ 12 ห้อง!</span>'}</div>
+        </div>
       </div>
     </section>`;
+}
+
+/** เปลี่ยนข้อความบนเวทีโดยไม่วาดทั้งหน้าใหม่ */
+function showMessage(makeCtx, step) {
+  const strip = document.getElementById('newsStrip');
+  if (!strip) return;
+  const ctx = makeCtx();
+  const list = forStage(collectMessages(ctx));
+  if (!list.length) return;
+  const at = list.findIndex((m) => m.id === current);
+  const i = (Math.max(at, 0) + step + list.length) % list.length;
+  current = list[i].id;
+  const box = document.getElementById('helloBubble');
+  box.innerHTML = bubble(ctx, list, i);
+  document.querySelectorAll('#helloFriends .hs-friend').forEach((f, n) => f.classList.toggle('on', n === i % 3));
+  bindStage(makeCtx);
+}
+
+function refreshCounts() {
+  document.querySelectorAll('#helloReacts [data-react-kind]').forEach((b) => {
+    const n = countOf(current, b.dataset.reactKind);
+    b.querySelector('[data-count]').textContent = n || '';
+    b.setAttribute('aria-label', `${REACTIONS.find((r) => r.kind === b.dataset.reactKind).label} ${n}`);
+  });
+}
+
+/** ข้อความยาวอยู่นานขึ้นให้อ่านทัน */
+function schedule(makeCtx) {
+  clearTimeout(nextTimer);
+  const strip = document.getElementById('newsStrip');
+  if (!strip || paused || calm() || !document.getElementById('helloNext')) return;
+  const length = document.querySelector('#helloBubble')?.textContent.trim().length || 0;
+  nextTimer = setTimeout(() => {
+    // กำลังอ่านหน้าต่างอื่น ชี้เมาส์ค้าง หรือสลับไปแอพอื่นอยู่: รอก่อน
+    if (document.hidden || document.getElementById('modalRoot')?.innerHTML || strip.querySelector('#helloBubble:hover') || strip.contains(document.querySelector(':focus-visible'))) return schedule(makeCtx);
+    showMessage(makeCtx, 1);
+  }, 6500 + Math.min(length, 200) * 45);
+}
+
+function bindStage(makeCtx) {
+  bindChips(document.getElementById('helloBubble'), makeCtx());
+  document.querySelectorAll('#helloReacts [data-react-kind]').forEach((b) => {
+    b.onclick = () => {
+      const r = b.getBoundingClientRect();
+      scatter(REACTIONS.find((x) => x.kind === b.dataset.reactKind).emoji, r.x + r.width / 2, r.y);
+      react(current, b.dataset.reactKind, refreshCounts);
+      schedule(makeCtx);
+    };
+  });
+  schedule(makeCtx);
 }
 
 function openItem(ctx, kind, id, back) {
@@ -440,6 +540,7 @@ export function bindNews(makeCtx) {
   const at = running?.currentTime || 0; // หน้าแรกถูกวาดใหม่บ่อย ให้วิ่งต่อจากที่เดิม
   running?.cancel();
   running = null;
+  clearTimeout(nextTimer);
   if (!strip) return;
   const on = (id, fn) => {
     const el = document.getElementById(id);
@@ -447,37 +548,46 @@ export function bindNews(makeCtx) {
   };
   on('newsAll', () => openList(makeCtx));
   on('helloWrite', () => openHello(makeCtx()));
+  on('helloPrev', () => showMessage(makeCtx, -1));
+  on('helloNext', () => showMessage(makeCtx, 1));
+  current = document.querySelector('#helloBubble [data-msg-id]')?.dataset.msgId || '';
+  bindStage(makeCtx);
+  if (makeCtx().trusted) loadReactions(refreshCounts);
+
+  let held = false;
+  const sync = () => (paused || held ? running?.pause() : running?.play());
+  on('newsPause', () => {
+    paused = !paused;
+    store(PAUSE_KEY, paused ? '1' : '0');
+    const btn = document.getElementById('newsPause');
+    btn.textContent = pauseLabel();
+    btn.setAttribute('aria-pressed', String(paused));
+    strip.classList.toggle('still', paused);
+    sync();
+    schedule(makeCtx);
+  });
+  // ไม่มีอะไรให้หยุดเมื่อเครื่องตั้งค่าลดการเคลื่อนไหวไว้
+  if (calm()) document.getElementById('newsPause').style.display = 'none';
 
   const win = document.getElementById('newsWindow');
   const track = document.getElementById('newsTrack');
   const set = track.firstElementChild;
   const width = set.getBoundingClientRect().width;
-  // เครื่องที่ตั้งค่าลดการเคลื่อนไหวไว้ หรือข้อความสั้นพอดีจอ: อยู่นิ่ง ใช้นิ้วเลื่อนดูได้
-  if (calm() || !track.animate || width <= win.clientWidth) return bindChips(strip, makeCtx());
+  // ข้อความสั้นพอดีจอ หรือเครื่องตั้งค่าลดการเคลื่อนไหว: อยู่นิ่ง ใช้นิ้วเลื่อนดูได้
+  if (calm() || !track.animate || width <= win.clientWidth) return bindChips(win, makeCtx());
 
   const copy = set.cloneNode(true);
   copy.setAttribute('aria-hidden', 'true');
   copy.querySelectorAll('button').forEach((b) => (b.tabIndex = -1));
   track.appendChild(copy);
-  bindChips(strip, makeCtx());
+  bindChips(win, makeCtx());
   win.style.overflowX = 'hidden';
   const duration = (width / SPEED) * 1000;
   running = track.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${-width}px)` }], { duration, iterations: Infinity });
   running.currentTime = at % duration;
 
-  const btn = document.getElementById('newsPause');
-  btn.style.display = '';
-  let held = false;
-  const sync = () => (paused || held ? running?.pause() : running?.play());
-  const hold = (on) => () => {
-    held = on;
-    sync();
-  };
-  btn.onclick = () => {
-    paused = !paused;
-    store(PAUSE_KEY, paused ? '1' : '0');
-    btn.textContent = pauseLabel();
-    btn.setAttribute('aria-pressed', String(paused));
+  const hold = (value) => () => {
+    held = value;
     sync();
   };
   // แตะหรือชี้ค้างไว้แล้วข้อความหยุด จะได้กดเรื่องที่ต้องการทัน
