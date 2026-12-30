@@ -733,12 +733,27 @@ button, input, select, textarea {
   object-fit: contain;
 }
 
-/* วงกลมเล็ก: ต้องตัดให้เต็มวง จึงยึดส่วนบนของรูปซึ่งมักเป็นใบหน้า */
-.avatar-photo {
+/* รูปเล็กในแถบรวมเพื่อนและการ์ดความรู้สึก: กรอบแนวตั้ง เห็นรูปครบทั้งใบ */
+.member-thumb {
+  flex-shrink: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #FFFFFF;
+  font-family: var(--font-display);
+  font-weight: 700;
+  border: 3px solid #7C3AED;
+  border-radius: 14px;
+}
+
+.member-thumb-strip { width: 96px; height: 128px; font-size: 1.3rem; box-shadow: 0 6px 16px rgba(109, 40, 217, 0.22); }
+.member-thumb-feeling { width: 66px; height: 88px; border-color: var(--coral); }
+
+.member-thumb img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  object-position: center 15%;
+  object-fit: contain;
 }
 
 /* หน้าต่างดูภาพใหญ่: เห็นรูปครบทั้งใบตามสัดส่วนจริง */
