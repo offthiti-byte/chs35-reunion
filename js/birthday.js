@@ -28,6 +28,7 @@ const ERRORS = {
 };
 const dateText = (b) => `${b.day} ${MONTHS[b.month - 1]}`;
 
+let dataFor = ''; // ข้อมูลนี้เป็นของชื่อไหน เครื่องกรรมการเปลี่ยนชื่อได้โดยไม่เปิดแอพใหม่
 let data = null; // { today, mine, canSet, wishes } อยู่ในหน่วยความจำเท่านั้น
 let loadedAt = 0;
 let loadedDay = '';
@@ -264,10 +265,12 @@ function wire(makeCtx) {
 export function bindBirthday(makeCtx) {
   wire(makeCtx);
   if (!makeCtx().trusted) return;
-  if (IS_DEMO ? data : Date.now() - loadedAt < FRESH && loadedDay === dayKey()) return;
+  const meId = makeCtx().me.id;
+  if (IS_DEMO ? data : dataFor === meId && Date.now() - loadedAt < FRESH && loadedDay === dayKey()) return;
   loadedAt = Date.now();
   loadedDay = dayKey();
-  call().then(() => redraw(makeCtx), () => {}); // เซิร์ฟเวอร์ยังไม่พร้อม: ไม่แสดงอะไรเลย
+  dataFor = meId;
+  call({}, meId).then(() => redraw(makeCtx), () => {}); // เซิร์ฟเวอร์ยังไม่พร้อม: ไม่แสดงอะไรเลย
 }
 
 /** ส่งคำสั่งจากหน้าต่าง กันกดซ้ำ และบอกเหตุผลเมื่อไม่สำเร็จ */
@@ -358,9 +361,10 @@ function openWishes(makeCtx, id) {
 /** หน้าต่างใส่ แก้ หรือลบวันเกิดของตัวเอง */
 export async function openMyBirthday(makeCtx) {
   const ctx = makeCtx();
-  if (!data) {
+  if (!data || (!IS_DEMO && dataFor !== ctx.me.id)) {
     try {
       await call({}, ctx.me.id);
+      dataFor = ctx.me.id;
     } catch (err) {
       return ctx.toast(ERRORS[err.message] || 'ยังเปิดไม่ได้ กรุณาลองใหม่อีกครั้งค่ะ');
     }
