@@ -7,6 +7,7 @@
 import { IS_DEMO, access, loadCloudConfig } from './store.js';
 import { AVATARS, avatarOf, avatarStageSvg, realPhoto } from './avatars.js';
 import { scatter } from './reactions.js';
+import { holdMusic } from './music.js';
 
 const HIDE_KEY = 'chs35_bday_invite_hidden';
 const SEEN_KEY = 'chs35_bday_seen';
@@ -103,6 +104,7 @@ function stopSong() {
   clearTimeout(song.timer);
   song.audio.close().catch(() => {});
   song = null;
+  holdMusic('birthday', false);
   showSinging();
 }
 
@@ -111,6 +113,7 @@ function playSong() {
   if (!Audio) return;
   const audio = new Audio();
   audio.resume?.();
+  holdMusic('birthday', true); // เพลงประกอบแอพหลบให้ก่อน
   let at = audio.currentTime + 0.1;
   for (const [hz, beats] of TUNE) {
     const len = beats * 0.5;
@@ -131,6 +134,8 @@ function playSong() {
   song = { audio, timer: setTimeout(stopSong, (at - audio.currentTime) * 1000 + 300) };
   showSinging();
 }
+
+document.addEventListener('visibilitychange', () => document.hidden && stopSong());
 
 function showSinging() {
   document.getElementById('bdayStage')?.classList.toggle('sing', Boolean(song));
