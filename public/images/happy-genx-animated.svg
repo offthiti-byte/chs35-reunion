@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 265" role="img" aria-label="ภาพประกอบแอนิเมชันวัยเก๋า ฉ.ส. 35 สีสันสดใสสนุกสนาน">
+  <defs>
+    <linearGradient id="vividSky" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="48%" stop-color="#A855F7"/>
+      <stop offset="100%" stop-color="#FB7185"/>
+    </linearGradient>
+    <linearGradient id="meadowGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#10B981"/>
+      <stop offset="50%" stop-color="#06B6D4"/>
+      <stop offset="100%" stop-color="#3B82F6"/>
+    </linearGradient>
+    <linearGradient id="ribbonGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="50%" stop-color="#4F46E5"/>
+      <stop offset="100%" stop-color="#E11D48"/>
+    </linearGradient>
+    <style>
+      .bounce-a { animation: bounceA 2.4s ease-in-out infinite; }
+      .bounce-b { animation: bounceA 2.0s ease-in-out infinite 0.4s; }
+      .bounce-c { animation: bounceA 2.6s ease-in-out infinite 0.8s; }
+      .wave-l { transform-origin: 205px 158px; animation: waveL 1.3s ease-in-out infinite; }
+      .wave-r { transform-origin: 605px 158px; animation: waveR 1.4s ease-in-out infinite; }
+      .pulse-badge { transform-origin: 410px 58px; animation: pulseB 1.6s ease-in-out infinite; }
+      .spin-sun { transform-origin: 740px 54px; animation: spinS 14s linear infinite; }
+      .confetti { animation: drift 3.2s ease-in-out infinite; }
+      @keyframes bounceA { 0%,100% { transform: translateY(0px); } 50% { transform: translateY(-10px); } }
+      @keyframes waveL { 0%,100% { transform: rotate(0deg); } 50% { transform: rotate(-22deg); } }
+      @keyframes waveR { 0%,100% { transform: rotate(0deg); } 50% { transform: rotate(22deg); } }
+      @keyframes pulseB { 0%,100% { transform: scale(1); } 50% { transform: scale(1.16); } }
+      @keyframes spinS { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+      @keyframes drift { 0%,100% { transform: translateY(0px) rotate(0deg); } 50% { transform: translateY(-7px) rotate(12deg); } }
+    </style>
+  </defs>
+
+  <!-- Vibrant Aurora Sky -->
+  <rect width="820" height="265" rx="22" fill="url(#vividSky)"/>
+  <circle cx="150" cy="60" r="85" fill="#FFFFFF" opacity="0.16"/>
+  <circle cx="480" cy="40" r="110" fill="#FDE047" opacity="0.18"/>
+
+  <!-- Bright Radiant Sun -->
+  <g class="spin-sun">
+    <circle cx="740" cy="54" r="26" fill="#FDE047"/>
+    <circle cx="740" cy="54" r="18" fill="#FACC15"/>
+    <g stroke="#FEF08A" stroke-width="4" stroke-linecap="round">
+      <line x1="740" y1="14" x2="740" y2="24"/>
+      <line x1="740" y1="84" x2="740" y2="94"/>
+      <line x1="700" y1="54" x2="710" y2="54"/>
+      <line x1="770" y1="54" x2="780" y2="54"/>
+    </g>
+  </g>
+
+  <!-- Colorful Floating Confetti & Sparkles -->
+  <g class="confetti">
+    <circle cx="78" cy="48" r="7" fill="#FDE047"/>
+    <circle cx="264" cy="42" r="6" fill="#34D399"/>
+    <circle cx="554" cy="36" r="7" fill="#FDE047"/>
+    <circle cx="670" cy="112" r="6" fill="#FFFFFF"/>
+    <text x="92" y="92" font-size="24">🎵</text>
+    <text x="275" y="76" font-size="22">☕</text>
+    <text x="520" y="74" font-size="24">📸</text>
+    <text x="646" y="72" font-size="24">✈️</text>
+  </g>
+
+  <!-- Lush Vivid Park Hills -->
+  <path d="M0 205 Q210 165 420 200 T820 190 L820 265 L0 265 Z" fill="url(#meadowGrad)"/>
+  <path d="M0 228 Q260 208 530 228 T820 222 L820 265 L0 265 Z" fill="url(#ribbonGrad)"/>
+
+  <!-- Glowing Center 35 Emblem -->
+  <g class="pulse-badge">
+    <circle cx="410" cy="58" r="28" fill="#FFFFFF" opacity="0.32"/>
+    <circle cx="410" cy="58" r="22" fill="#E11D48" stroke="#FFFFFF" stroke-width="3"/>
+    <text x="410" y="66" text-anchor="middle" fill="#FFFFFF" font-family="'Prompt',sans-serif" font-weight="700" font-size="19">35</text>
+  </g>
+
+  <!-- Character 1: Vibrant Traveler Gen X Friend -->
+  <g class="bounce-a">
+    <rect x="150" y="138" width="56" height="70" rx="22" fill="#2563EB" stroke="#FFFFFF" stroke-width="2.5"/>
+    <path d="M156 146 Q178 162 200 146" fill="none" stroke="#FDE047" stroke-width="8" stroke-linecap="round"/>
+    <path class="wave-l" d="M204 156 L236 124" stroke="#FBD0AE" stroke-width="11" stroke-linecap="round"/>
+    <circle cx="178" cy="110" r="27" fill="#FBD0AE"/>
+    <path d="M150 107 Q154 75 178 78 Q204 75 206 107 Q194 92 178 93 Q162 92 150 107 Z" fill="#1E1B4B"/>
+    <!-- Stylish Purple/Pink Sunglasses -->
+    <rect x="161" y="104" width="14" height="9" rx="4" fill="#EC4899"/>
+    <rect x="181" y="104" width="14" height="9" rx="4" fill="#EC4899"/>
+    <line x1="175" y1="108" x2="181" y2="108" stroke="#FFFFFF" stroke-width="2"/>
+    <path d="M170 122 Q178 131 186 122" fill="none" stroke="#E11D48" stroke-width="3" stroke-linecap="round"/>
+    <!-- Bright Coral Rolling Suitcase -->
+    <rect x="104" y="162" width="34" height="46" rx="8" fill="#F43F5E" stroke="#FFFFFF" stroke-width="2"/>
+    <rect x="114" y="146" width="14" height="16" fill="none" stroke="#FFFFFF" stroke-width="3"/>
+    <circle cx="112" cy="211" r="4.5" fill="#1E1B4B"/>
+    <circle cx="130" cy="211" r="4.5" fill="#1E1B4B"/>
+  </g>
+
+  <!-- Character 2: Cheerful Health Buddy (Doctor/Nurse) -->
+  <g class="bounce-b">
+    <rect x="379" y="136" width="62" height="72" rx="22" fill="#FFFFFF" stroke="#10B981" stroke-width="3.5"/>
+    <path d="M401 138 L410 170 L419 138 Z" fill="#7C3AED"/>
+    <path d="M393 142 Q389 174 410 174 Q431 174 427 142" fill="none" stroke="#E11D48" stroke-width="4"/>
+    <circle cx="410" cy="178" r="6.5" fill="#E11D48"/>
+    <circle cx="410" cy="109" r="27" fill="#FCD5B5"/>
+    <path d="M383 105 Q387 76 410 76 Q433 76 437 105 Q424 91 410 92 Q396 91 383 105 Z" fill="#312E81"/>
+    <circle cx="401" cy="108" r="3.2" fill="#1E1B4B"/>
+    <circle cx="419" cy="108" r="3.2" fill="#1E1B4B"/>
+    <path d="M401 121 Q410 130 419 121" fill="none" stroke="#E11D48" stroke-width="3" stroke-linecap="round"/>
+  </g>
+
+  <!-- Character 3: Joyful Active Gen X Friend (Violet & Coral) -->
+  <g class="bounce-c">
+    <rect x="610" y="138" width="56" height="70" rx="22" fill="#F43F5E" stroke="#FFFFFF" stroke-width="2.5"/>
+    <path d="M625 138 L638 154 L651 138 Z" fill="#FDE047"/>
+    <path class="wave-r" d="M612 156 L580 126" stroke="#FBD0AE" stroke-width="11" stroke-linecap="round"/>
+    <circle cx="638" cy="110" r="27" fill="#FBD0AE"/>
+    <path d="M611 106 Q615 76 638 78 Q662 76 665 106 Q652 92 638 93 Q623 92 611 106 Z" fill="#4C1D95"/>
+    <circle cx="629" cy="109" r="3.2" fill="#1E1B4B"/>
+    <circle cx="647" cy="109" r="3.2" fill="#1E1B4B"/>
+    <path d="M630 122 Q638 131 646 122" fill="none" stroke="#E11D48" stroke-width="3" stroke-linecap="round"/>
+  </g>
+
+  <text x="410" y="250" text-anchor="middle" fill="#FFFFFF" font-family="'Prompt', 'Noto Sans Thai', sans-serif" font-weight="700" font-size="16.5" letter-spacing="0.4">
+    ✨ ฉ.ส. 35 วัยเก๋าสุขใจ สดใสทุกวัน • เที่ยวสนุก • ร่วมบุญอาสา • คุยเพื่อนหมอ-พยาบาลครบ 12 ห้อง!
+  </text>
+</svg>
