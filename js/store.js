@@ -516,9 +516,6 @@ export function getClassDashboardStats(state) {
   const totalPaidAmount = roomRows.reduce((s, r) => s + r.paidAmount, 0);
   const totalPaidCount = roomRows.reduce((s, r) => s + r.paidCount, 0);
 
-  const rankedByMembers = [...roomRows].sort((a, b) => b.totalProfiles - a.totalProfiles || b.going - a.going);
-  const topRoom = rankedByMembers[0];
-
   // Province map (Opt-in geographic distribution for travel & visiting friends)
   const provinceMap = {};
   for (const p of state.profiles) {
@@ -549,8 +546,6 @@ export function getClassDashboardStats(state) {
 
   return {
     roomRows,
-    rankedByMembers,
-    topRoom,
     totalMembers,
     verifiedMembers,
     totalGoing,
