@@ -61,6 +61,7 @@ import {
 } from './image-utils.js';
 import { renderShops, bindShops, hasShop, isShop } from './shops.js';
 import { renderNews, bindNews, postedAt } from './news.js';
+import { renderMusicCard, bindMusicCard } from './music-admin.js';
 import { initMusic, holdMusic } from './music.js';
 import { avatarOf, avatarPicker, bindAvatarPicker, realPhoto } from './avatars.js';
 import { renderPhotoCorner, bindPhotoCorner, removePhotosOf, shrinkPhoto } from './photos.js';
@@ -5012,6 +5013,7 @@ function renderAdmin() {
       <!-- Pending Queue -->
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px;margin-bottom:18px;">
         ${renderClaimsCard()}
+        ${presidentMode ? renderMusicCard(esc) : ''}
         ${
           presidentMode
             ? `
@@ -5184,6 +5186,7 @@ function renderAdmin() {
 }
 
 function bindAdminEvents() {
+  bindMusicCard({ esc, toast: showToast });
   const me = getActiveProfile(state);
   const event = getActiveEvent(state);
 
