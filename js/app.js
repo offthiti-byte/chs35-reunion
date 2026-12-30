@@ -59,6 +59,7 @@ import {
   downloadIcsCalendarFile,
   buildReminderEmail
 } from './image-utils.js';
+import { renderShops, bindShops, hasShop, isShop } from './shops.js';
 import { renderNews, bindNews } from './news.js';
 import { renderPhotoCorner, bindPhotoCorner, removePhotosOf, shrinkPhoto } from './photos.js';
 import { renderLostRoom, bindLostRoom } from './lost-room.js';
@@ -83,7 +84,7 @@ let yearbookSearch = '';
 let storiesSubTab = 'stories'; // 'stories' | 'photos' | 'global_chat' | 'health_qa'
 let storyRoomFilter = 'all';
 let pollsSubTab = 'polls'; // 'polls' | 'songs'
-let registerSubTab = 'rsvp'; // 'rsvp' | 'travel'
+let registerSubTab = 'rsvp'; // 'rsvp' | 'travel' | 'shops'
 let careFilter = 'all';
 let adminRoomFilter = 'all';
 let showAllFeelings = false;
@@ -1544,6 +1545,7 @@ function renderHome() {
         <a href="#sec-meet" class="quick-jump-chip">📹 Google Meet</a>
         <a href="#sec-polls" class="quick-jump-chip">🗳️ โพลโหวต</a>
         <button type="button" class="quick-jump-chip" data-go-songs>🎵 เพลงรุ่นเรา</button>
+        <button type="button" class="quick-jump-chip" data-go-shops>🛍️ ร้านเพื่อน</button>
         <a href="#sec-pr" class="quick-jump-chip">📣 ประกาศ &amp; โอนเงิน</a>
       </nav>
 
@@ -1875,6 +1877,7 @@ function renderHome() {
 }
 
 function bindHomeEvents() {
+  document.querySelectorAll('[data-go-shops]').forEach((b) => (b.onclick = goShops));
   bindActivities();
   bindNews(newsContext);
   bindLostRoomBanner();
@@ -2553,6 +2556,7 @@ function renderYearbookCard(p, me) {
           <div>📍 <strong>อยู่ที่:</strong> ${esc(p.province || '-')}</div>
           <div>💼 <strong>ปัจจุบัน / ฝากร้าน:</strong> ${esc(p.occupation || '-')}</div>
         </div>
+        ${hasShop(state, p.id) ? '<button type="button" class="btn btn-gold btn-sm" data-go-shops>🛍️ ดูร้านของเพื่อนคนนี้</button>' : ''}
 
         ${p.bioQuote ? `<div class="yb-quote-box">“${esc(p.bioQuote)}”</div>` : ''}
 
@@ -2583,6 +2587,7 @@ function renderYearbookCard(p, me) {
 }
 
 function bindYearbookEvents() {
+  document.querySelectorAll('[data-go-shops]').forEach((b) => (b.onclick = goShops));
   document.querySelectorAll('[data-room-select]').forEach((btn) => {
     btn.onclick = () => {
       selectedRoomFilter = btn.dataset.roomSelect === 'all' ? 'all' : Number(btn.dataset.roomSelect);
@@ -3923,10 +3928,52 @@ function renderRegisterAndTravel() {
       <div class="subtab-bar" style="margin-top:4px;">
         <button class="subtab-btn ${registerSubTab === 'rsvp' ? 'active' : ''}" id="subRsvpBtn">🎟️ ลงทะเบียน โอนเงิน &amp; E-Ticket</button>
         <button class="subtab-btn ${registerSubTab === 'travel' ? 'active' : ''}" id="subTravelBtn">✈️ เที่ยววัยเก๋า • 🙏 งานบุญ/อาสา • พิกัดเพื่อน</button>
+        <button class="subtab-btn ${registerSubTab === 'shops' ? 'active' : ''}" id="subShopsBtn">🛍️ ร้านเพื่อน ฝากธุรกิจ</button>
       </div>
-      ${registerSubTab === 'rsvp' ? renderRsvpBody() : renderTravelBody()}
+      ${registerSubTab === 'rsvp' ? renderRsvpBody() : registerSubTab === 'shops' ? renderShopsBody() : renderTravelBody()}
     </section>
   `;
+}
+
+function goShops() {
+  registerSubTab = 'shops';
+  setTab('register');
+}
+
+const shopTrusted = () => IS_DEMO || isCommittee() || access.mine.some((m) => m.approved);
+
+function renderShopsBody() {
+  const me = getActiveProfile(state);
+  return renderShops({
+    state, me, esc,
+    trusted: shopTrusted(),
+    committee: isPresident(me),
+    roomCode: (id) => getRoomCode(state, id)
+  });
+}
+
+function bindShopsBody() {
+  bindShops({
+    esc, openModal, closeModal,
+    toast: showToast,
+    copy: copyText,
+    getState: () => state,
+    getMe: () => getActiveProfile(state),
+    isCommittee: () => isPresident(getActiveProfile(state)),
+    canPost: () => {
+      // ร้านต้องลงในชื่อจริงของเพื่อน เครื่องกรรมการที่ยังไม่เลือกชื่อจึงต้องเลือกก่อน
+      if (getActiveProfile(state).id !== 'guest') return true;
+      openIdentityModal();
+      return false;
+    },
+    roomCode: (id) => getRoomCode(state, id),
+    provinces: buildProvinceSelectOptions,
+    save: () => {
+      persist();
+      render();
+    },
+    sync: () => (IS_DEMO ? Promise.resolve(true) : pushNow())
+  });
 }
 
 function renderRsvpBody() {
@@ -4082,7 +4129,7 @@ function renderTravelBody() {
   const me = getActiveProfile(state);
   const event = getActiveEvent(state);
   const dash = getClassDashboardStats(state);
-  const filteredCare = state.carePosts.filter((c) => careFilter === 'all' || c.category === careFilter);
+  const filteredCare = state.carePosts.filter((c) => !isShop(c) && (careFilter === 'all' || c.category === careFilter));
 
   return `
     <!-- MERIT, VOLUNTEER & HELP RALLY HUB (เรียกระดมพลงานบุญ งานอาสา ประกาศขอความช่วยเหลือ) -->
@@ -4198,13 +4245,13 @@ function renderTravelBody() {
     <!-- Care & Friends-Help-Friends -->
     <div class="section-head">
       <div>
-        <h2 class="section-title">💐 สายใยรุ่น 35: ฝากร้านหลังเกษียณ • ข่าวมงคล • ห่วงใย</h2>
+        <h2 class="section-title">💐 สายใยรุ่น 35: ข่าวมงคล • ห่วงใย</h2>
       </div>
-      <button class="btn btn-navy btn-sm" id="addCarePostBtn">✍️ โพสต์แบ่งปัน / ฝากร้านเพื่อน</button>
+      <button class="btn btn-navy btn-sm" id="addCarePostBtn">✍️ โพสต์แบ่งปัน</button>
     </div>
     <div class="room-pills" style="margin-bottom:12px;">
       <button class="room-pill ${careFilter === 'all' ? 'active' : ''}" data-care-filter="all">ทั้งหมด</button>
-      <button class="room-pill ${careFilter === 'shop' ? 'active' : ''}" data-care-filter="shop">🛍️ ฝากร้านเพื่อน</button>
+      <button class="room-pill" id="careToShopsBtn">🛍️ ฝากร้านเพื่อน →</button>
       <button class="room-pill ${careFilter === 'milestone' ? 'active' : ''}" data-care-filter="milestone">🎉 ข่าวมงคล/เกษียณ</button>
       <button class="room-pill ${careFilter === 'care' ? 'active' : ''}" data-care-filter="care">💐 ห่วงใย/เยี่ยมไข้</button>
     </div>
@@ -4257,9 +4304,15 @@ function bindRegisterAndTravelEvents() {
     registerSubTab = 'travel';
     render();
   };
+  document.getElementById('subShopsBtn').onclick = () => {
+    registerSubTab = 'shops';
+    render();
+  };
 
   if (registerSubTab === 'rsvp') {
     bindRsvpBodyEvents();
+  } else if (registerSubTab === 'shops') {
+    bindShopsBody();
   } else {
     bindTravelBodyEvents();
   }
@@ -4719,6 +4772,7 @@ function bindTravelBodyEvents() {
     };
   });
 
+  document.getElementById('careToShopsBtn').onclick = goShops;
   document.querySelectorAll('[data-care-filter]').forEach((b) => {
     b.onclick = () => {
       careFilter = b.dataset.careFilter;
@@ -4736,14 +4790,13 @@ function bindTravelBodyEvents() {
     };
   });
   document.getElementById('addCarePostBtn').onclick = () => {
-    const labels = { shop: '🛍️ เพื่อนช่วยเพื่อน / ฝากร้าน', milestone: '🎉 ข่าวมงคล / ยินดีกับเพื่อน', care: '💐 ส่งกำลังใจ / ข่าวห่วงใย' };
+    const labels = { milestone: '🎉 ข่าวมงคล / ยินดีกับเพื่อน', care: '💐 ส่งกำลังใจ / ข่าวห่วงใย' };
     openModal(`
-      <h3>💐 โพสต์แบ่งปันเรื่องราว / ฝากร้านเพื่อน ฉ.ส. 35</h3>
+      <h3>💐 โพสต์แบ่งปันเรื่องราว ฉ.ส. 35</h3>
       <form id="careForm" class="form-grid" style="margin-top:12px;">
         <div class="form-group">
           <label>หมวดหมู่</label>
           <select class="input" id="cfCat">
-            <option value="shop">🛍️ เพื่อนช่วยเพื่อน / ฝากร้าน</option>
             <option value="milestone">🎉 ข่าวมงคล / เกษียณ</option>
             <option value="care">💐 ข่าวห่วงใย / เยี่ยมไข้</option>
           </select>
