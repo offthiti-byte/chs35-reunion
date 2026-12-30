@@ -23,6 +23,7 @@ import {
   INITIAL_MEETINGS
 } from './data.js';
 import { diff, apply, sanitize } from './sync.js';
+import { SONG_POLL, hasSongPoll } from './songs.js';
 
 // ?demo=1 ใช้ข้อมูลสมมติล้วน ไม่อ่านและไม่เขียนข้อมูลเพื่อนจริง (ใช้กับคลิปสาธิต)
 export const IS_DEMO = typeof location !== 'undefined' && new URLSearchParams(location.search).has('demo');
@@ -63,7 +64,7 @@ export function createDefaultState() {
     globalChat: clone(INITIAL_GLOBAL_CHAT).map((m) => ({ ...m, createdAtMs: Date.now() - 3600 * 1000 })),
     healthQA: clone(INITIAL_HEALTH_QA),
     announcements: clone(INITIAL_ANNOUNCEMENTS),
-    polls: clone(INITIAL_POLLS),
+    polls: [...clone(INITIAL_POLLS), clone(SONG_POLL)],
     registrations: clone(INITIAL_REGISTRATIONS),
     trips: clone(INITIAL_TRIPS),
     carePosts: clone(INITIAL_CARE_POSTS),
@@ -263,8 +264,11 @@ function accept(out, unsent = null) {
   // ฐานข้อมูลยังไม่มีห้อง ม.ต้น: ให้เครื่องกรรมการส่งขึ้นไปครั้งเดียว (เพื่อนทั่วไปแก้รายชื่อห้องไม่ได้)
   const addJunior = access.role === 'committee' && remote.rooms?.length > 0 && !hasJuniorRoom(out.payload.rooms);
   if (addJunior) base = { ...base, rooms: base.rooms.filter((r) => Number(r.id) !== JUNIOR_ROOM.id) };
-  onRemote(clone(unsent ? apply(seed, unsent) : seed));
-  if (addJunior) pushStateToCloud();
+  // หัวข้อโหวตเพลงก็เช่นกัน: เครื่องกรรมการสร้างให้ครั้งเดียว (เพื่อนทั่วไปสร้างโพลใหม่ไม่ได้)
+  const addSongs = access.role === 'committee' && remote.rooms?.length > 0 && !hasSongPoll(seed.polls);
+  const start = addSongs ? { ...seed, polls: [...seed.polls, clone(SONG_POLL)] } : seed;
+  onRemote(clone(unsent ? apply(start, unsent) : start));
+  if (addJunior || addSongs) pushStateToCloud();
 }
 
 let queue = Promise.resolve();
