@@ -48,6 +48,33 @@ export const facePic = (p, esc, size = 52) =>
     ? `<img src="${esc(p.photoNowUrl)}" alt="" style="flex:0 0 auto;width:${size}px;height:${Math.round(size * 1.3)}px;object-fit:contain;border-radius:12px;background:#F3F5FA;" />`
     : `<span aria-hidden="true" style="flex:0 0 auto;width:${size}px;height:${size}px;border-radius:50%;background:#123370;color:#FFF;display:flex;align-items:center;justify-content:center;font-weight:700;">${esc([...(p.nickname || '?')].slice(0, 2).join(''))}</span>`;
 
+/**
+ * ปุ่มชื่อเจ้าของบัญชีบนหัวแอพ เห็นทุกหน้า รูปกับชื่อตัวใหญ่ จอกว้างบอกห้องด้วย
+ * สีกำหนดผ่าน .role-pill-btn.has-owner ชุดสีของแอพเขียนทับได้
+ */
+const CHIP_CSS = `.role-pill-btn.has-owner{background:#FFFFFF;color:#123370;border:2px solid #FFC93C}
+.role-pill-btn.has-owner small{color:#46536E}
+@media(max-width:680px){.role-pill-btn .owner-room{display:none}}
+@media(max-width:350px){.role-pill-btn .owner-rank{display:none}}`;
+
+export function paintOwner(btn, { me, status, room, icon, esc }) {
+  if (!document.getElementById('ownerChipCss')) document.head.insertAdjacentHTML('beforeend', `<style id="ownerChipCss">${CHIP_CSS}</style>`);
+  const guest = status === 'guest';
+  const face = me.photoNowUrl
+    ? `<img src="${esc(me.photoNowUrl)}" alt="" class="owner-face" style="flex:0 0 auto;width:30px;height:34px;object-fit:contain;border-radius:8px;background:#F3F5FA;" />`
+    : `<span aria-hidden="true" class="owner-face" style="flex:0 0 auto;width:30px;height:30px;border-radius:50%;background:#123370;color:#FFF;display:flex;align-items:center;justify-content:center;font-size:0.8rem;">${esc([...(me.nickname || '?')].slice(0, 2).join(''))}</span>`;
+  const name = guest ? icon : `${icon ? `<span${status === 'confirmed' ? ' class="owner-rank"' : ''}>${icon} </span>` : ''}${esc(shortName(me))}`;
+  const html = `${guest ? '' : face}<span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${name}${guest ? '' : ` <small class="owner-room" style="font-weight:500;">${esc(room)}</small>`}</span>`;
+  btn.classList.toggle('has-owner', !guest);
+  btn.style.cssText = 'display:flex;align-items:center;gap:7px;flex:1 1 0;min-width:0;max-width:300px;height:44px;padding:2px 10px 2px 5px;font-size:1rem;font-weight:700;line-height:1.6;overflow:hidden;';
+  if (guest) btn.style.justifyContent = 'center';
+  btn.setAttribute('aria-label', guest ? 'บัญชีของฉัน' : `บัญชีของฉัน ${callName(me)}`);
+  btn.title = btn.getAttribute('aria-label');
+  if (btn.dataset.html === html) return; // ไม่วาดซ้ำ รูปจะได้ไม่กะพริบ
+  btn.dataset.html = html;
+  btn.innerHTML = html;
+}
+
 /** แถบทักทายบนหน้าแรก ขึ้นเฉพาะเครื่องที่เป็นเจ้าของชื่อ ไม่ขึ้นตอนที่เพิ่งขอใช้ชื่อเดิม */
 export function renderHello({ me, status, room, esc }) {
   if (status !== 'confirmed' && status !== 'new') return '';
@@ -100,10 +127,14 @@ const timeOf = (x) => Number(String(x.id).match(/-(\d{13})(?=-|$)/)?.[1]) || Num
 
 export function myPosts(state, id) {
   if (!id || id === 'guest') return [];
-  return KINDS.flatMap((kind) => {
+  // คำทักทายบนเวทีอยู่ในสมุดของตัวเอง แสดงเฉพาะข้อความล่าสุดเหมือนบนเวที
+  const hello = (state.profiles.find((p) => p.id === id)?.friendshipNotes || []).filter((n) => n.hello === true && n.authorId === id).slice(-1);
+  const helloKind = { icon: '👋', label: 'คำทักทายบนเวที', tab: 'home', view: {} };
+  const posts = KINDS.flatMap((kind) => {
     const all = state[kind.list] || [];
     return all.filter((x) => x.authorId === id && (!kind.when || kind.when(x, all))).map((x) => ({ kind, id: String(x.id), at: timeOf(x), text: String(kind.text(x) || '').trim() }));
-  }).sort((a, b) => b.at - a.at);
+  });
+  return [...posts, ...hello.map((n) => ({ kind: helloKind, id: String(n.id), at: timeOf(n), text: String(n.text || '') }))].sort((a, b) => b.at - a.at);
 }
 
 export function renderMyPosts(posts, { esc, formatTime }) {

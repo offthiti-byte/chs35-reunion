@@ -60,12 +60,13 @@ import {
   buildReminderEmail
 } from './image-utils.js';
 import { renderBirthdayStage, renderBirthdayInvite, bindBirthday, openMyBirthday, forgetBirthdays } from './birthday.js';
-import { callName, shortName, usesRealName, setNameChoice, STATUS_BADGE, facePic, renderHello, nameChoice, myPosts, renderMyPosts, findByName, findSamePerson } from './account.js';
+import { callName, shortName, usesRealName, setNameChoice, STATUS_BADGE, facePic, renderHello, nameChoice, paintOwner, myPosts, renderMyPosts, findByName, findSamePerson } from './account.js';
 import { renderShops, bindShops, hasShop, isShop } from './shops.js';
 import { renderNews, bindNews, postedAt } from './news.js';
 import { startFaces, forgetUnusedFaces } from './faces.js';
 import { renderMusicCard, bindMusicCard } from './music-admin.js';
 import { initMusic, holdMusic } from './music.js';
+import { openWall, wishSeason } from './newyear.js';
 import { icon, titleIcon } from './icons.js';
 import { enterPage, moveNavGlow, setDigits, initMotion } from './motion.js';
 import { avatarOf, avatarPicker, bindAvatarPicker, realPhoto } from './avatars.js';
@@ -464,18 +465,14 @@ function updateHeaderRoleBadge() {
   const me = getActiveProfile(state);
   const btn = document.getElementById('roleSwitchBtn');
   if (!btn || !me) return;
-  if (me.id === 'guest' && !isCommittee() && !isRoomRep()) {
-    btn.textContent = '👤 บัญชี';
-  } else if (isPresident(me)) {
-    btn.textContent = `👑 ${shortName(me)}`;
-  } else if (isRep(me)) {
-    btn.textContent = me.id === 'guest' ? `🤝 ตัวแทน ${getRoomCode(state, repRoomId(me))}` : `🤝 ${shortName(me)}`;
-  } else {
-    const room = Number(me.roomId) ? getRoomCode(state, me.roomId).replace('เพื่อนเก่า ', '') : 'หาห้อง';
-    btn.textContent = `${myStatus() === 'confirmed' ? '🎓' : '⏳'} ${shortName(me)} (${room})`; // ย่อให้ปุ่มไม่ล้นหัวแอพ
-  }
-  // ชื่อเล่นยาวให้ตัดท้ายด้วย … แทนการล้นจอ
-  btn.style.cssText = 'display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;';
+  const status = myStatus();
+  const staff = isPresident(me) ? '👑' : isRep(me) ? '🤝' : '';
+  const guestText = isPresident(me) ? '👑 กรรมการรุ่น' : isRep(me) ? `🤝 ตัวแทน ${getRoomCode(state, repRoomId(me))}` : '👤 เลือกชื่อ';
+  paintOwner(btn, {
+    me, status, esc,
+    room: Number(me.roomId) ? getRoomCode(state, me.roomId) : 'หาห้อง',
+    icon: status === 'guest' ? guestText : status === 'confirmed' ? staff : '⏳'
+  });
 }
 
 function updateNotificationBadge() {
@@ -1067,6 +1064,26 @@ function openAvatarModal() {
   };
 }
 
+/** ทางลัดไปของของฉันทุกอย่าง คนที่ยังรอยืนยันแก้ได้เฉพาะการลงทะเบียนงาน */
+function accountShortcuts(confirmed, posts) {
+  const count = (list, label) => posts.filter((p) => p.kind.list === list && (!label || p.kind.label === label)).length;
+  const items = [
+    ['acRsvp', '🎟️', 'ลงทะเบียนงาน'],
+    ...(confirmed
+      ? [
+          ['acPosts', '📝', `โพสต์ของฉัน (${posts.length})`],
+          ['acShop', '🛍️', count('carePosts', 'ร้านของฉัน') ? 'แก้ร้านของฉัน' : 'ฝากร้าน'],
+          ['acPhotos', '📸', 'อวดภาพ'],
+          ['acPolls', '🗳️', count('polls') ? `โหวตที่ฉันตั้ง (${count('polls')})` : 'ตั้งโหวต'],
+          ...(wishSeason() ? [['acWish', '🎆', 'คำอวยพรปีใหม่']] : [])
+        ]
+      : [])
+  ];
+  return `<div role="group" aria-label="ของของฉัน" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">${items
+    .map(([id, ico, label]) => `<button type="button" class="btn btn-outline" id="${id}" style="min-width:0;padding:8px;white-space:normal;line-height:1.35;">${ico} ${label}</button>`)
+    .join('')}</div>`;
+}
+
 function openAccountModal() {
   const me = getActiveProfile(state);
   const status = myStatus();
@@ -1092,7 +1109,7 @@ function openAccountModal() {
       ${isCommittee() && !IS_DEMO && !guest && status !== 'claiming' ? '<button type="button" class="btn btn-outline" id="acNotMe">🔄 ไม่ใช่ชื่อฉัน เลือกใหม่</button>' : ''}
       ${own ? '<button type="button" class="btn btn-primary" id="acEdit">✏️ แก้ข้อมูลและรูปของฉัน</button>' : ''}
       ${!guest && own && newsContext().trusted ? '<button type="button" class="btn btn-outline" id="acAvatar">🎭 เลือกการ์ตูนแทนตัวฉัน</button><button type="button" class="btn btn-outline" id="acBirthday">🎂 วันเกิดของฉัน</button>' : ''}
-      ${status === 'confirmed' ? `<button type="button" class="btn btn-outline" id="acPosts">📝 โพสต์ของฉัน (${posts.length})</button>` : ''}
+      ${own ? accountShortcuts(status === 'confirmed', posts) : ''}
       ${IS_DEMO || isCommittee() ? '' : '<button type="button" class="btn btn-navy" id="acCommittee">👑 ใส่รหัสกรรมการหรือตัวแทนห้อง</button>'}
       ${guest ? '' : `<details style="padding:10px 12px;border-radius:12px;background:var(--cream);">
         <summary style="cursor:pointer;font-weight:700;">📱 เปลี่ยนมือถือ ต้องทำอย่างไร</summary>
@@ -1121,6 +1138,25 @@ function openAccountModal() {
   on('acAvatar', openAvatarModal);
   on('acBirthday', () => openMyBirthday(newsContext));
   on('acPosts', openMyPostsModal);
+  const go = (id, open) =>
+    on(id, () => {
+      closeModal();
+      open();
+    });
+  go('acWish', () => {
+    setTab('home');
+    openWall(newsContext, () => {});
+  });
+  go('acRsvp', () => {
+    registerSubTab = 'rsvp';
+    setTab('register');
+  });
+  go('acShop', goShops);
+  go('acPhotos', () => newsContext().go('stories', { stories: 'photos' }));
+  go('acPolls', () => {
+    pollsSubTab = 'polls';
+    setTab('polls');
+  });
   on('acCommittee', () => {
     closeModal();
     openGate('committee');
