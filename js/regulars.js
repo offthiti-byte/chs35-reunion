@@ -15,6 +15,12 @@ let data = IS_DEMO
   : null; // { top: [{ id, n }], mine, staff, hidden } อยู่ในหน่วยความจำเท่านั้น
 let askedAt = 0;
 
+/** รับคำตอบจากเซิร์ฟเวอร์ แล้วบอกจำนวนครั้งของเจ้าของเครื่องให้ป้ายรางวัล (js/badges.js) */
+function accept(out) {
+  data = out;
+  document.dispatchEvent(new CustomEvent('chs35:visits', { detail: { mine: data.mine, staff: data.staff, hidden: data.hidden } }));
+}
+
 function mineHtml() {
   if (data.staff) return '';
   const button = (act, label) => `<button type="button" class="btn btn-outline btn-sm" data-regular="${act}" style="flex:0 0 auto;min-height:44px;">${label}</button>`;
@@ -68,7 +74,7 @@ function wire(makeCtx) {
       b.disabled = true;
       const act = b.dataset.regular;
       try {
-        data = await callServer('chs35_visit', { p_act: act });
+        accept(await callServer('chs35_visit', { p_act: act }));
         redraw(makeCtx);
         makeCtx().toast(act === 'hide' ? 'เอาชื่อของคุณออกจากอันดับแล้วค่ะ' : 'กลับมาร่วมขึ้นอันดับแล้วค่ะ');
       } catch {
@@ -86,7 +92,7 @@ export function bindRegulars(makeCtx) {
   askedAt = Date.now();
   callServer('chs35_visit', {}).then(
     (out) => {
-      data = out;
+      accept(out);
       redraw(makeCtx);
     },
     () => (askedAt = Date.now() - GAP + 5 * 60000) // เซิร์ฟเวอร์ยังไม่พร้อม: ไม่แสดงอะไรเลย ลองใหม่ได้ใน 5 นาที
