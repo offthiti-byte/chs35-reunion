@@ -98,6 +98,12 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 // Core Helpers
 // ============================================================================
 
+// ขนาดรูปเพื่อนกำหนดไว้ในหน้าเลย เครื่องที่ยังค้าง styles.css เก่ารูปจะได้ไม่ขยายล้นจอ
+const WHOLE_PHOTO_STYLE = 'width:100%;height:100%;object-fit:contain;';
+function memberThumbStyle(width, height) {
+  return `width:${width}px;height:${height}px;box-sizing:border-box;flex-shrink:0;overflow:hidden;`;
+}
+
 function esc(str) {
   return String(str ?? '')
     .replace(/&/g, '&amp;')
@@ -1224,8 +1230,8 @@ function renderHome() {
           <article class="card card-warm" style="scroll-snap-align:start;flex:0 0 290px;margin:0;display:flex;flex-direction:column;justify-content:space-between;border-top:4px solid var(--coral);">
             <div>
               <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
-                <div class="member-thumb member-thumb-feeling" style="background:${p.photoNowUrl ? '#EAF0FB' : p.avatarTone || '#123370'};">
-                  ${p.photoNowUrl ? `<img src="${p.photoNowUrl}" alt="${esc(p.nickname)}" />` : esc((p.nickname || '?').slice(0, 2))}
+                <div class="member-thumb member-thumb-feeling" style="${memberThumbStyle(66, 88)}background:${p.photoNowUrl ? '#EAF0FB' : p.avatarTone || '#123370'};">
+                  ${p.photoNowUrl ? `<img src="${p.photoNowUrl}" alt="${esc(p.nickname)}" style="${WHOLE_PHOTO_STYLE}" />` : esc((p.nickname || '?').slice(0, 2))}
                 </div>
                 <div>
                   <strong style="color:var(--navy);font-family:var(--font-display);font-size:1rem;">“${esc(p.nickname)}”</strong>
@@ -1930,10 +1936,10 @@ function renderYearbook() {
               .map(
                 (m) => `
               <button type="button" class="story-ring-item" data-zoom-member="${m.id}" title="ดูภาพของ ${esc(m.nickname)}">
-                <div class="member-thumb member-thumb-strip" style="background:${m.photoNowUrl ? '#EAF0FB' : m.avatarTone || '#123370'};">
+                <div class="member-thumb member-thumb-strip" style="${memberThumbStyle(96, 128)}background:${m.photoNowUrl ? '#EAF0FB' : m.avatarTone || '#123370'};">
                   ${
                     m.photoNowUrl
-                      ? `<img src="${m.photoNowUrl}" alt="${esc(m.nickname)}" />`
+                      ? `<img src="${m.photoNowUrl}" alt="${esc(m.nickname)}" style="${WHOLE_PHOTO_STYLE}" />`
                       : `<span>${esc((m.nickname || '?').slice(0, 2))}</span>`
                   }
                 </div>
@@ -2179,7 +2185,7 @@ function bindYearbookEvents() {
             <div style="font-size:0.82rem;font-weight:700;color:var(--navy);margin-bottom:8px;">📸 ภาพปัจจุบัน</div>
             ${
               m.photoNowUrl
-                ? `<img src="${m.photoNowUrl}" alt="${esc(m.nickname)}" class="member-photo-full" />`
+                ? `<img src="${m.photoNowUrl}" alt="${esc(m.nickname)}" class="member-photo-full" style="display:block;max-width:100%;max-height:60vh;margin:0 auto;" />`
                 : `<div class="yb-avatar-circle" style="background:${m.avatarTone || '#123370'};margin:24px auto;width:96px;height:96px;font-size:2rem;">${esc((m.nickname || '?').slice(0, 2))}</div><div style="font-size:0.82rem;color:var(--ink-muted);">ยังไม่ได้อัปโหลดภาพปัจจุบัน</div>`
             }
           </div>
@@ -2187,7 +2193,7 @@ function bindYearbookEvents() {
             <div style="font-size:0.82rem;font-weight:700;color:var(--coral);margin-bottom:8px;">🎞️ ภาพวันวาน ม.6 ปี 2535</div>
             ${
               m.photoThenUrl
-                ? `<img src="${m.photoThenUrl}" alt="${esc(m.nickname)} 2535" class="member-photo-full" />`
+                ? `<img src="${m.photoThenUrl}" alt="${esc(m.nickname)} 2535" class="member-photo-full" style="display:block;max-width:100%;max-height:60vh;margin:0 auto;" />`
                 : `<div class="yb-avatar-circle" style="background:#D62828;margin:24px auto;width:96px;height:96px;font-size:1.5rem;">2535</div><div style="font-size:0.82rem;color:var(--ink-muted);">ฉายา: ${esc(m.schoolAlias || 'เพื่อนรุ่น 35')}</div>`
             }
           </div>
