@@ -1,0 +1,27 @@
+name: CHS 35 Cloud Keep-Alive & 90-Day Chat Cleanup (Free Tier)
+
+on:
+  schedule:
+    # รันทุก 3 วัน (เวลา 03:00 UTC) เพื่อป้องกัน Supabase Free Tier พักเครื่องเมื่อไม่มีคนเข้าเกิน 7 วัน
+    - cron: '0 3 */3 * *'
+  workflow_dispatch:
+
+jobs:
+  keepalive-and-prune:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase & Auto-Prune Old Chats (>90 days)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in GitHub Repo Secrets to enable keep-alive."
+            exit 0
+          fi
+          curl -fsS -X POST "$SUPABASE_URL/rest/v1/rpc/prune_old_chats" \
+            -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" \
+            -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
+            -H "Content-Type: application/json" \
+            -d '{"retention_days": 90}'
+          echo "Keep-alive & 90-day chat prune completed successfully."
