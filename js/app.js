@@ -69,6 +69,7 @@ import { initMusic, holdMusic } from './music.js';
 import { avatarOf, avatarPicker, bindAvatarPicker, realPhoto } from './avatars.js';
 import { renderPhotoCorner, bindPhotoCorner, removePhotosOf, shrinkPhoto } from './photos.js';
 import { renderLostRoom, bindLostRoom } from './lost-room.js';
+import { renderRegulars, bindRegulars } from './regulars.js';
 import { renderRoomRace, raceOf, leaderLabel } from './room-race.js';
 import { openPollEditor, askDeletePoll, openAnnouncementEditor, askDeleteAnnouncement, confirmDelete, canEditPost } from './editors.js';
 import { loadPics, picTag, hasPic, shrinkPic, savePic, picError } from './pics.js';
@@ -1647,6 +1648,7 @@ function renderHome() {
 
       <!-- แข่งรวมพล 13 ห้อง และทางลัดเข้าห้อง (js/room-race.js) -->
       ${renderRoomRace({ rows: dash.roomRows, me, esc, unlocked: (id) => canAccessRoom(state, me, id), url: `${location.origin}${location.pathname}` })}
+      ${renderRegulars(newsContext())}
 
       <!-- Swipeable Hero Carousel -->
       <div class="swipe-wrapper">
@@ -2073,6 +2075,7 @@ function bindHomeEvents() {
   bindActivities();
   bindNews(newsContext);
   bindBirthday(newsContext);
+  bindRegulars(newsContext);
   const helloBtn = document.getElementById('helloAccount');
   if (helloBtn) helloBtn.onclick = openAccountModal;
   bindLostRoomBanner();
