@@ -3,18 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#102559" />
-  <title>🎬 คลิปสาธิตวิธีใช้งานเว็บแอป ฉ.ส. 35 (3.5 นาที • เสียงผู้หญิงบรรยาย)</title>
+  <meta name="theme-color" content="#090D1F" />
+  <title>🎬 คลิปสาธิตจากเพจจริง “ฉ.ส. 35” ทีละขั้นตอน (3.5 นาที • เสียงผู้หญิงบรรยาย)</title>
   <link rel="icon" type="image/png" href="./public/images/chslogo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@500;600;700&family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #090D1F;
-      --card: #131A36;
-      --white: #FFFFFF;
-      --soft: #DCE7FF;
+      --bg: #080C1C;
+      --panel: #111834;
       --red: #E11D48;
       --purple: #7C3AED;
       --green: #10B981;
@@ -24,336 +22,510 @@
     body {
       margin: 0;
       font-family: 'Sarabun', sans-serif;
-      background: radial-gradient(circle at top right, #2D165E 0%, #0D1B45 45%, #080B18 100%);
-      color: var(--white);
+      background: radial-gradient(circle at top right, #2B145C 0%, #0D1B45 45%, #070A16 100%);
+      color: #FFFFFF;
       min-height: 100dvh;
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding: 16px;
+      padding: 12px 14px 28px;
     }
     h1, h2, h3, .display { font-family: 'Prompt', sans-serif; margin: 0; }
+    .wrap { width: 100%; max-width: 1120px; }
     .top-bar {
-      width: 100%;
-      max-width: 920px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      margin-bottom: 14px;
       flex-wrap: wrap;
+      margin-bottom: 12px;
     }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
+    .brand { display: flex; align-items: center; gap: 10px; }
     .brand img {
-      width: 44px;
-      height: 44px;
-      border-radius: 50%;
-      background: #FFF;
-      padding: 2px;
-      border: 2px solid #FFF;
-      box-shadow: 0 0 14px rgba(225, 29, 72, 0.7);
+      width: 44px; height: 44px; border-radius: 50%; background: #FFF; padding: 2px;
+      border: 2px solid #FFF; box-shadow: 0 0 14px rgba(225, 29, 72, 0.7);
     }
-    .player-shell {
-      width: 100%;
-      max-width: 920px;
-      background: rgba(19, 26, 54, 0.92);
-      border: 2px solid rgba(255, 255, 255, 0.16);
-      border-radius: 26px;
+    .btn {
+      min-height: 44px; padding: 8px 16px; border-radius: 14px;
+      border: 1.5px solid rgba(255,255,255,0.25); background: rgba(255,255,255,0.1);
+      color: #FFF; font-family: 'Prompt', sans-serif; font-weight: 600; font-size: 0.92rem;
+      cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn:hover { background: rgba(255,255,255,0.2); }
+    .btn-play {
+      background: linear-gradient(135deg, #E11D48, #9333EA); border-color: transparent;
+      box-shadow: 0 6px 20px rgba(225, 29, 72, 0.45);
+    }
+    .btn-line { background: #06C755; border-color: transparent; }
+
+    /* Cinema Demo Layout: Live Interactive Real Page + Step Guide */
+    .cinema-card {
+      background: rgba(15, 21, 48, 0.94);
+      border: 2px solid rgba(255,255,255,0.18);
+      border-radius: 24px;
       overflow: hidden;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      box-shadow: 0 24px 60px rgba(0,0,0,0.55);
     }
-    .stage {
-      position: relative;
-      min-height: 420px;
-      padding: 28px 24px 22px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      background: linear-gradient(135deg, #102559 0%, #241754 60%, #4A1238 100%);
-      overflow: hidden;
-    }
-    .stage-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      background: linear-gradient(90deg, var(--red), var(--purple));
-      color: #FFF;
-      font-family: 'Prompt', sans-serif;
-      font-weight: 700;
-      font-size: 0.92rem;
-      padding: 6px 16px;
-      border-radius: 999px;
-      width: fit-content;
-      box-shadow: 0 6px 18px rgba(225, 29, 72, 0.4);
-    }
-    .stage-grid {
+    .cinema-body {
       display: grid;
       grid-template-columns: 1fr;
-      gap: 20px;
-      align-items: center;
-      margin: 18px 0;
     }
-    @media (min-width: 720px) {
-      .stage-grid { grid-template-columns: 1.15fr 0.85fr; }
+    @media (min-width: 900px) {
+      .cinema-body { grid-template-columns: 1.35fr 0.65fr; }
     }
-    .step-list {
+
+    /* Real Live Page Viewport Frame */
+    .live-stage {
+      position: relative;
+      background: #060914;
+      padding: 12px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
-      margin-top: 14px;
+      align-items: center;
     }
-    .step-item {
-      background: rgba(255, 255, 255, 0.10);
-      border: 1px solid rgba(255, 255, 255, 0.18);
+    .live-topbar {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+    .live-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: linear-gradient(90deg, #E11D48, #7C3AED);
+      padding: 4px 12px; border-radius: 999px;
+      font-family: 'Prompt', sans-serif; font-size: 0.8rem; font-weight: 700;
+    }
+    .device-toggle {
+      display: inline-flex; gap: 6px;
+    }
+    .device-toggle button {
+      background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.25);
+      color: #FFF; border-radius: 999px; padding: 4px 10px; cursor: pointer;
+      font-family: 'Prompt', sans-serif; font-size: 0.76rem;
+    }
+    .device-toggle button.active { background: #E11D48; border-color: #FFF; font-weight: 700; }
+
+    .iframe-shell {
+      width: 100%;
+      height: 540px;
+      border-radius: 18px;
+      overflow: hidden;
+      border: 3px solid rgba(250, 204, 21, 0.75);
+      background: #FFFFFF;
+      position: relative;
+      transition: max-width 0.3s ease;
+    }
+    .iframe-shell.mobile-mode {
+      max-width: 400px;
+      border-radius: 28px;
+      border-width: 6px;
+      border-color: #1E293B;
+      box-shadow: 0 0 0 2px #FACC15;
+    }
+    iframe#liveAppFrame {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+      background: #FFF;
+    }
+    .callout-overlay {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      z-index: 10;
+      background: rgba(11, 18, 42, 0.9);
+      border: 2px solid #FACC15;
+      color: #FFF;
       border-radius: 14px;
-      padding: 11px 14px;
-      font-size: 1.04rem;
-      line-height: 1.5;
-      animation: slideUp 0.45s ease both;
+      padding: 8px 14px;
+      font-family: 'Prompt', sans-serif;
+      font-size: 0.9rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.45);
     }
-    .visual-box {
-      background: rgba(255, 255, 255, 0.96);
-      color: #123370;
-      border-radius: 20px;
+
+    /* Side Step Guide Panel */
+    .guide-panel {
       padding: 18px;
-      text-align: center;
-      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.35);
-      border: 3px solid var(--gold);
-      animation: popIn 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+      background: linear-gradient(180deg, #131B3A 0%, #0E142D 100%);
+      border-left: 1px solid rgba(255,255,255,0.12);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .step-badge {
+      display: inline-block;
+      background: rgba(250, 204, 21, 0.18);
+      color: #FDE047;
+      border: 1px solid rgba(250, 204, 21, 0.5);
+      font-family: 'Prompt', sans-serif;
+      font-weight: 700;
+      font-size: 0.82rem;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+    .bullet-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+    .bullet {
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 0.95rem;
+      line-height: 1.5;
     }
     .subtitle-bar {
-      background: rgba(6, 9, 20, 0.86);
-      border-top: 1px solid rgba(255, 255, 255, 0.16);
-      padding: 16px 22px;
-      font-size: 1.14rem;
-      line-height: 1.65;
+      background: #060914;
+      border-top: 1px solid rgba(255,255,255,0.16);
+      padding: 14px 20px;
+      font-size: 1.1rem;
+      line-height: 1.6;
       color: #FFFDF5;
       text-align: center;
-      min-height: 92px;
+      min-height: 82px;
       display: flex;
       align-items: center;
       justify-content: center;
     }
-    .progress-outer {
-      height: 8px;
-      background: rgba(255, 255, 255, 0.15);
-      width: 100%;
-    }
+    .progress-outer { height: 7px; background: rgba(255,255,255,0.14); width: 100%; }
     .progress-inner {
-      height: 100%;
+      height: 100%; width: 12.5%;
       background: linear-gradient(90deg, #38BDF8, #A855F7, #E11D48);
-      width: 12.5%;
       transition: width 0.35s ease;
     }
     .controls {
-      padding: 16px 20px;
+      padding: 14px 18px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      background: #0D132B;
-    }
-    .btn {
-      min-height: 46px;
-      padding: 8px 18px;
-      border-radius: 14px;
-      border: 1.5px solid rgba(255, 255, 255, 0.25);
-      background: rgba(255, 255, 255, 0.1);
-      color: #FFF;
-      font-family: 'Prompt', sans-serif;
-      font-weight: 600;
-      font-size: 0.95rem;
-      cursor: pointer;
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-    }
-    .btn:hover { background: rgba(255, 255, 255, 0.2); }
-    .btn-play {
-      background: linear-gradient(135deg, #E11D48, #9333EA);
-      border-color: transparent;
-      box-shadow: 0 6px 20px rgba(225, 29, 72, 0.45);
-    }
-    .btn-line {
-      background: #06C755;
-      border-color: transparent;
+      background: #0A0F24;
     }
     .chapters {
-      width: 100%;
-      max-width: 920px;
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
       gap: 8px;
-      margin-top: 14px;
+      margin-top: 12px;
     }
     .chap-btn {
-      background: rgba(255, 255, 255, 0.08);
-      border: 1.5px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255,255,255,0.08);
+      border: 1.5px solid rgba(255,255,255,0.16);
       color: #E2E8F0;
-      border-radius: 14px;
-      padding: 10px 12px;
+      border-radius: 13px;
+      padding: 9px 12px;
       text-align: left;
       cursor: pointer;
       font-family: 'Prompt', sans-serif;
-      font-size: 0.84rem;
+      font-size: 0.82rem;
     }
     .chap-btn.active {
-      background: linear-gradient(135deg, rgba(225, 29, 72, 0.85), rgba(124, 58, 237, 0.85));
+      background: linear-gradient(135deg, #E11D48, #7C3AED);
       border-color: #FFF;
       color: #FFF;
       font-weight: 700;
     }
-    @keyframes slideUp {
-      from { opacity: 0; transform: translateY(10px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-    @keyframes popIn {
-      from { opacity: 0; transform: scale(0.92); }
-      to { opacity: 1; transform: scale(1); }
-    }
   </style>
 </head>
 <body>
-  <div class="top-bar">
-    <div class="brand">
-      <img src="./public/images/chslogo.png" alt="ตรา ฉ.ส. 35" />
-      <div>
-        <h1 style="font-size:1.15rem;">🎬 คลิปสาธิตวิธีใช้งาน “ฉ.ส. 35” (3 นาทีครึ่ง)</h1>
-        <div style="font-size:0.84rem;color:#CBD5E1;">บรรยายเสียงผู้หญิงภาษาไทยทีละขั้นตอน สำหรับเพื่อนทั้ง 12 ห้อง และตัวแทนห้อง</div>
+  <div class="wrap">
+    <div class="top-bar">
+      <div class="brand">
+        <img src="./public/images/chslogo.png" alt="ตรา ฉ.ส. 35" />
+        <div>
+          <h1 style="font-size:1.12rem;">🎬 สาธิตการใช้งานจาก “เพจจริง” ฉ.ส. 35 (3.5 นาที • เสียงผู้หญิงบรรยาย)</h1>
+          <div style="font-size:0.84rem;color:#CBD5E1;">ระบบจะกดสลับหน้าจอจริงและพาชมทีละขั้นตอนอัตโนมัติ สำหรับเพื่อนทุกคนและตัวแทน 12 ห้อง</div>
+        </div>
       </div>
-    </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;">
-      <a href="./index.html" class="btn">🏠 กลับหน้าแอพ ฉ.ส. 35</a>
-      <button type="button" class="btn btn-line" id="shareGuideLineBtn">💬 ส่งคลิปนี้ลง LINE 12 ห้อง</button>
-    </div>
-  </div>
-
-  <div class="player-shell">
-    <div class="stage" id="stageArea"></div>
-    <div class="progress-outer"><div class="progress-inner" id="progressBar"></div></div>
-    <div class="subtitle-bar" id="subtitleBar">กดปุ่ม “▶ เริ่มเล่นคลิปพร้อมเสียงผู้หญิงบรรยาย” ด้านล่างเพื่อรับชมทีละขั้นตอนครับ</div>
-    <div class="controls">
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button type="button" class="btn btn-play" id="playPauseBtn">▶ เริ่มเล่นคลิป (เสียงผู้หญิงบรรยาย)</button>
-        <button type="button" class="btn" id="prevBtn">⏮ ก่อนหน้า</button>
-        <button type="button" class="btn" id="nextBtn">⏭ ถัดไป</button>
-      </div>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-        <span id="timeBadge" style="font-family:'Prompt',sans-serif;font-size:0.9rem;color:#FDE047;">ตอนที่ 1 / 8 • ~3:20 นาที</span>
-        <select id="voiceRateSel" class="btn" style="padding:6px 10px;min-height:42px;background:#1A244D;">
-          <option value="0.92">🐢 พูดช้าฟังชัด</option>
-          <option value="1.0" selected>👩 ความเร็วปกติ</option>
-          <option value="1.12">⚡ พูดกระชับ</option>
-        </select>
+        <a href="./index.html" class="btn">🏠 เปิดใช้งานแอพจริงเต็มจอ</a>
+        <button type="button" class="btn btn-line" id="shareGuideLineBtn">💬 ส่งคลิปสาธิตนี้ลง LINE</button>
       </div>
     </div>
-  </div>
 
-  <div class="chapters" id="chaptersGrid"></div>
+    <div class="cinema-card">
+      <div class="cinema-body">
+        <!-- LEFT: ACTUAL LIVE CHS 35 PAGE BEING DEMONSTRATED AUTOMATICALLY -->
+        <div class="live-stage">
+          <div class="live-topbar">
+            <span class="live-pill">🔴 กำลังสาธิตบนเพจจริง ฉ.ส. 35</span>
+            <div class="device-toggle">
+              <button type="button" id="viewMobileBtn" class="active">📱 มุมมองมือถือ</button>
+              <button type="button" id="viewDesktopBtn">💻 มุมมองคอม</button>
+            </div>
+          </div>
+          <div class="iframe-shell mobile-mode" id="iframeShell">
+            <div class="callout-overlay" id="calloutBanner">
+              <span id="calloutText">👆 ขั้นตอนที่ 1: หน้าแรก ฉ.ส. 35 &amp; ปุ่มขยายตัวอักษร</span>
+              <span id="calloutStepNum" style="color:#FDE047;">1/8</span>
+            </div>
+            <iframe id="liveAppFrame" src="./index.html" title="หน้าเพจจริง ฉ.ส. 35"></iframe>
+          </div>
+        </div>
+
+        <!-- RIGHT: STEP SUMMARY & KEY POINTS -->
+        <div class="guide-panel">
+          <div>
+            <span class="step-badge" id="stepBadge">ขั้นตอนที่ 1/8 • 0:25 นาที</span>
+            <h2 id="stepTitle" style="font-size:1.32rem;line-height:1.35;">ยินดีต้อนรับสู่หน้าแรก ฉ.ส. 35</h2>
+            <div class="bullet-list" id="stepBullets"></div>
+          </div>
+          <div style="background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.4);border-radius:14px;padding:12px;font-size:0.86rem;color:#D1FAE5;">
+            💡 <strong>ลองกดเล่นบนหน้าจอซ้ายมือได้จริงเลย!</strong> หน้าจอด้านซ้ายคือเพจจริง ฉ.ส. 35 สามารถเลื่อนดูหรือกดตามเสียงบรรยายได้ทันทีค่ะ
+          </div>
+        </div>
+      </div>
+
+      <div class="progress-outer"><div class="progress-inner" id="progressBar"></div></div>
+      <div class="subtitle-bar" id="subtitleBar">กดปุ่ม “▶ เริ่มเล่นสาธิตจากเพจจริง (เสียงผู้หญิงบรรยาย)” ด้านล่าง เพื่อให้ระบบกดพาชมทีละขั้นตอนอัตโนมัติค่ะ</div>
+
+      <div class="controls">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-play" id="playPauseBtn">▶ เริ่มเล่นสาธิตจากเพจจริง (เสียงผู้หญิง)</button>
+          <button type="button" class="btn" id="prevBtn">⏮ ย้อนขั้นตอน</button>
+          <button type="button" class="btn" id="nextBtn">⏭ ขั้นตอนถัดไป</button>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <span id="timeBadge" style="font-family:'Prompt',sans-serif;font-size:0.88rem;color:#FDE047;">ขั้นตอน 1 / 8 • รวม ~3:30 นาที</span>
+          <select id="voiceRateSel" class="btn" style="padding:6px 10px;min-height:42px;background:#1A244D;">
+            <option value="0.92">🐢 พูดช้าฟังชัด</option>
+            <option value="1.0" selected>👩 ความเร็วปกติ</option>
+            <option value="1.12">⚡ พูดกระชับ</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="chapters" id="chaptersGrid"></div>
+  </div>
 
   <script>
+    const iframe = document.getElementById('liveAppFrame');
+    let frameReady = false;
+
+    function injectHighlightStyle(doc) {
+      if (!doc || doc.getElementById('demoSpotStyle')) return;
+      const st = doc.createElement('style');
+      st.id = 'demoSpotStyle';
+      st.textContent = `
+        .demo-spotlight {
+          outline: 4px solid #FACC15 !important;
+          box-shadow: 0 0 0 8px rgba(225, 29, 72, 0.55), 0 0 28px rgba(250, 204, 21, 0.9) !important;
+          border-radius: 16px !important;
+          transition: all 0.3s ease !important;
+        }
+      `;
+      doc.head.appendChild(st);
+    }
+
+    function clearSpotlights(doc) {
+      if (!doc) return;
+      doc.querySelectorAll('.demo-spotlight').forEach((el) => el.classList.remove('demo-spotlight'));
+    }
+
+    function closeAnyModal(doc) {
+      const bd = doc?.getElementById('modalBackdrop');
+      if (bd) bd.click();
+    }
+
+    function focusEl(doc, selector, scrollBlock = 'center') {
+      if (!doc) return null;
+      const el = doc.querySelector(selector);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: scrollBlock });
+        el.classList.add('demo-spotlight');
+      }
+      return el;
+    }
+
+    function clickTab(doc, tabName) {
+      const btn = doc?.querySelector(`[data-tab="${tabName}"]`);
+      if (btn) btn.click();
+    }
+
     const SCENES = [
       {
-        part: 'ตอนที่ 1/8 • เริ่มต้นใช้งาน',
+        part: 'ขั้นตอนที่ 1/8 • เริ่มต้นใช้งาน',
         duration: '0:25',
-        title: 'ยินดีต้อนรับสู่บ้านกลาง “ฉ.ส. 35”',
+        callout: '👆 ดูหัวเว็บ: ปุ่ม 🎨 สีเพจ, ก+/ก- และวันนับถอยหลัง 13 มี.ค. 2570',
+        title: 'เปิดหน้าแรก ฉ.ส. 35 ปรับตัวหนังสือและเปลี่ยนสีเพจ',
         points: [
-          'เปิดจากลิงก์ใน LINE หรือ Facebook ได้ทันที ไม่ต้องโหลดแอพ ไม่เปลืองพื้นที่มือถือ',
-          'ปรับตัวอักษรใหญ่ขึ้นได้ทันทีที่ปุ่ม “ก+ / ก-” มุมขวาบน อ่านสบายตาสุดๆ',
-          'เปลี่ยนสีเพจได้ 4 สไตล์ที่ปุ่ม “🎨 สีเพจ” ทั้งโทนน้ำเงิน-แดง และโหมดมืดม่วง-ดำหรูหรา'
+          'เปิดจากลิงก์ใน LINE/FB ได้ทันที ไม่ต้องโหลดแอพ ไม่เปลืองพื้นที่มือถือ',
+          'แตะปุ่ม “ก+ / ก-” มุมขวาบนเพื่อขยายตัวหนังสือให้ใหญ่สบายตา',
+          'แตะปุ่ม “🎨 สีเพจ” เลือกธีมสีได้ 4 สไตล์ พร้อมดูนับถอยหลังวันเสาร์ที่ 13 มีนาคม 2570'
         ],
-        visualHtml: `<img src="./public/images/chslogo.png" style="width:92px;height:92px;margin:0 auto 10px;border-radius:50%;" /><h3 style="margin-bottom:6px;">ฉ.ส. 35 รุ่นปี 2535</h3><p style="margin:0;font-size:0.95rem;">นัดเลี้ยงรุ่น <strong>เสาร์ที่ 13 มีนาคม 2570</strong><br/>ปุ่มใหญ่ อ่านง่าย ปรับตัวอักษรได้ 3 ระดับ!</p>`,
-        narration: 'สวัสดีค่ะเพื่อนๆ เฉลิมขวัญสตรี รุ่นปี 2535 ทั้ง 12 ห้อง ยินดีต้อนรับสู่เว็บแอป ฉ.ส. 35 บ้านกลางของพวกเราค่ะ แอปนี้เปิดจากลิงก์ในไลน์ได้ทันที ไม่ต้องดาวน์โหลดให้เปลืองพื้นที่มือถือเลยนะคะ มุมขวาบนมีปุ่ม กอ บวก กอ ลบ ไว้ขยายตัวหนังสือให้ใหญ่สบายตา และปุ่มเปลี่ยนสีเพจได้ถึง 4 สไตล์ด้วยค่ะ'
+        narration: 'สวัสดีค่ะเพื่อนๆ เฉลิมขวัญสตรี รุ่นปี 2535 ทั้ง 12 ห้อง นี่คือหน้าเพจจริงของเว็บแอป ฉ.ส. 35 ค่ะ เปิดจากลิงก์ในไลน์ได้เลยไม่ต้องโหลดให้เปลืองพื้นที่ ด้านบนมีปุ่มเปลี่ยนสีเพจ ปุ่ม กอ บวก ขยายตัวอักษรให้ใหญ่อ่านง่าย และมีวันนับถอยหลังงานเลี้ยงรุ่น เสาร์ที่ 13 มีนาคม 2570 ค่ะ',
+        demoAction: (doc) => {
+          closeAnyModal(doc);
+          clickTab(doc, 'home');
+          setTimeout(() => {
+            doc.defaultView.scrollTo({ top: 0, behavior: 'smooth' });
+            focusEl(doc, '.app-header', 'start');
+            focusEl(doc, '#countdownGrid', 'center');
+          }, 260);
+        }
       },
       {
-        part: 'ตอนที่ 2/8 • ลงทะเบียนเข้ากลุ่ม',
+        part: 'ขั้นตอนที่ 2/8 • ลงทะเบียนสมาชิกใหม่',
         duration: '0:28',
-        title: 'ลงทะเบียนสมาชิกใหม่ & ปุ่ม “จำห้องไม่ได้”',
+        callout: '👆 ระบบกำลังเปิดฟอร์ม “👋 ลงทะเบียนสมาชิกใหม่” บนเพจจริงให้ดู!',
+        title: 'ลงทะเบียนใส่ชื่อเล่น อัปโหลดรูป & ปุ่ม “จำห้องไม่ได้”',
         points: [
-          'กดปุ่มสีแดง “👋 ลงทะเบียนสมาชิกใหม่” บนหน้าแรก',
-          'กรอกชื่อเล่น, ชื่อ-สกุลเดิมสมัย ม.6, เบอร์โทร, LINE ID, อีเมล และจังหวัดที่อยู่',
-          'อัปโหลดรูปตัวเอง (ระบบย่อรูปอัตโนมัติ) และถ้าจำห้องไม่ได้ กดปุ่ม “🤔 จำห้องตัวเองไม่ได้” ได้เลย!'
+          'แตะปุ่ม “👋 ลงทะเบียนสมาชิกใหม่” บนหน้าแรก',
+          'กรอกชื่อเล่น, ชื่อ-สกุลเดิม, อัปโหลดรูปตัวเอง, เบอร์โทร, LINE, อีเมล และเลือกจังหวัด 6 ภูมิภาค',
+          'หากจำห้องไม่ได้ แตะปุ่มสีแดง “🤔 จำห้องตัวเองไม่ได้” เพื่อนและประธานรุ่นจะช่วยจัดเข้าห้องให้ค่ะ'
         ],
-        visualHtml: `<div style="font-size:3rem;margin-bottom:6px;">👋📸</div><h3>ลงทะเบียนใน 1 นาที</h3><p style="margin:6px 0 0;font-size:0.94rem;">ใส่ชื่อเล่น + รูปปัจจุบัน + รูปปี 2535<br/><span style="color:#E11D48;font-weight:700;">จำห้องไม่ได้? กดปุ่มให้เพื่อนช่วยดูห้องให้ได้!</span></p>`,
-        narration: 'ขั้นตอนแรกสำหรับเพื่อนที่เพิ่งเข้ามา ให้กดปุ่ม ลงทะเบียนสมาชิกใหม่ บนหน้าแรกค่ะ กรอกชื่อเล่น ชื่อสกุลเดิมสมัย ม.6 อัปโหลดรูปถ่ายปัจจุบัน เบอร์โทร ไลน์ อีเมล และเลือกจังหวัดที่อยู่ปัจจุบันได้เลย หากเพื่อนคนไหนจำไม่ได้ว่าอยู่ห้อง 6 ทับอะไร ไม่ต้องกังวลนะคะ มีปุ่ม จำห้องตัวเองไม่ได้ เดี๋ยวประธานรุ่นและเพื่อนๆ จะช่วยย้ายเข้าห้องให้ค่ะ'
+        narration: 'ขั้นตอนที่สอง สำหรับเพื่อนที่เข้ามาครั้งแรก ให้กดปุ่ม ลงทะเบียนสมาชิกใหม่ แบบที่หน้าจอกำลังเปิดอยู่นี้เลยค่ะ กรอกชื่อเล่น ชื่อสกุลเดิม อัปโหลดรูปตัวเอง เบอร์โทร ไลน์ อีเมล และเลือกจังหวัดที่อยู่ ถ้าใครจำห้อง ม.6 ไม่ได้ ก็กดปุ่มสีแดง จำห้องตัวเองไม่ได้ เดี๋ยวเพื่อนๆ จะช่วยย้ายเข้าห้องให้ค่ะ',
+        demoAction: (doc) => {
+          closeAnyModal(doc);
+          clickTab(doc, 'home');
+          setTimeout(() => {
+            const btn = doc.getElementById('homeOnboardBtn');
+            if (btn) btn.click();
+            setTimeout(() => {
+              const forgot = doc.getElementById('obForgotRoomBtn');
+              if (forgot) {
+                forgot.classList.add('demo-spotlight');
+                forgot.click();
+              }
+            }, 900);
+          }, 300);
+        }
       },
       {
-        part: 'ตอนที่ 3/8 • 12 ห้อง & หนังสือรุ่น',
+        part: 'ขั้นตอนที่ 3/8 • 12 ห้อง & อัดเสียงคุยกัน',
         duration: '0:30',
-        title: 'เข้าห้อง ม.6.1–6.12 ดูรูปเพื่อน & อัดเสียงคุยกัน',
+        callout: '👆 แดชบอร์ดการ์ตูน 12 ห้อง + แกลเลอรีรูปเพื่อน + ปุ่ม 🎙️ อัดเสียงส่งห้อง',
+        title: 'เข้าห้อง ม.6.1–6.12 ดูรูปเพื่อน พลิกภาพ 2535 & อัดเสียงคุย',
         points: [
-          'แตะการ์ตูนนักเรียนสาวห้องของตัวเอง (6/1 ถึง 6/12) เพื่อเข้าห้องเรียน',
-          'ดูรูปเพื่อนทั้งห้อง, แตะการ์ดพลิกดู “ภาพวันนี้ ↔ วันวาน 2535” และเขียนเฟรนด์ชิป',
-          'คุยกันใน “แชทรวมประจำห้อง” พร้อมปุ่ม “🎙️ อัดเสียงส่งห้อง” (พูดทักทายได้ 30 วิ) — ห้องอื่นเข้าห้องเราไม่ได้ต้องขออนุญาตแอดมิน แต่คุยข้ามห้องได้ใน “แชทรวมทั้งรุ่น”!'
+          'แตะแท็บ “📖 12 ห้อง” เลือกห้องของตัวเองเพื่อดูแกลเลอรีรูปเพื่อนทั้งห้อง',
+          'แตะที่รูปบนการ์ดหนังสือรุ่นเพื่อพลิกดู “ภาพปัจจุบัน ↔ ภาพสมัย ม.6 ปี 2535”',
+          'คุยกันใน “💬 แชทรวมประจำห้อง” พร้อมปุ่ม “🎙️ อัดเสียงส่งห้อง” (ห้องอื่นเข้าไม่ได้ต้องขออนุญาตแอดมิน แต่คุยข้ามห้องได้ในแชทรวมทั้งรุ่น!)'
         ],
-        visualHtml: `<div style="font-size:2.8rem;margin-bottom:6px;">👧📖🎙️</div><h3>ห้องส่วนตัว 12 ห้อง</h3><p style="margin:6px 0 0;font-size:0.94rem;">แตะดูภาพเพื่อน + พลิกดูปี 2535<br/><strong>กดไมค์อัดเสียงทักทายเพื่อนในห้องได้เลย!</strong></p>`,
-        narration: 'เมื่อเข้าเมนู 12 ห้อง เพื่อนๆ จะเห็นการ์ตูนนักเรียนสาวน่ารักทั้ง 12 ห้องค่ะ แตะเข้าห้องตัวเองเพื่อดูรูปเพื่อน พลิกการ์ดดูภาพวันวานปี 2535 และคุยกันในแชทรวมของห้องได้ ถ้าขี้เกียจพิมพ์ก็กดปุ่ม อัดเสียงส่งห้อง ส่งเสียงทักทายเพื่อนได้ทันที เพื่อความเป็นส่วนตัว ห้องอื่นจะเข้าดูห้องเราไม่ได้นะคะ เว้นแต่ประธานรุ่นอนุญาต แต่ทุกคนคุยข้ามห้องกันได้อย่างสนุกสนานในเมนู แชทรวม 12 ห้อง ค่ะ'
+        narration: 'ขั้นตอนที่สาม เข้าเมนู 12 ห้อง ค่ะ เพื่อนๆ จะเห็นแกลเลอรีรูปเพื่อนในห้อง กดซูมดูรูปใหญ่หรือแตะพลิกการ์ดดูภาพวันวานปี 2535 ได้ และคุยกันในแชทรวมของห้อง หรือกดปุ่ม อัดเสียงส่งห้อง ส่งเสียงทักทายเพื่อนได้เลยค่ะ โดยแต่ละห้องจะล็อกความเป็นส่วนตัวไม่ให้ห้องอื่นเข้าโดยไม่ได้รับอนุญาต แต่ทุกคนคุยข้ามห้องกันได้ใน แชทรวม 12 ห้อง ค่ะ',
+        demoAction: (doc) => {
+          closeAnyModal(doc);
+          clickTab(doc, 'yearbook');
+          setTimeout(() => {
+            focusEl(doc, '#roomVoiceRecBtn', 'center');
+            setTimeout(() => {
+              const flip = doc.querySelector('[data-flip-card]');
+              if (flip) flip.click();
+            }, 1400);
+          }, 350);
+        }
       },
       {
-        part: 'ตอนที่ 4/8 • โหวตร้าน & เวลาจัดงาน',
+        part: 'ขั้นตอนที่ 4/8 • โหวตเห็นภาพ-วิดีโอ',
         duration: '0:25',
-        title: 'โหวตเวลา-สถานที่ พร้อมดูรูปและวิดีโอรีวิว',
+        callout: '👆 เมนู “🗳️ โหวต” — ดูรูปร้าน คำบรรยาย วิดีโอรีวิว & เวลาปิดโหวต',
+        title: 'โหวตเวลาและร้านเลี้ยงรุ่น (เสาร์ 13 มี.ค. 2570)',
         points: [
-          'เข้าเมนู “🗳️ โหวต” เพื่อช่วยกันเลือกเวลาและสถานที่สำหรับวันเสาร์ที่ 13 มีนาคม 2570',
-          'ทุกตัวเลือกมีรูปภาพ คำบรรยายว่าดีอย่างไร และปุ่มดูวิดีโอรีวิวให้เห็นภาพจริง',
-          'เพื่อนสามารถกด “💡 เสนอตัวเลือกเพิ่ม” แนบรูปร้านที่แนะนำเข้าโหวตได้ก่อนถึงเวลาปิดโหวตอัตโนมัติ'
+          'แตะเมนู “🗳️ โหวต” เพื่อโหวตเวลาเริ่มงานและร้านอาหารจัดเลี้ยงรุ่น',
+          'ทุกตัวเลือกมีรูปภาพสถานที่ คำบรรยายว่าดีอย่างไร และปุ่มดูวิดีโอรีวิว',
+          'แตะปุ่ม “💡 เสนอตัวเลือกเพิ่ม” แนบรูปร้านที่อยากแนะนำให้เพื่อนโหวตก่อนปิดโหวตได้!'
         ],
-        visualHtml: `<div style="font-size:3rem;margin-bottom:6px;">🗳️🎬</div><h3>โหวตเห็นภาพจริง</h3><p style="margin:6px 0 0;font-size:0.94rem;">ดูรูปร้าน + คำบรรยาย + วิดีโอรีวิว<br/>แสดงวัน-เวลาปิดโหวตชัดเจนโปร่งใส</p>`,
-        narration: 'ต่อมาคือเมนู โหวต ค่ะ เพื่อนๆ สามารถเข้ามาช่วยกันโหวตเวลาและร้านอาหารสำหรับวันเลี้ยงรุ่น เสาร์ที่ 13 มีนาคม 2570 โดยทุกตัวเลือกจะมีรูปภาพ คำบรรยายจุดเด่น และลิงก์วิดีโอให้ดูประกอบการตัดสินใจ ถ้าใครมีร้านเด็ดแนะนำก็กดปุ่ม เสนอตัวเลือกเพิ่ม แนบรูปร้านเข้ามาให้เพื่อนโหวตก่อนเวลาปิดโหวตได้เลยค่ะ'
+        narration: 'ขั้นตอนที่สี่ เมนู โหวต ค่ะ หน้าจอกำลังแสดงโพลโหวตสถานที่และเวลาสำหรับวันเสาร์ที่ 13 มีนาคม 2570 เพื่อนๆ กดดูรูปร้าน อ่านจุดเด่น และเปิดวิดีโอรีวิวประกอบได้ก่อนแตะโหวต หากมีร้านแนะนำเพิ่มเติมก็กดปุ่ม เสนอตัวเลือกเพิ่ม แนบรูปเข้ามาให้เพื่อนช่วยกันโหวตได้เลยค่ะ',
+        demoAction: (doc) => {
+          closeAnyModal(doc);
+          clickTab(doc, 'polls');
+          setTimeout(() => {
+            focusEl(doc, '.poll-option', 'center');
+          }, 300);
+        }
       },
       {
-        part: 'ตอนที่ 5/8 • ลงทะเบียน โอนเงิน & บัตรเข้างาน',
+        part: 'ขั้นตอนที่ 5/8 • ลงทะเบียน โอนเงิน & E-Ticket',
         duration: '0:28',
-        title: 'ลงทะเบียนงานเลี้ยงรุ่น โอน PromptPay & รับ E-Ticket',
+        callout: '👆 ตรวจชื่อเล่น → สแกน PromptPay QR / เลขบัญชี → แนบสลิป → เซฟ E-Ticket',
+        title: 'ลงทะเบียนงานเลี้ยงรุ่น โอนล่วงหน้า & รับบัตรเข้างาน',
         points: [
-          'เข้าเมนู “🎟️ ลงทะเบียน & เที่ยว” ตรวจชื่อเล่น เลือกจำนวนผู้ติดตาม และอาหารพิเศษ',
-          'สแกน PromptPay QR ระบุยอดอัตโนมัติ หรือคัดลอกเลขบัญชีธนาคารกลางไปโอน แล้วแนบสลิป',
-          'กด “📥 บันทึกบัตร E-Ticket” ส่งอวดลงกลุ่ม LINE ห้อง และกด “📅 เพิ่มลงปฏิทินมือถือ” ให้เด้งเตือนอัตโนมัติ!'
+          'แตะเมนู “🎟️ ลงทะเบียน & เที่ยว” ตรวจชื่อเล่น เลือกสถานะและผู้ติดตาม',
+          'สแกน PromptPay QR ระบุยอดอัตโนมัติ หรือกดคัดลอกชื่อธนาคาร-เลขบัญชีกลาง แล้วแนบสลิป',
+          'กด “📥 บันทึกบัตร E-Ticket” ส่งอวดใน LINE ห้อง และกด “📅 เพิ่มลงปฏิทิน” ให้เตือนอัตโนมัติ'
         ],
-        visualHtml: `<div style="font-size:3rem;margin-bottom:6px;">🎟️💳📅</div><h3>ครบจบในหน้าเดียว</h3><p style="margin:6px 0 0;font-size:0.94rem;">PromptPay QR + แนบสลิป + บัตร E-Ticket<br/>เพิ่มลงปฏิทินเตือนล่วงหน้า 7 วัน & 1 วัน</p>`,
-        narration: 'เมื่อพร้อมมาร่วมงาน เข้าเมนู ลงทะเบียนและโอนเงิน ค่ะ ตรวจชื่อเล่นสำหรับป้ายหน้างาน ระบุจำนวนผู้ติดตาม ระบบจะคำนวณยอดและสร้างคิวอาร์โค้ดพร้อมเพย์ รวมถึงแสดงชื่อธนาคารและเลขบัญชีกลางให้ทันที โอนเสร็จกดแนบสลิป แล้วเซฟบัตร อีทิกเก็ต ไปอวดเพื่อนในกลุ่มไลน์ พร้อมกดเพิ่มลงปฏิทินมือถือเพื่อให้เตือนอัตโนมัติไม่ลืมนัดค่ะ'
+        narration: 'ขั้นตอนที่ห้า เมนู ลงทะเบียนและโอนเงิน ค่ะ ตรวจชื่อเล่นสำหรับป้ายหน้างาน เลือกจำนวนผู้ติดตาม ระบบจะคำนวณยอดและแสดงคิวอาร์พร้อมเพย์พร้อมชื่อธนาคารและเลขบัญชีกลางให้ทันที โอนเสร็จกดแนบสลิป แล้วเซฟบัตร อีทิกเก็ต ไปอวดเพื่อนในไลน์ และกดเพิ่มลงปฏิทินมือถือเพื่อรับแจ้งเตือนอัตโนมัติค่ะ',
+        demoAction: (doc) => {
+          closeAnyModal(doc);
+          clickTab(doc, 'register');
+          setTimeout(() => {
+            const rsvpTab = doc.getElementById('subRsvpBtn');
+            if (rsvpTab) rsvpTab.click();
+            setTimeout(() => focusEl(doc, '.qr-frame', 'center'), 300);
+          }, 300);
+        }
       },
       {
-        part: 'ตอนที่ 6/8 • เที่ยววัยเก๋า บุญอาสา & มุมหมอ',
+        part: 'ขั้นตอนที่ 6/8 • บุญอาสา เที่ยววัยเก๋า & มุมหมอ',
         duration: '0:26',
-        title: 'ผูกพันตลอดไป: เที่ยวหลังเกษียณ งานบุญ & เพื่อนหมอ',
+        callout: '👆 แท็บ “✈️ เที่ยววัยเก๋า • 🙏 งานบุญ/อาสา” & มุมถาม-ตอบเพื่อนหมอ',
+        title: 'ระดมพลงานบุญ-อาสา, ชมรมเที่ยวหลังเกษียณ & เพื่อนหมอ',
         points: [
-          'เขียนความรู้สึกและกำลังใจลง “💝 แดชบอร์ดความสุข” บนหน้าแรกให้ทั้งรุ่นกดหัวใจ',
-          'ร่วมลงชื่อ “✈️ ชมรมเที่ยววัยเก๋า”, “🙏 ระดมพลงานบุญ-งานอาสา” และดูพิกัดเพื่อน 6 ภูมิภาค',
-          'แวะ “🩺 มุมถาม-ตอบสุขภาพวัยเก๋า” ปรึกษาเพื่อนหมอ พยาบาล และเภสัชกรในรุ่นได้สนุกๆ ตลอดปี!'
+          'แตะแท็บย่อย “✈️ เที่ยววัยเก๋า • 🙏 งานบุญ/อาสา” เพื่อร่วมลงชื่อทำบุญ-อาสา และทริปเที่ยววัยเก๋า',
+          'ดูพิกัดเพื่อนแยก 6 ภูมิภาค (สำหรับวางแผนเลี้ยงรุ่นสัญจรหรือแวะเยี่ยมเพื่อนต่างจังหวัด)',
+          'แวะเมนู “💬 แชทรวม → 🩺 ถาม-ตอบสุขภาพวัยเก๋า” ปรึกษาเพื่อนหมอ พยาบาล และเภสัชกรได้ตลอดปี'
         ],
-        visualHtml: `<img src="./public/images/happy-genx-animated.svg" style="width:100%;border-radius:12px;margin-bottom:8px;" /><h3>บ้าน ฉ.ส. 35 ตลอดไป</h3>`,
-        narration: 'นอกจากงานเลี้ยงรุ่น เรายังออกแบบให้เว็บนี้เป็นบ้านที่ผูกพันกันยาวๆ หลังเกษียณค่ะ เพื่อนๆ สามารถเขียนความรู้สึกให้กำลังใจกันบนแดชบอร์ดความสุข ชวนกันจัดทริปเที่ยววัยเก๋า ระดมพลงานบุญงานอาสา ดูพิกัดเพื่อนทั่วไทย และแวะตั้งคำถามสุขภาพกับเพื่อนหมอ พยาบาล และเภสัชกรในรุ่นได้ทุกวันเลยค่ะ'
+        narration: 'ขั้นตอนที่หก ด้านบนของหน้าลงทะเบียนมีแท็บ เที่ยววัยเก๋าและงานบุญอาสา ค่ะ รวมประกาศระดมพลงานบุญ งานอาสา ทริปเที่ยวหลังเกษียณ และพิกัดจังหวัดเพื่อนทั่วไทยไว้ครบ นอกจากนี้ยังมีมุมถามตอบสุขภาพวัยเก๋า ให้เพื่อนหมอ พยาบาล และเภสัชกรในรุ่นมาช่วยตอบคำถามดูแลกันด้วยค่ะ',
+        demoAction: (doc) => {
+          closeAnyModal(doc);
+          clickTab(doc, 'register');
+          setTimeout(() => {
+            const trTab = doc.getElementById('subTravelBtn');
+            if (trTab) trTab.click();
+            setTimeout(() => focusEl(doc, '#createRallyBtn', 'center'), 350);
+          }, 280);
+        }
       },
       {
-        part: 'ตอนที่ 7/8 • สำหรับตัวแทนห้องทั้ง 12 ห้อง',
+        part: 'ขั้นตอนที่ 7/8 • สำหรับตัวแทนห้อง 12 ห้อง',
         duration: '0:28',
-        title: 'คู่มือ “ตัวแทนห้อง ม.6.1–ม.6.12” ดูแลเพื่อนง่ายมาก',
+        callout: '👆 ตัวแทนห้อง ม.6.1–6.12: ใส่ลิงก์ LINE ห้อง, คีย์แทนเพื่อน & ส่งสรุปรวมห้อง',
+        title: 'คู่มือ “ตัวแทนห้องทั้ง 12 ห้อง” ดูแลเพื่อนง่ายใน 1 คลิก',
         points: [
-          'ตัวแทนห้องเพิ่ม/แก้ลิงก์ “กลุ่ม LINE ประจำห้อง” และกดแชร์ QR ให้เพื่อนร่วมห้องเข้ากลุ่มได้',
-          'กดปุ่ม “🤝 ลงทะเบียนแทนเพื่อน” และเพิ่มการ์ดให้เพื่อนที่ไม่ถนัดกดมือถือเองได้เลย',
-          'กดปุ่ม “📋 คัดลอกสรุปรายชื่อส่ง LINE ห้อง” ในคลิกเดียว เพื่อนจะเห็นทันทีว่าใครโอนแล้วหรือรอโอน'
+          'ตัวแทนห้องเข้าไปแก้ลิงก์ “💬 กลุ่ม LINE ประจำห้อง” และกดโชว์ QR ให้เพื่อนสแกนเข้ากลุ่มได้',
+          'ช่วยเพิ่มชื่อหรือกด “🤝 ลงทะเบียนแทนเพื่อน” สำหรับเพื่อนที่ไม่ถนัดกดมือถือเอง',
+          'กดปุ่ม “📋 ตัวแทนห้องส่งสรุป LINE รวมห้อง” เพื่อคัดลอกรายชื่อใครโอนแล้ว-รอโอนส่งเข้าไลน์ห้องทันที'
         ],
-        visualHtml: `<div style="font-size:3rem;margin-bottom:6px;">🤝💬📋</div><h3>เครื่องมือตัวแทน 12 ห้อง</h3><p style="margin:6px 0 0;font-size:0.94rem;">ใส่ลิงก์ LINE ห้อง • ช่วยคีย์แทนเพื่อน<br/>คัดลอกสรุปส่งไลน์ห้องใน 1 คลิก!</p>`,
-        narration: 'ต่อไปเป็นส่วนของ ตัวแทนห้องทั้ง 12 ห้อง นะคะ ตัวแทนแต่ละห้องเป็นผู้ดูแลห้องตัวเอง สามารถใส่ลิงก์กลุ่มไลน์ห้องให้เพื่อนกดเข้าได้ ช่วยเพิ่มชื่อและลงทะเบียนแทนเพื่อนที่ไม่ถนัดมือถือ ตรวจสลิปเฉพาะห้องตน และกดปุ่มคัดลอกสรุปรายชื่อไปวางในไลน์ห้องได้ในคลิกเดียว ช่วยลดภาระตัวแทนห้องไปได้เยอะเลยค่ะ'
+        narration: 'ขั้นตอนที่เจ็ด สำหรับตัวแทนห้องทั้ง 12 ห้อง ค่ะ ในหน้าห้องของตัวเอง ตัวแทนห้องสามารถใส่หรือแก้ไขลิงก์กลุ่มไลน์ห้อง กดแสดงคิวอาร์โค้ดให้เพื่อนเข้ากลุ่ม ช่วยเพิ่มชื่อหรือลงทะเบียนแทนเพื่อนที่ไม่ถนัดมือถือ และกดคัดลอกข้อความสรุปรายชื่อส่งกระตุ้นในไลน์ห้องได้ในคลิกเดียวค่ะ',
+        demoAction: (doc) => {
+          closeAnyModal(doc);
+          clickTab(doc, 'yearbook');
+          setTimeout(() => {
+            doc.defaultView.scrollTo({ top: 180, behavior: 'smooth' });
+            focusEl(doc, '.room-hub-banner', 'center');
+          }, 320);
+        }
       },
       {
-        part: 'ตอนที่ 8/8 • สำหรับประธานรุ่น & Google Meet',
-        duration: '0:24',
-        title: 'ศูนย์ประธานรุ่น, ประชุม Google Meet & ประหยัดพื้นที่',
+        part: 'ขั้นตอนที่ 8/8 • สำหรับประธานรุ่น & Google Meet',
+        duration: '0:26',
+        callout: '👆 เมนู “👑 จัดการรุ่น” — อนุมัติเข้าห้อง, ตรวจสลิป, Google Meet & ล้างแชท 90 วัน',
+        title: 'ศูนย์บริหารประธานรุ่น, ประชุม Google Meet & Cloud ฟรี 0 บาท',
         points: [
-          'ประธานรุ่นจัดการครบในเมนู “👑 จัดการรุ่น”: ตั้งตัวแทนห้อง, อนุมัติคำขอเข้าห้องอื่น, ตรวจสลิป, Export Excel',
-          'ส่งอีเมลประกาศถึงเพื่อนที่ลงทะเบียน (สิทธิ์แอดมินคนเดียว) และมอบหมายเพื่อนช่วยโพสต์กิจกรรมโรงเรียนได้',
-          'นัดประชุมตัวแทน 12 ห้องผ่าน “📹 Google Meet” และตั้งล้างแชทอัตโนมัติทุก 3 เดือน ฟรี 0 บาท ไม่เปลืองพื้นที่!'
+          'อนุมัติคำขอเข้าเยี่ยมห้องอื่น, ตรวจสลิปทุกห้อง, แต่งตั้งตัวแทนห้อง และมอบหมายเพื่อนช่วยโพสต์กิจกรรมโรงเรียน',
+          'ส่งอีเมลประกาศถึงเพื่อนที่ลงทะเบียน (สิทธิ์แอดมินคนเดียว), ส่งออก Excel และนัดประชุม “📹 Google Meet”',
+          'ตั้งค่ารีเซตล้างแชทเก่าอัตโนมัติทุก 3 เดือน (90 วัน) ข้อมูลซิงก์บน Cloud ฟรี ไม่กินพื้นที่เครื่อง!'
         ],
-        visualHtml: `<div style="font-size:3rem;margin-bottom:6px;">👑📹☁️</div><h3>พร้อมใช้งานจริงฟรี 0 บาท!</h3><p style="margin:6px 0 0;font-size:0.94rem;">ข้อมูลซิงก์บน Cloud ไม่กินพื้นที่เครื่อง<br/>แล้วเจอกันวันเสาร์ที่ 13 มีนาคม 2570 นะคะ!</p>`,
-        narration: 'สุดท้ายคือศูนย์จัดการสำหรับ ประธานรุ่น ค่ะ สามารถแต่งตั้งตัวแทนห้อง อนุมัติคำขอเข้าเยี่ยมห้องอื่น ตรวจสลิป ส่งออกไฟล์เอ็กซ์เซล ส่งอีเมลประกาศถึงเพื่อนทุกคน และนัดประชุมตัวแทน 12 ห้องผ่าน กูเกิลมีต ได้ทันที ทั้งหมดทำงานบนคลาวด์ฟรีและล้างแชทเก่าอัตโนมัติทุก 3 เดือน ไม่เปลืองพื้นที่เครื่องเลยค่ะ แล้วเจอกันวันเสาร์ที่ 13 มีนาคม 2570 นะคะเพื่อนๆ ฉ.ส. 35!'
+        narration: 'ขั้นตอนสุดท้าย เมนู จัดการรุ่น สำหรับประธานรุ่นค่ะ สามารถอนุมัติคำขอเข้าเยี่ยมห้องอื่น ตรวจสลิป แต่งตั้งตัวแทนห้อง มอบหมายเพื่อนช่วยประชาสัมพันธ์กิจกรรมโรงเรียน นัดประชุม กูเกิลมีต ส่งอีเมลประกาศถึงผู้ลงทะเบียน และตั้งล้างแชทเก่าอัตโนมัติทุก 3 เดือน ใช้งานฟรีและประหยัดพื้นที่ที่สุด แล้วเจอกันวันเสาร์ที่ 13 มีนาคม 2570 นะคะเพื่อนๆ ฉ.ส. 35!',
+        demoAction: (doc) => {
+          closeAnyModal(doc);
+          clickTab(doc, 'admin');
+          setTimeout(() => {
+            doc.defaultView.scrollTo({ top: 0, behavior: 'smooth' });
+            focusEl(doc, '.card-navy', 'start');
+          }, 320);
+        }
       }
     ];
 
@@ -364,7 +536,6 @@
     function pickThaiFemaleVoice() {
       const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
       const thaiVoices = voices.filter((v) => (v.lang || '').toLowerCase().startsWith('th'));
-      // Prefer known natural Thai female voices (Premwadee, Kanya, Google ภาษาไทย, Pattara)
       femaleThaiVoice =
         thaiVoices.find((v) => /premwadee|kanya|female|google|narisa|achara/i.test(v.name)) ||
         thaiVoices[0] ||
@@ -375,32 +546,43 @@
       window.speechSynthesis.onvoiceschanged = pickThaiFemaleVoice;
     }
 
-    function renderScene() {
+    function runLivePageAction() {
+      if (!frameReady) return;
+      try {
+        const doc = iframe.contentDocument;
+        injectHighlightStyle(doc);
+        clearSpotlights(doc);
+        SCENES[idx].demoAction(doc);
+      } catch (e) {
+        console.warn('Demo frame action skipped:', e);
+      }
+    }
+
+    function renderScene(triggerLive = true) {
       const s = SCENES[idx];
-      document.getElementById('stageArea').innerHTML = `
-        <div class="stage-badge">${s.part} • ⏱️ ${s.duration}</div>
-        <div class="stage-grid">
-          <div>
-            <h2 style="font-size:1.6rem;line-height:1.3;margin-bottom:4px;">${s.title}</h2>
-            <div class="step-list">
-              ${s.points.map((pt, i) => `<div class="step-item" style="animation-delay:${i * 0.12}s;">✅ ${pt}</div>`).join('')}
-            </div>
-          </div>
-          <div class="visual-box">${s.visualHtml}</div>
-        </div>
-      `;
-      document.getElementById('subtitleBar').textContent = `👩 เสียงบรรยาย: “${s.narration}”`;
+      document.getElementById('calloutText').textContent = s.callout;
+      document.getElementById('calloutStepNum').textContent = `${idx + 1}/${SCENES.length}`;
+      document.getElementById('stepBadge').textContent = `${s.part} • ⏱️ ${s.duration} นาที`;
+      document.getElementById('stepTitle').textContent = s.title;
+      document.getElementById('stepBullets').innerHTML = s.points
+        .map((pt) => `<div class="bullet">✅ ${pt}</div>`)
+        .join('');
+      document.getElementById('subtitleBar').textContent = `👩 เสียงผู้หญิงบรรยาย: “${s.narration}”`;
       document.getElementById('progressBar').style.width = `${((idx + 1) / SCENES.length) * 100}%`;
-      document.getElementById('timeBadge').textContent = `ตอนที่ ${idx + 1} / ${SCENES.length} • รวม ~3:30 นาที`;
-      document.getElementById('playPauseBtn').textContent = isPlaying ? '⏸ หยุดพักชั่วคราว' : '▶ เล่นคลิปพร้อมเสียงผู้หญิงบรรยาย';
+      document.getElementById('timeBadge').textContent = `ขั้นตอน ${idx + 1} / ${SCENES.length} • รวม ~3:30 นาที`;
+      document.getElementById('playPauseBtn').textContent = isPlaying
+        ? '⏸ หยุดพักชั่วคราว'
+        : '▶ เริ่มเล่นสาธิตจากเพจจริง (เสียงผู้หญิง)';
 
       document.getElementById('chaptersGrid').innerHTML = SCENES.map(
         (sc, i) => `
           <button type="button" class="chap-btn ${i === idx ? 'active' : ''}" onclick="jumpTo(${i})">
             <div>${sc.part}</div>
-            <div style="font-size:0.78rem;opacity:0.88;margin-top:2px;">${sc.title}</div>
+            <div style="font-size:0.76rem;opacity:0.88;margin-top:2px;">${sc.title}</div>
           </button>`
       ).join('');
+
+      if (triggerLive) runLivePageAction();
     }
 
     function speakCurrent() {
@@ -411,16 +593,16 @@
       utt.lang = 'th-TH';
       if (femaleThaiVoice) utt.voice = femaleThaiVoice;
       utt.rate = Number(document.getElementById('voiceRateSel').value || 1.0);
-      utt.pitch = 1.08; // Warm gentle female tone
+      utt.pitch = 1.08;
       utt.onend = () => {
         if (!isPlaying) return;
         if (idx < SCENES.length - 1) {
           idx += 1;
-          renderScene();
-          setTimeout(speakCurrent, 550);
+          renderScene(true);
+          setTimeout(speakCurrent, 700);
         } else {
           isPlaying = false;
-          renderScene();
+          renderScene(false);
         }
       };
       window.speechSynthesis.speak(utt);
@@ -428,45 +610,59 @@
 
     window.jumpTo = (i) => {
       idx = i;
-      renderScene();
+      renderScene(true);
       if (isPlaying) speakCurrent();
     };
+
+    iframe.addEventListener('load', () => {
+      frameReady = true;
+      setTimeout(runLivePageAction, 450);
+    });
 
     document.getElementById('playPauseBtn').onclick = () => {
       if (isPlaying) {
         isPlaying = false;
         if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-        renderScene();
+        renderScene(false);
       } else {
         isPlaying = true;
-        renderScene();
+        renderScene(true);
         speakCurrent();
       }
     };
-
     document.getElementById('prevBtn').onclick = () => {
       idx = Math.max(0, idx - 1);
-      renderScene();
+      renderScene(true);
       if (isPlaying) speakCurrent();
     };
-
     document.getElementById('nextBtn').onclick = () => {
       idx = Math.min(SCENES.length - 1, idx + 1);
-      renderScene();
+      renderScene(true);
       if (isPlaying) speakCurrent();
     };
-
     document.getElementById('voiceRateSel').onchange = () => {
       if (isPlaying) speakCurrent();
     };
 
+    // Toggle Mobile vs Desktop live preview size
+    const shell = document.getElementById('iframeShell');
+    document.getElementById('viewMobileBtn').onclick = () => {
+      shell.classList.add('mobile-mode');
+      document.getElementById('viewMobileBtn').classList.add('active');
+      document.getElementById('viewDesktopBtn').classList.remove('active');
+    };
+    document.getElementById('viewDesktopBtn').onclick = () => {
+      shell.classList.remove('mobile-mode');
+      document.getElementById('viewDesktopBtn').classList.add('active');
+      document.getElementById('viewMobileBtn').classList.remove('active');
+    };
+
     document.getElementById('shareGuideLineBtn').onclick = () => {
-      const url = location.href;
-      const msg = `🎬 คลิปสาธิตวิธีใช้งานแอพ ฉ.ส. 35 (3 นาทีครึ่ง มีเสียงผู้หญิงบรรยายทีละขั้นตอน เข้าใจง่ายมาก!)\nกดดูได้เลยเพื่อนๆ ทั้ง 12 ห้อง:\n${url}`;
+      const msg = `🎬 คลิปสาธิตการใช้งานจากเพจจริง “ฉ.ส. 35” (3 นาทีครึ่ง เสียงผู้หญิงบรรยาย พากดดูทีละขั้นตอนเข้าใจง่ายมาก!)\nเปิดดูได้เลยเพื่อนๆ ทั้ง 12 ห้อง:\n${location.href}`;
       window.open(`https://line.me/R/msg/text/?${encodeURIComponent(msg)}`, '_blank', 'noopener');
     };
 
-    renderScene();
+    renderScene(false);
   </script>
 </body>
 </html>
