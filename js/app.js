@@ -30,6 +30,8 @@ import {
   enterCode,
   claimProfile,
   decideClaim,
+  isRoomRep,
+  setRepCode,
   signOutDevice,
   getActiveProfile,
   getActiveEvent,
@@ -235,8 +237,10 @@ function syncHeaderLogo() {
   if (img) img.src = getLogoSrc();
 }
 
-// ในแอพจริง ตัวแทนห้องใช้รหัสกรรมการ ส่วนบทบาทตัวแทนห้องแบบสลับได้มีเฉพาะโหมดสาธิต
-const isRep = (me) => IS_DEMO && me?.role === 'room_rep';
+// ในแอพจริงสิทธิ์ตัวแทนห้องมาจากรหัสตัวแทน ส่วนบทบาทแบบสลับได้มีเฉพาะโหมดสาธิต
+const isDemoRep = (me) => IS_DEMO && me?.role === 'room_rep';
+const isRep = (me) => isDemoRep(me) || isRoomRep();
+const repRoomId = (me) => (isRoomRep() ? access.room : Number(me.roomId));
 
 function persist() {
   saveState(state);
@@ -420,12 +424,12 @@ function updateHeaderRoleBadge() {
   const me = getActiveProfile(state);
   const btn = document.getElementById('roleSwitchBtn');
   if (!btn || !me) return;
-  if (me.id === 'guest' && !isCommittee()) {
+  if (me.id === 'guest' && !isCommittee() && !isRoomRep()) {
     btn.textContent = '👤 บัญชี';
   } else if (isPresident(me)) {
     btn.textContent = `👑 ${me.nickname}`;
   } else if (isRep(me)) {
-    btn.textContent = `🤝 ตัวแทน ${getRoomCode(state, me.roomId)}`;
+    btn.textContent = `🤝 ตัวแทน ${getRoomCode(state, repRoomId(me))}`;
   } else {
     btn.textContent = `🎓 ${me.nickname} (${getRoomCode(state, me.roomId)})`;
   }
@@ -731,9 +735,9 @@ function openGate(kind = '', note = '') {
     <div style="position:fixed;inset:0;z-index:9000;background:linear-gradient(160deg,#123370,#1E4A99);display:flex;align-items:center;justify-content:center;padding:18px;overflow:auto;">
       <form id="gateForm" class="card" style="max-width:420px;width:100%;text-align:center;margin:0;">
         <img src="./public/images/chslogo.png" alt="" style="width:76px;height:76px;border-radius:50%;margin:0 auto 8px;" />
-        <h2>${committee ? '👑 สำหรับกรรมการรุ่น' : 'บ้านกลาง ฉ.ส. 35'}</h2>
-        <p style="font-size:1.02rem;">${committee ? 'ใส่รหัสกรรมการ ห้ามส่งต่อให้ใคร' : 'ใส่รหัสรุ่นที่ส่งไว้ในกลุ่ม LINE ห้องของคุณ'}</p>
-        <label for="gateCode" style="font-weight:700;">${committee ? 'รหัสกรรมการ' : 'รหัสรุ่น'}</label>
+        <h2>${committee ? '👑 สำหรับกรรมการและตัวแทนห้อง' : 'บ้านกลาง ฉ.ส. 35'}</h2>
+        <p style="font-size:1.02rem;">${committee ? 'ใส่รหัสกรรมการหรือรหัสตัวแทนห้อง ห้ามส่งต่อให้ใคร' : 'ใส่รหัสรุ่นที่ส่งไว้ในกลุ่ม LINE ห้องของคุณ'}</p>
+        <label for="gateCode" style="font-weight:700;">${committee ? 'รหัสของคุณ' : 'รหัสรุ่น'}</label>
         <input id="gateCode" class="input" type="${committee ? 'password' : 'text'}" autocomplete="off" autocapitalize="none" spellcheck="false" required style="text-align:center;font-size:1.3rem;margin:6px 0 10px;" />
         <div id="gateMsg" role="alert" style="color:#B3261E;font-weight:600;min-height:1.6em;">${esc(note)}</div>
         <button class="btn btn-primary" style="width:100%;">เข้าแอพ</button>
@@ -812,10 +816,10 @@ function openAccountModal() {
   const me = getActiveProfile(state);
   openModal(`
     <h3>👤 เครื่องนี้ใช้งานในชื่อ</h3>
-    <p style="font-size:1.1rem;"><strong>${esc(me.nickname)}</strong> ${isCommittee() ? '• 👑 กรรมการ' : ''}</p>
+    <p style="font-size:1.1rem;"><strong>${esc(me.nickname)}</strong> ${isCommittee() ? '• 👑 กรรมการ' : isRoomRep() ? `• 🤝 ตัวแทนห้อง ${getRoomCode(state, access.room)}` : ''}</p>
     <div style="display:flex;flex-direction:column;gap:10px;">
       ${access.mine.length ? '' : '<button type="button" class="btn btn-primary" id="acWho">ลงทะเบียนหรือเลือกชื่อของฉัน</button>'}
-      ${isCommittee() ? '' : '<button type="button" class="btn btn-navy" id="acCommittee">👑 ใส่รหัสกรรมการ</button>'}
+      ${isCommittee() ? '' : '<button type="button" class="btn btn-navy" id="acCommittee">👑 ใส่รหัสกรรมการหรือตัวแทนห้อง</button>'}
       <button type="button" class="btn btn-outline" id="acOut">🚪 ออกจากเครื่องนี้ (ลบข้อมูลในเครื่อง)</button>
       <button type="button" class="btn btn-outline" id="acClose">ปิด</button>
     </div>
@@ -840,7 +844,7 @@ function renderHome() {
   const me = getActiveProfile(state);
   const event = getActiveEvent(state);
   const dash = getClassDashboardStats(state);
-  const canSeeMoney = isPresident(me) || isRep(me);
+  const canSeeMoney = isPresident(me) || isDemoRep(me);
   const maxMembersInRoom = Math.max(1, ...dash.roomRows.map((r) => r.totalProfiles));
   const roomsWithLine = state.rooms.filter((r) => Boolean(r.lineGroupUrl)).length;
 
@@ -2338,7 +2342,7 @@ function bindYearbookEvents() {
 
 function renderStoriesAndChat() {
   const me = getActiveProfile(state);
-  const canModerate = isPresident(me) || isRep(me);
+  const canModerate = isPresident(me) || isDemoRep(me);
 
   const visibleStories = state.stories.filter((s) => {
     if (storyRoomFilter === 'all') return true;
@@ -3905,7 +3909,7 @@ function bindTravelBodyEvents() {
 // ============================================================================
 
 function renderClaimsCard() {
-  if (!isCommittee()) return '';
+  if (!isCommittee() && !isRoomRep()) return '';
   const rows = access.claims
     .map((c, i) => {
       const p = state.profiles.find((x) => x.id === c.profileId);
@@ -3944,14 +3948,15 @@ function renderAdmin() {
           <p style="color:var(--ink-muted);max-width:520px;margin:10px auto 18px;">
             ขณะนี้คุณกำลังดูในมุมมอง <strong>เพื่อนร่วมรุ่น (${esc(me.nickname)})</strong> — ${IS_DEMO ? 'กดปุ่มด้านล่างเพื่อสลับ' : 'กรรมการกดปุ่มด้านล่างเพื่อใส่รหัสกรรมการ ไม่ต้องสลับ'}กลับเป็นโหมดประธานรุ่นได้ทันทีครับ
           </p>
-          <button class="btn btn-primary" id="adminSwitchRolePrompt">👑 ${IS_DEMO ? 'สลับกลับเป็นโหมดประธานรุ่น' : 'ใส่รหัสกรรมการ'}</button>
+          <button class="btn btn-primary" id="adminSwitchRolePrompt">👑 ${IS_DEMO ? 'สลับกลับเป็นโหมดประธานรุ่น' : 'ใส่รหัสกรรมการหรือตัวแทนห้อง'}</button>
         </div>
       </section>
     `;
   }
 
-  const manageableProfiles = state.profiles.filter((p) => presidentMode || Number(p.roomId) === Number(me.roomId));
-  const unverifiedList = manageableProfiles.filter((p) => !p.isVerified);
+  const myRoom = repRoomId(me);
+  const manageableProfiles = state.profiles.filter((p) => presidentMode || Number(p.roomId) === myRoom);
+  const unverifiedList = manageableProfiles.filter((p) => !p.isVerified && !access.claims.some((c) => c.profileId === p.id));
   const pendingSlips = state.registrations.filter((r) => {
     if (r.eventId !== event.id || r.paymentStatus !== 'pending') return false;
     const p = state.profiles.find((x) => x.id === r.profileId);
@@ -3960,26 +3965,28 @@ function renderAdmin() {
   const pendingRoomRequests = presidentMode
     ? (state.roomAccessRequests || []).filter((r) => r.status === 'pending')
     : [];
-  const effectiveRoomFilter = presidentMode ? adminRoomFilter : String(me.roomId);
+  const effectiveRoomFilter = presidentMode ? adminRoomFilter : String(myRoom);
 
   return `
     <section class="view-section">
       <div class="card card-navy">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
           <div>
-            <span class="badge-gold">${presidentMode ? '👑 ประธานรุ่น (Super Admin)' : `🤝 ตัวแทนห้อง ${getRoomCode(state, me.roomId)}`}</span>
+            <span class="badge-gold">${presidentMode ? '👑 ประธานรุ่น (Super Admin)' : `🤝 ตัวแทนห้อง ${getRoomCode(state, myRoom)}`}</span>
             <h2 style="font-size:1.4rem;margin:4px 0;">ศูนย์บริหารงานเลี้ยงรุ่น ฉ.ส. 35</h2>
             <p style="color:#DCE7FF;font-size:0.9rem;margin:0;">
               ${
                 presidentMode
                   ? 'จัดการครบทั้ง 12 ห้อง: อัปโหลดโลโก้รุ่น, ประกาศแถบแดงทุกหน้า, แต่งตั้งตัวแทนห้องร่วมดูแล, ตรวจสลิป, ตั้งเวลาโหวต และเชื่อมต่อ Cloud ไม่กินพื้นที่เครื่อง'
-                  : `ดูแลเพื่อนห้อง ${getRoomCode(state, me.roomId)} ร่วมกัน: อนุมัติสมาชิก, เพิ่มลิงก์ LINE, ลงทะเบียนแทนเพื่อน และตรวจสลิปห้องตน`
+                  : isRoomRep()
+                    ? `ดูแลสมาชิกห้อง ${getRoomCode(state, myRoom)}: ยืนยันตัวตน เพิ่มและแก้ข้อมูลเพื่อน และตั้งลิงก์ LINE ห้อง`
+                    : `ดูแลเพื่อนห้อง ${getRoomCode(state, me.roomId)} ร่วมกัน: อนุมัติสมาชิก, เพิ่มลิงก์ LINE, ลงทะเบียนแทนเพื่อน และตรวจสลิปห้องตน`
               }
             </p>
           </div>
           <div class="btn-row">
             <button class="btn btn-gold btn-sm" id="adminExportCsvBtn">📊 Export Excel (CSV)</button>
-            <button class="btn btn-primary btn-sm" id="adminProxyRegBtn">🤝 ลงทะเบียนแทนเพื่อน</button>
+            ${isRoomRep() ? '<button class="btn btn-primary btn-sm" id="repAddMemberBtn">➕ เพิ่มสมาชิกห้อง</button><button class="btn btn-outline btn-sm" id="repOpenRoomBtn" style="background:#FFF;">✏️ แก้ข้อมูลสมาชิกห้อง</button>' : '<button class="btn btn-primary btn-sm" id="adminProxyRegBtn">🤝 ลงทะเบียนแทนเพื่อน</button>'}
             ${presidentMode ? '<button class="btn btn-outline btn-sm" id="adminRemoveBtn" style="background:#FFF;color:#B3261E;">🗑️ ลบรายชื่อสมาชิก</button>' : ''}
           </div>
         </div>
@@ -4033,7 +4040,7 @@ function renderAdmin() {
               : '<p style="color:var(--green);margin:0;">ไม่มีรายการค้างอนุมัติ ✓</p>'
           }
         </div>
-        <div class="card" style="margin:0;">
+        <div class="card" style="margin:0;${isRoomRep() ? 'display:none;' : ''}">
           <h3 style="margin-bottom:10px;">💳 สลิปโอนเงินรอตรวจสอบ (${pendingSlips.length})</h3>
           ${
             pendingSlips.length
@@ -4143,7 +4150,7 @@ function renderAdmin() {
                         <div class="btn-row" style="gap:6px;">
                           <button class="btn btn-outline btn-sm" data-admin-copy-line="${r.id}" style="min-height:34px;padding:4px 10px;">📋 สรุป LINE</button>
                           <button class="btn btn-outline btn-sm" data-admin-edit-line="${r.id}" style="min-height:34px;padding:4px 10px;">💬 แก้ LINE</button>
-                          ${presidentMode ? `<button class="btn btn-navy btn-sm" data-appoint-rep="${r.id}" style="min-height:34px;padding:4px 10px;">🤝 ตั้งตัวแทน</button>` : ''}
+                          ${presidentMode ? `<button class="btn btn-navy btn-sm" data-appoint-rep="${r.id}" style="min-height:34px;padding:4px 10px;">🤝 ตั้งตัวแทน</button>${isCommittee() ? `<button class="btn btn-outline btn-sm" data-rep-code="${r.id}" style="min-height:34px;padding:4px 10px;">🔑 รหัสตัวแทน${access.repRooms.includes(r.id) ? ' ✓' : ''}</button>` : ''}` : ''}
                         </div>
                       </td>
                     </tr>`;
@@ -4175,12 +4182,24 @@ function bindAdminEvents() {
   }
 
   document.getElementById('adminExportCsvBtn').onclick = () => {
-    exportReportCsv(state, isPresident(me) ? adminRoomFilter : String(me.roomId));
+    exportReportCsv(state, isPresident(me) ? adminRoomFilter : String(repRoomId(me)));
     showToast('ส่งออกไฟล์ Excel (CSV ภาษาไทย) เรียบร้อยแล้ว!');
   };
-  document.getElementById('adminProxyRegBtn').onclick = () => openProxyRegisterModal();
-  const removeBtn = document.getElementById('adminRemoveBtn');
-  if (removeBtn) removeBtn.onclick = () => openRemoveListModal();
+  const onClick = (id, fn) => {
+    const el = document.getElementById(id);
+    if (el) el.onclick = fn;
+  };
+  onClick('adminProxyRegBtn', () => openProxyRegisterModal());
+  onClick('repAddMemberBtn', () => openProfileEditorModal(null, access.room, true));
+  onClick('repOpenRoomBtn', () => {
+    selectedRoomFilter = access.room;
+    yearbookSearch = '';
+    setTab('yearbook');
+  });
+  document.querySelectorAll('[data-rep-code]').forEach((btn) => {
+    btn.onclick = () => openRepCodeModal(Number(btn.dataset.repCode));
+  });
+  onClick('adminRemoveBtn', () => openRemoveListModal());
 
   document.querySelectorAll('[data-verify-member]').forEach((btn) => {
     btn.onclick = () => {
@@ -4411,6 +4430,12 @@ function openOnboardingModal() {
   const roomSel = document.getElementById('obRoom');
   const hint = document.getElementById('obForgotHint');
 
+  if (isRoomRep()) {
+    roomSel.value = String(access.room); // ตัวแทนลงทะเบียนได้เฉพาะห้องที่ดูแล
+    roomSel.disabled = true;
+    forgotBtn.style.display = 'none';
+  }
+
   forgotBtn.onclick = () => {
     forgotRoom = !forgotRoom;
     roomSel.disabled = forgotRoom;
@@ -4426,7 +4451,7 @@ function openOnboardingModal() {
     const occ = document.getElementById('obOcc').value.trim();
     const isMedical = /แพทย์|หมอ|พยาบาล|เภสัช/.test(occ);
     const newId = `p-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    const trusted = IS_DEMO || isCommittee();
+    const trusted = IS_DEMO || isCommittee() || isRoomRep();
     state.profiles.push({
       id: newId,
       roomId,
@@ -4458,7 +4483,7 @@ function openOnboardingModal() {
     closeModal();
     if (!IS_DEMO) {
       if (!(await pushNow())) return;
-      if (isCommittee()) await bindOwnProfile(newId);
+      if (isCommittee() || isRoomRep()) await bindOwnProfile(newId);
       else return render();
     }
     selectedRoomFilter = forgotRoom ? 'all' : roomId;
@@ -4611,7 +4636,10 @@ function openFriendshipNoteModal(profileId) {
 }
 
 function openProfileEditorModal(existing, defaultRoomId = 1, lockRoom = false) {
-  if (!IS_DEMO && !isCommittee() && !existing) {
+  if (isRoomRep() && !existing) {
+    defaultRoomId = access.room;
+    lockRoom = true;
+  } else if (!IS_DEMO && !isCommittee() && !existing) {
     if (getActiveProfile(state).id === 'guest') return openOnboardingModal();
     showToast('ชวนเพื่อนเข้าแอพเพื่อลงทะเบียนเอง หรือให้กรรมการช่วยเพิ่มให้นะคะ');
     return;
@@ -4725,6 +4753,48 @@ function openProfileEditorModal(existing, defaultRoomId = 1, lockRoom = false) {
     closeModal();
     render();
   };
+}
+
+function openRepCodeModal(roomId) {
+  const code = getRoomCode(state, roomId);
+  const has = access.repRooms.includes(roomId);
+  openModal(`
+    <h3>🔑 รหัสตัวแทนห้อง ${code}</h3>
+    <p>ผู้ถือรหัสนี้เห็นเบอร์และข้อมูลสมาชิกห้อง ${code} แก้ข้อมูล และยืนยันตัวตนเพื่อนห้องนี้ได้ แต่ไม่เห็นสลิป และแก้บัญชีรับเงินหรือห้องอื่นไม่ได้</p>
+    <p><strong>${has ? 'ห้องนี้มีรหัสอยู่แล้ว ถ้าสร้างใหม่ รหัสเก่าจะใช้ไม่ได้ทันที' : 'ห้องนี้ยังไม่มีรหัส'}</strong></p>
+    <div id="repCodeOut"></div>
+    <div class="btn-row" style="justify-content:flex-end;margin-top:12px;">
+      ${has ? '<button type="button" class="btn btn-outline btn-sm" id="repCodeOff">ยกเลิกรหัสห้องนี้</button>' : ''}
+      <button type="button" class="btn btn-primary btn-sm" id="repCodeNew">${has ? 'สร้างรหัสใหม่' : 'สร้างรหัส'}</button>
+      <button type="button" class="btn btn-outline btn-sm" id="repCodeClose">ปิด</button>
+    </div>
+  `);
+  document.getElementById('repCodeClose').onclick = closeModal;
+  const run = async (btn, on) => {
+    btn.disabled = true;
+    try {
+      const fresh = await setRepCode(roomId, on);
+      if (!on) {
+        closeModal();
+        return showToast(`ยกเลิกรหัสตัวแทนห้อง ${code} แล้ว`);
+      }
+      btn.remove();
+      document.getElementById('repCodeOut').innerHTML = `
+        <div style="text-align:center;padding:14px;border-radius:12px;background:var(--cream);">
+          <div id="repCodeValue" style="font-size:1.4rem;font-weight:700;letter-spacing:0.04em;user-select:all;">${esc(fresh)}</div>
+          <button type="button" class="btn btn-navy btn-sm" id="repCodeCopy" style="margin-top:8px;">📋 คัดลอกรหัส</button>
+          <p style="margin:10px 0 0;">รหัสแสดงครั้งเดียว ส่งให้ตัวแทนเป็นการส่วนตัว อย่าโพสต์ในกลุ่มห้อง</p>
+        </div>`;
+      document.getElementById('repCodeCopy').onclick = () => copyText(fresh, 'คัดลอกรหัสตัวแทนแล้ว');
+    } catch (err) {
+      btn.disabled = false;
+      if (/server 404/.test(err?.message)) showToast('ต้องรันไฟล์ room_reps.sql ใน Supabase ก่อนค่ะ');
+      else handleSyncError(err);
+    }
+  };
+  document.getElementById('repCodeNew').onclick = (e) => run(e.currentTarget, true);
+  const off = document.getElementById('repCodeOff');
+  if (off) off.onclick = (e) => run(e.currentTarget, false);
 }
 
 // ----------------------------------------------------------------------------

@@ -184,7 +184,7 @@ const write = (key, value) => {
 
 /** code = รหัสที่กรอก, role = 'member' | 'committee', mine = ชื่อที่ผูกกับเครื่องนี้, claims = คำขอรอกรรมการยืนยัน */
 export const access = {
-  code: '', role: '', device: '', mine: [], claims: [],
+  code: '', role: '', room: 0, repRooms: [], device: '', mine: [], claims: [],
   ...(IS_DEMO ? {} : read(ACCESS_KEY) || {})
 };
 if (!access.device && !IS_DEMO) {
@@ -246,8 +246,8 @@ async function rpc(name, body) {
 }
 
 function accept(out, unsent = null) {
-  Object.assign(access, { role: out.role, mine: out.mine || [], claims: out.claims || [] });
-  write(ACCESS_KEY, { code: access.code, role: access.role, device: access.device, mine: access.mine });
+  Object.assign(access, { role: out.role, room: Number(out.room) || 0, repRooms: out.repRooms || [], mine: out.mine || [], claims: out.claims || [] });
+  write(ACCESS_KEY, { code: access.code, role: access.role, room: access.room, device: access.device, mine: access.mine });
   const remote = tidy(out.payload || {});
   base = sharedOf({ ...blankState(), ...remote });
   // ฐานข้อมูลว่าง: ให้กรรมการเป็นผู้ส่งโครงห้องและงานเริ่มต้นขึ้นไป
@@ -315,6 +315,14 @@ export async function enterCode(code) {
   }
 }
 export const claimProfile = (id) => enqueue(async () => accept(await rpc('chs35_claim', { p_profile: id })));
+/** คืนรหัสใหม่ (แสดงครั้งเดียว) หรือยกเลิกรหัสตัวแทนของห้อง */
+export const setRepCode = (room, on) =>
+  enqueue(async () => {
+    await flush();
+    const out = await rpc('chs35_rep_code', { p_room: room, p_on: on });
+    accept(out);
+    return out.newCode;
+  });
 export const decideClaim = (key, id, ok) =>
   enqueue(async () => {
     await flush();
@@ -343,6 +351,11 @@ export function isCommittee() {
   return !IS_DEMO && access.role === 'committee';
 }
 
+/** ตัวแทนห้องที่เข้าด้วยรหัสตัวแทน ดูแลได้เฉพาะ access.room */
+export function isRoomRep() {
+  return !IS_DEMO && access.role === 'rep' && access.room > 0;
+}
+
 export function isPresident(profile) {
   return IS_DEMO ? profile?.role === 'president' : isCommittee();
 }
@@ -350,6 +363,7 @@ export function isPresident(profile) {
 export function canManageRoom(profile, roomId) {
   if (!profile) return false;
   if (isPresident(profile)) return true;
+  if (isRoomRep()) return Number(roomId) === access.room;
   return IS_DEMO && profile.role === 'room_rep' && Number(profile.roomId) === Number(roomId);
 }
 
@@ -363,6 +377,7 @@ export function canManageRoom(profile, roomId) {
 export function canAccessRoom(state, profile, roomId) {
   if (!profile) return false;
   if (isPresident(profile)) return true;
+  if (isRoomRep() && Number(roomId) === access.room) return true;
   if (Number(profile.roomId) === Number(roomId)) return true;
   return (state.roomAccessRequests || []).some(
     (req) => req.profileId === profile.id && Number(req.targetRoomId) === Number(roomId) && req.status === 'approved'
