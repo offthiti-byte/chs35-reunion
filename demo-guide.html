@@ -119,9 +119,20 @@
       transition: max-width 0.3s ease;
     }
     @media (max-width: 680px) {
-      .iframe-shell { height: 420px; }
-      .controls { padding: 12px 14px; }
-      .subtitle-bar { padding: 12px 14px; font-size: 1rem; min-height: 70px; }
+      body { padding: 8px 10px 24px; }
+      .top-bar { margin-bottom: 8px; gap: 6px; }
+      .brand img { width: 34px; height: 34px; }
+      .brand h1 { font-size: 0.96rem !important; line-height: 1.25; }
+      .brand-desc { display: none; }
+      .top-actions .btn { min-height: 36px; padding: 5px 10px; font-size: 0.8rem; }
+      .controls { padding: 8px 10px; gap: 6px; }
+      .controls .btn { min-height: 38px; padding: 6px 10px; font-size: 0.82rem; }
+      .ctrl-main-row { width: 100%; display: flex; gap: 6px; }
+      .ctrl-main-row #playPauseBtn { flex: 1; justify-content: center; }
+      .iframe-shell { height: 430px; }
+      .subtitle-bar { padding: 10px 12px; font-size: 0.96rem; min-height: 60px; }
+      .live-stage { padding: 8px 10px; }
+      .callout-banner-bar { font-size: 0.82rem; padding: 7px 10px; }
     }
     .iframe-shell.mobile-mode {
       max-width: 400px;
@@ -137,26 +148,23 @@
       display: block;
       background: #FFF;
     }
-    .callout-overlay {
-      position: absolute;
-      top: 10px;
-      left: 10px;
-      right: 10px;
-      z-index: 10;
-      background: rgba(11, 18, 42, 0.9);
+    .callout-banner-bar {
+      width: 100%;
+      max-width: 400px;
+      margin-bottom: 8px;
+      background: rgba(11, 18, 42, 0.95);
       border: 2px solid #FACC15;
       color: #FFF;
-      border-radius: 14px;
-      padding: 8px 14px;
+      border-radius: 12px;
+      padding: 8px 12px;
       font-family: 'Prompt', sans-serif;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
       font-weight: 600;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      pointer-events: none;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+      box-shadow: 0 6px 18px rgba(0,0,0,0.4);
     }
 
     /* Side Step Guide Panel */
@@ -249,39 +257,38 @@
       <div class="brand">
         <img src="./public/images/chslogo.png" alt="ตรา ฉ.ส. 35" />
         <div>
-          <h1 style="font-size:1.12rem;">🎬 สาธิตการใช้งานจาก “เพจจริง” ฉ.ส. 35 (3.5 นาที • เสียงผู้หญิงบรรยาย)</h1>
-          <div style="font-size:0.84rem;color:#CBD5E1;">ระบบจะกดสลับหน้าจอจริงและพาชมทีละขั้นตอนอัตโนมัติ สำหรับเพื่อนทุกคนและตัวแทน 12 ห้อง</div>
+          <h1 style="font-size:1.12rem;">🎬 สาธิตจากเพจจริง “ฉ.ส. 35” (เสียงผู้หญิง)</h1>
+          <div class="brand-desc" style="font-size:0.84rem;color:#CBD5E1;">ระบบจะกดสลับหน้าจอจริงและพาชมทีละขั้นตอนอัตโนมัติ สำหรับเพื่อนทุกคนและตัวแทน 12 ห้อง</div>
         </div>
       </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <a href="./index.html" class="btn">🏠 เปิดใช้งานแอพจริงเต็มจอ</a>
-        <button type="button" class="btn btn-line" id="shareGuideLineBtn">💬 ส่งคลิปสาธิตนี้ลง LINE</button>
+      <div class="top-actions" style="display:flex;gap:8px;flex-wrap:wrap;">
+        <a href="./index.html" class="btn">🏠 เปิดแอพจริง</a>
+        <button type="button" class="btn btn-line" id="shareGuideLineBtn">💬 ส่งลง LINE</button>
       </div>
     </div>
 
     <div class="cinema-card">
       <!-- TOP MOBILE-FRIENDLY PLAY & AUDIO CONTROLS (Visible Immediately Above the Fold on Phones!) -->
       <div class="controls" style="border-bottom:1px solid rgba(255,255,255,0.16);">
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-          <button type="button" class="btn btn-play" id="playPauseBtn">▶ กดเล่นคลิปพร้อมเสียงผู้หญิง (3.5 นาที)</button>
-          <button type="button" class="btn" id="prevBtn">⏮ ก่อนหน้า</button>
-          <button type="button" class="btn" id="nextBtn">⏭ ถัดไป</button>
+        <div class="ctrl-main-row" style="display:flex;gap:8px;align-items:center;">
+          <button type="button" class="btn btn-play" id="playPauseBtn">▶ เล่นเสียงสาธิต</button>
+          <button type="button" class="btn" id="prevBtn" title="ตอนก่อนหน้า">⏮</button>
+          <button type="button" class="btn" id="nextBtn" title="ตอนถัดไป">⏭</button>
         </div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-          <span id="timeBadge" style="font-family:'Prompt',sans-serif;font-size:0.86rem;color:#FDE047;">ขั้นตอน 1 / 8</span>
-          <select id="voiceRateSel" class="btn" style="padding:6px 10px;min-height:42px;background:#1A244D;">
+          <span id="timeBadge" style="font-family:'Prompt',sans-serif;font-size:0.82rem;color:#FDE047;">ขั้นตอน 1 / 8</span>
+          <select id="voiceRateSel" class="btn" style="padding:4px 8px;min-height:36px;background:#1A244D;font-size:0.8rem;">
             <option value="0.92">🐢 พูดช้าฟังชัด</option>
             <option value="1.0" selected>👩 ความเร็วปกติ</option>
             <option value="1.12">⚡ พูดกระชับ</option>
           </select>
         </div>
       </div>
-      <div style="background:#0B1128;padding:8px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-bottom:1px solid rgba(255,255,255,0.1);">
-        <span id="audioStatusLbl" style="font-family:'Prompt',sans-serif;font-size:0.82rem;color:#34D399;">🔊 เสียงผู้หญิง MP3 แท้ (โหลดล่วงหน้าไม่สะดุด)</span>
-        <audio id="narratorAudio" controls preload="auto" playsinline style="flex:1;min-width:220px;height:36px;"></audio>
+      <div style="background:#0B1128;padding:6px 12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-bottom:1px solid rgba(255,255,255,0.1);">
+        <span id="audioStatusLbl" style="font-family:'Prompt',sans-serif;font-size:0.78rem;color:#34D399;">🔊 เสียงผู้หญิง MP3 แท้ (ไม่สะดุด)</span>
+        <audio id="narratorAudio" controls preload="auto" playsinline style="flex:1;min-width:190px;height:32px;"></audio>
       </div>
       <div class="progress-outer"><div class="progress-inner" id="progressBar"></div></div>
-      <div class="subtitle-bar" id="subtitleBar">แตะปุ่มสีแดง “▶ กดเล่นคลิปพร้อมเสียงผู้หญิง” ด้านบนได้เลยค่ะ เสียงดังชัดทุกมือถือทั้ง iPhone, Android และคอมพิวเตอร์</div>
 
       <div class="cinema-body">
         <!-- LEFT: ACTUAL LIVE CHS 35 PAGE BEING DEMONSTRATED AUTOMATICALLY -->
@@ -289,15 +296,15 @@
           <div class="live-topbar">
             <span class="live-pill">🔴 กำลังสาธิตบนเพจจริง ฉ.ส. 35</span>
             <div class="device-toggle">
-              <button type="button" id="viewMobileBtn" class="active">📱 มุมมองมือถือ</button>
-              <button type="button" id="viewDesktopBtn">💻 มุมมองคอม</button>
+              <button type="button" id="viewMobileBtn" class="active">📱 มือถือ</button>
+              <button type="button" id="viewDesktopBtn">💻 คอม</button>
             </div>
           </div>
+          <div class="callout-banner-bar" id="calloutBanner">
+            <span id="calloutText">👆 ขั้นตอนที่ 1: หน้าแรก ฉ.ส. 35 &amp; ปุ่มขยายตัวอักษร</span>
+            <span id="calloutStepNum" style="color:#FDE047;flex-shrink:0;">1/8</span>
+          </div>
           <div class="iframe-shell mobile-mode" id="iframeShell">
-            <div class="callout-overlay" id="calloutBanner">
-              <span id="calloutText">👆 ขั้นตอนที่ 1: หน้าแรก ฉ.ส. 35 &amp; ปุ่มขยายตัวอักษร</span>
-              <span id="calloutStepNum" style="color:#FDE047;">1/8</span>
-            </div>
             <iframe id="liveAppFrame" src="./index.html" title="หน้าเพจจริง ฉ.ส. 35"></iframe>
           </div>
         </div>
@@ -314,6 +321,8 @@
           </div>
         </div>
       </div>
+
+      <div class="subtitle-bar" id="subtitleBar">แตะปุ่มสีแดง “▶ เล่นเสียงสาธิต” ด้านบนได้เลยค่ะ เสียงดังชัดทุกมือถือทั้ง iPhone, Android และคอมพิวเตอร์</div>
     </div>
 
     <div class="chapters" id="chaptersGrid"></div>
