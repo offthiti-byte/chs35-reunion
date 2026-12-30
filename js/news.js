@@ -8,6 +8,7 @@
  */
 import { isShop, visibleShops } from './shops.js';
 
+import { avatarOf, avatarStageSvg, realPhoto } from './avatars.js';
 import { REACTIONS, countOf, loadReactions, react, scatter } from './reactions.js';
 
 const DAY = 86400000;
@@ -324,6 +325,7 @@ const STAGE_CSS = `
 #newsStrip .hs-friend{transform-origin:50% 100%;animation:hsIdle 3.4s ease-in-out infinite;}
 #newsStrip .hs-run:nth-child(2) .hs-friend{animation-delay:-1.1s}#newsStrip .hs-run:nth-child(3) .hs-friend{animation-delay:-2.2s}
 #newsStrip .hs-friend svg{display:block;height:min(118px,29vw);width:auto;overflow:visible;transform-origin:50% 100%;transition:transform .4s}
+#newsStrip .hs-friend svg[viewBox="0 -22 120 174"]{height:min(135px,33vw)}
 #newsStrip .hs-friend.on{animation:hsHop .9s ease-in-out infinite}
 #newsStrip .hs-friend.on svg{transform:scale(1.16)}
 #newsStrip .hs-arm,#newsStrip .hs-eyes,#newsStrip .hs-talk{transform-box:fill-box}
@@ -332,7 +334,6 @@ const STAGE_CSS = `
 #newsStrip .hs-eyes{transform-origin:50% 50%;animation:hsBlink 4s infinite}
 #newsStrip .hs-talk{transform-origin:50% 0;opacity:0}#newsStrip .on .hs-talk{opacity:1;animation:hsTalk .36s ease-in-out infinite}#newsStrip .on .hs-smile{opacity:0}
 #newsStrip .hs-leg{transform-box:fill-box;transform-origin:50% 0}
-#newsStrip .hs-run.go{position:relative;z-index:1}
 #newsStrip .go .hs-friend{animation:hsDash .34s ease-in-out infinite}
 #newsStrip .go .hs-leg{animation:hsLeg .34s ease-in-out infinite}#newsStrip .go .hs-leg.b{animation-direction:reverse}
 #newsStrip .go .hs-arm{animation:hsWave .34s ease-in-out infinite}#newsStrip .go .hs-arm.r{animation-name:hsWaveR}
@@ -361,6 +362,12 @@ const FRIENDS = [
 const TAIL = ['18%', '50%', '82%'];
 const clamp = (lines) => `display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:${lines};overflow:hidden;overflow-wrap:anywhere;`;
 
+/** ตัวที่พูด: การ์ตูนที่เจ้าของข้อความเลือกไว้ ถ้าไม่ได้เลือกใช้ตัวประจำเวที */
+const speaker = (m, n) => {
+  const mine = avatarOf(m?.author?.photoNowUrl);
+  return mine ? avatarStageSvg(mine) : FRIENDS[n];
+};
+
 function bubble(ctx, list, i) {
   const { esc } = ctx;
   const m = list[i];
@@ -370,7 +377,7 @@ function bubble(ctx, list, i) {
     return `<div class="hs-in" style="${box}"><span style="min-width:0;"><strong style="display:block;font-size:1.3rem;color:#B51D1D;">ยินดีต้อนรับกลับบ้าน ฉ.ส. 35</strong>
       <span style="font-size:1.1rem;">${ctx.trusted ? 'ยังไม่มีใครขึ้นเวที มาทักทายเพื่อนๆ เป็นคนแรกกัน!' : 'เที่ยวสนุก ร่วมบุญอาสา คุยกับเพื่อนครบ 12 ห้อง เมื่อกรรมการยืนยันแล้ว จะเห็นคำทักทายของเพื่อนตรงนี้ค่ะ'}</span></span>${tail}</div>`;
   }
-  const photo = m.author?.photoNowUrl || m.author?.photoThenUrl;
+  const photo = realPhoto(m.author?.photoNowUrl) || m.author?.photoThenUrl;
   return `<div class="hs-in" style="${box}"><button type="button" data-msg-id="${esc(m.id)}" style="display:flex;align-items:center;gap:14px;width:100%;min-height:9rem;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;">
     ${photo ? `<img src="${esc(photo)}" alt="รูปของ ${esc(m.author.nickname)}" style="flex:0 0 auto;width:96px;height:128px;object-fit:contain;border-radius:14px;background:#F3F5FA;box-sizing:border-box;" />` : ''}
     <span style="min-width:0;flex:1;line-height:1.5;">
@@ -405,13 +412,14 @@ export function renderNews(ctx) {
         <div id="helloBubble">${bubble(ctx, list, list.length ? i : -1)}</div>
         <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:4px;margin-top:22px;">
           <div id="helloFriends" style="flex:1;display:flex;justify-content:space-around;align-items:flex-end;min-width:0;">
-            ${FRIENDS.map((f, n) => `<div class="hs-run"><div class="hs-friend ${n === (list.length ? i % 3 : 0) ? 'on' : ''}">${f}</div></div>`).join('')}
+            ${FRIENDS.map((f, n) => `<div class="hs-run"><div class="hs-friend ${n === (list.length ? i % 3 : 0) ? 'on' : ''}">${n === i % 3 ? speaker(list[i], n) : f}</div></div>`).join('')}
           </div>
         </div>
       </div>
       <div style="position:relative;margin-top:-3px;padding:14px 14px 12px;background:linear-gradient(90deg,#0F766E 0%,#0E7490 50%,#1D4ED8 100%);border-radius:26px 26px 0 0;">
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           ${canWrite ? `<button type="button" id="helloWrite" style="${BTN}${wrote ? '' : 'background:#FFC93C;border-color:#FFC93C;color:#132038;'}flex-basis:100%;min-height:50px;font-size:1.05rem;">✍️ ${wrote ? 'เขียนข้อความใหม่' : 'เขียนทักทายเพื่อนๆ'}</button>` : ''}
+          ${canWrite && !ctx.me.photoNowUrl ? `<button type="button" id="helloAvatar" style="${BTN}flex-basis:100%;min-height:50px;font-size:1.05rem;">🎭 เลือกการ์ตูนแทนตัวฉัน</button>` : ''}
           ${many ? `<button type="button" id="helloPrev" aria-label="ข้อความก่อนหน้า" style="${ROUND}">‹</button>` : ''}
           <button type="button" id="newsPause" aria-pressed="${paused}" style="${BTN}">${pauseLabel()}</button>
           ${list.length || ribbon.length ? `<button type="button" id="newsAll" style="${BTN}">ดูทั้งหมด</button>` : ''}
@@ -439,6 +447,7 @@ function showMessage(makeCtx, step) {
   const box = document.getElementById('helloBubble');
   box.innerHTML = bubble(ctx, list, i);
   document.querySelectorAll('#helloFriends .hs-friend').forEach((f, n) => f.classList.toggle('on', n === i % 3));
+  document.querySelectorAll('#helloFriends .hs-friend')[i % 3].innerHTML = speaker(list[i], i % 3);
   bindStage(makeCtx);
   runAcross(i % 3);
 }
@@ -589,6 +598,7 @@ export function bindNews(makeCtx) {
     if (el) el.onclick = fn;
   };
   on('newsAll', () => openList(makeCtx));
+  on('helloAvatar', () => makeCtx().pickAvatar());
   on('helloWrite', () => openHello(makeCtx()));
   on('helloPrev', () => showMessage(makeCtx, -1));
   on('helloNext', () => showMessage(makeCtx, 1));

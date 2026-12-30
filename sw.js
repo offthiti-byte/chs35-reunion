@@ -1,10 +1,10 @@
-const CACHE_NAME = 'chs35-pwa-v24';
+const CACHE_NAME = 'chs35-pwa-v25';
 const STATIC_ASSETS = [
   './',
   './index.html',
   './demo-guide.html',
   './manifest.webmanifest',
-  './css/styles.css?v=24',
+  './css/styles.css?v=25',
   './js/promptpay.js',
   './js/image-utils.js',
   './js/room-avatars.js',
@@ -15,13 +15,14 @@ const STATIC_ASSETS = [
   './js/store.js',
   './js/news.js',
   './js/reactions.js',
+  './js/avatars.js',
   './js/shops.js',
   './js/songs.js',
   './js/photos.js',
   './js/lost-room.js',
   './js/pics.js',
   './js/editors.js',
-  './js/app.js?v=24',
+  './js/app.js?v=25',
   './public/images/chslogo.png',
   './public/images/happy-genx-animated.svg'
 ];

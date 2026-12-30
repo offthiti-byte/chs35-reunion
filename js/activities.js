@@ -2,6 +2,7 @@
  * ฉ.ส. 35 — กิจกรรมชวนคุย: คำถามวันนี้ และเกมทายชื่อเล่นเพื่อน
  * ไม่ต้องแก้ฐานข้อมูล: คำตอบเก็บเป็นเรื่องเล่ารวมทั้งรุ่น (stories) คะแนนเก็บในแชทรวม (globalChat) เพื่อนที่ยืนยันแล้วเท่านั้นที่เห็น
  */
+import { realPhoto } from './avatars.js';
 
 // คำถามหมุนเองวันละข้อตามลำดับ แก้ถ้อยคำได้ แต่ถ้าเพิ่มหรือลบข้อ คำถามของวันก่อนๆ จะเลื่อนไปด้วย
 // quick = คำตอบสำเร็จรูปให้แตะแล้วส่ง  คำถามต้องถามเรื่องของผู้ตอบเอง ไม่ชวนพูดแทนเพื่อน
@@ -120,7 +121,7 @@ export function buildRound({ profiles, meId, canSeePhoto, size = 10, rand = Math
   const nicknames = [...new Set(friends.map(nick))];
   if (nicknames.length < 4) return [];
   const fullName = (p) => String(p.currentName || p.maidenName || '').trim();
-  const photoOf = (p) => p.photoThenUrl || p.photoNowUrl || '';
+  const photoOf = (p) => p.photoThenUrl || realPhoto(p.photoNowUrl) || '';
   const withPhoto = shuffle(friends.filter((p) => photoOf(p) && canSeePhoto(p)), rand);
   const used = new Set(withPhoto.map((p) => p.id));
   const withName = shuffle(friends.filter((p) => !used.has(p.id) && fullName(p) && !fullName(p).includes(nick(p))), rand);
