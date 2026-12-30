@@ -59,7 +59,20 @@ let careFilter = 'all';
 let adminRoomFilter = 'all';
 let showAllFeelings = false;
 let showAllAnnouncements = false;
+let hideInstallCard = localStorage.getItem('chs35_hide_install_card') === '1';
+let deferredInstallPrompt = null;
 let countdownInterval = null;
+
+function hapticTap(ms = 10) {
+  try {
+    if (navigator.vibrate) navigator.vibrate(ms);
+  } catch {}
+}
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+});
 let activeRecorder = null;
 let activeMicStream = null;
 let voiceTimerInterval = null;
@@ -389,7 +402,117 @@ function updateHeaderRoleBadge() {
   }
 }
 
+function updateNotificationBadge() {
+  const badge = document.getElementById('notifBadge');
+  if (!badge) return;
+  const me = getActiveProfile(state);
+  let count = state.announcements.filter((a) => a.isPinned).length + (state.meetings || []).length;
+  if (isPresident(me)) {
+    count += (state.roomAccessRequests || []).filter((r) => r.status === 'pending').length;
+    count += state.registrations.filter((r) => r.paymentStatus === 'pending').length;
+  }
+  badge.textContent = String(count);
+  badge.style.display = count > 0 ? 'inline-flex' : 'none';
+}
+
+function openGlobalSearchModal() {
+  hapticTap(10);
+  openModal(`
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <h3>🔍 ค้นหาด่วนทั่วทั้งแอพ ฉ.ส. 35</h3>
+      <button class="icon-circle-btn" id="closeGsModal">✕</button>
+    </div>
+    <input type="search" id="gsQueryInput" class="input" placeholder="พิมพ์ชื่อเล่นเพื่อน, จังหวัด, ห้อง ม.6.x, ทริป หรือประกาศ..." autofocus />
+    <div id="gsResultsBox" style="margin-top:12px;display:flex;flex-direction:column;gap:8px;max-height:55dvh;overflow-y:auto;"></div>
+  `);
+  document.getElementById('closeGsModal').onclick = closeModal;
+  const inp = document.getElementById('gsQueryInput');
+  const box = document.getElementById('gsResultsBox');
+  const runSearch = () => {
+    const q = inp.value.trim().toLowerCase();
+    if (!q) {
+      box.innerHTML = `<p style="color:var(--ink-muted);font-size:0.9rem;">ลองพิมพ์เช่น <strong>“พิษณุโลก”</strong>, <strong>“หมอต้อม”</strong>, <strong>“ญี่ปุ่น”</strong>, <strong>“ผ้าป่า”</strong> หรือชื่อเล่นเพื่อนได้เลยครับ</p>`;
+      return;
+    }
+    const items = [];
+    state.profiles
+      .filter((p) => `${p.nickname} ${p.maidenName} ${p.currentName} ${p.province} ${p.occupation} ${getRoomCode(state, p.roomId)}`.toLowerCase().includes(q))
+      .slice(0, 6)
+      .forEach((p) => items.push({ icon: '👧', title: `${p.nickname} (${getRoomCode(state, p.roomId)})`, sub: `${p.currentName || p.maidenName} • ${p.province || ''}`, action: () => { selectedRoomFilter = Number(p.roomId) || 'all'; yearbookSearch = p.nickname; closeModal(); setTab('yearbook'); } }));
+    state.trips
+      .filter((t) => `${t.title} ${t.description}`.toLowerCase().includes(q))
+      .forEach((t) => items.push({ icon: '✈️', title: t.title, sub: t.dateLabel, action: () => { registerSubTab = 'travel'; closeModal(); setTab('register'); } }));
+    (state.rallies || [])
+      .filter((r) => `${r.title} ${r.description}`.toLowerCase().includes(q))
+      .forEach((r) => items.push({ icon: '🙏', title: r.title, sub: r.dateLabel, action: () => { registerSubTab = 'travel'; closeModal(); setTab('register'); } }));
+    state.announcements
+      .filter((a) => `${a.title} ${a.body}`.toLowerCase().includes(q))
+      .forEach((a) => items.push({ icon: '📣', title: a.title, sub: a.createdAt, action: () => { closeModal(); setTab('home'); } }));
+
+    box.innerHTML = items.length
+      ? items.map((it, i) => `<button type="button" class="card" data-gs-idx="${i}" style="margin:0;padding:12px;text-align:left;cursor:pointer;"><strong>${it.icon} ${esc(it.title)}</strong><div style="font-size:0.82rem;color:var(--ink-muted);">${esc(it.sub)}</div></button>`).join('')
+      : `<p style="color:var(--ink-muted);">ไม่พบข้อมูลที่ตรงกับ “${esc(q)}”</p>`;
+    items.forEach((it, i) => {
+      const btn = box.querySelector(`[data-gs-idx="${i}"]`);
+      if (btn) btn.onclick = it.action;
+    });
+  };
+  inp.oninput = runSearch;
+  runSearch();
+}
+
+function openNotificationsModal() {
+  hapticTap(10);
+  const me = getActiveProfile(state);
+  const pendingReq = isPresident(me) ? (state.roomAccessRequests || []).filter((r) => r.status === 'pending').length : 0;
+  const pendingSlip = isPresident(me) ? state.registrations.filter((r) => r.paymentStatus === 'pending').length : 0;
+  openModal(`
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <h3>🔔 ศูนย์แจ้งเตือน ฉ.ส. 35</h3>
+      <button class="icon-circle-btn" id="closeNotifModal">✕</button>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      <div class="card card-warm" style="margin:0;padding:12px;">
+        <strong>🟢 สถานะระบบ Cloud: ซิงก์เรียลไทม์ปกติ</strong>
+        <div style="font-size:0.82rem;color:var(--ink-muted);">ข้อมูลทั้ง 12 ห้องเชื่อมกับ Supabase Cloud (สิงคโปร์) แล้ว</div>
+      </div>
+      ${
+        pendingReq > 0
+          ? `<button type="button" class="card" id="nfGoRar" style="margin:0;padding:12px;text-align:left;cursor:pointer;border-color:var(--coral);">
+               <strong>🔑 มีคำขออนุญาตเข้าเยี่ยมห้องอื่น ${pendingReq} รายการ</strong>
+               <div style="font-size:0.82rem;color:var(--coral);">แตะเพื่อเข้าไปกดอนุมัติในหน้าจัดการรุ่น →</div>
+             </button>`
+          : ''
+      }
+      ${
+        pendingSlip > 0
+          ? `<button type="button" class="card" id="nfGoSlip" style="margin:0;padding:12px;text-align:left;cursor:pointer;border-color:var(--coral);">
+               <strong>💳 มีสลิปโอนเงินรอตรวจสอบ ${pendingSlip} รายการ</strong>
+               <div style="font-size:0.82rem;color:var(--coral);">แตะเพื่อตรวจสลิปและยืนยันรับเงิน →</div>
+             </button>`
+          : ''
+      }
+      <button type="button" class="card" id="nfGoMeet" style="margin:0;padding:12px;text-align:left;cursor:pointer;">
+        <strong>📹 นัดประชุมตัวแทน 12 ห้อง (Google Meet)</strong>
+        <div style="font-size:0.82rem;color:var(--ink-muted);">วันอาทิตย์ที่ 17 มกราคม 2570 • 20:00 – 20:30 น.</div>
+      </button>
+      <button type="button" class="card" id="nfGoPoll" style="margin:0;padding:12px;text-align:left;cursor:pointer;">
+        <strong>🗳️ กำลังเปิดโหวตเวลาและสถานที่ (เสาร์ 13 มี.ค. 2570)</strong>
+        <div style="font-size:0.82rem;color:var(--ink-muted);">แตะเพื่อเข้าไปโหวตและดูรูปร้านอาหาร →</div>
+      </button>
+    </div>
+  `);
+  document.getElementById('closeNotifModal').onclick = closeModal;
+  const gRar = document.getElementById('nfGoRar');
+  if (gRar) gRar.onclick = () => { closeModal(); setTab('admin'); };
+  const gSlip = document.getElementById('nfGoSlip');
+  if (gSlip) gSlip.onclick = () => { closeModal(); setTab('admin'); };
+  document.getElementById('nfGoMeet').onclick = () => { closeModal(); setTab('home'); };
+  document.getElementById('nfGoPoll').onclick = () => { closeModal(); setTab('polls'); };
+}
+
 function setTab(tabName) {
+  hapticTap(10);
   currentTab = tabName;
   document.querySelectorAll('[data-tab]').forEach((b) => {
     b.classList.toggle('active', b.dataset.tab === tabName);
@@ -559,6 +682,27 @@ function renderHome() {
 
   return `
     <section class="view-section">
+      <!-- Smart Install-to-Home-Screen Card (Commercial Mobile App Feel for iPhone & Android) -->
+      ${
+        !hideInstallCard && window.self === window.top
+          ? `
+        <div class="install-app-card" id="installAppCard">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <img src="${getLogoSrc()}" alt="ไอคอน ฉ.ส. 35" style="width:42px;height:42px;border-radius:50%;background:#FFF;padding:2px;" />
+            <div>
+              <strong style="font-family:var(--font-display);font-size:0.96rem;">📲 ติดตั้ง “ฉ.ส. 35” ลงหน้าจอมือถือ (เหมือนแอพแท้ 0 MB!)</strong>
+              <div style="font-size:0.8rem;color:#DCE7FF;">แตะไอคอนเข้าใช้งานได้ทันที ไม่ต้องค้นหาลิงก์ในไลน์อีกต่อไป</div>
+            </div>
+          </div>
+          <div class="btn-row" style="gap:6px;">
+            <button type="button" class="btn btn-primary btn-sm" id="installAppActionBtn" style="min-height:38px;">📲 วิธีเพิ่มลงหน้าจอ</button>
+            <button type="button" class="btn btn-outline btn-sm" id="dismissInstallBtn" style="min-height:38px;background:rgba(255,255,255,0.12);color:#FFF;border-color:rgba(255,255,255,0.3);">✕</button>
+          </div>
+        </div>
+      `
+          : ''
+      }
+
       <!-- IG-Style 12-Room Story Rings with Cute Animated High-School Girl Avatars -->
       <div class="story-rings-strip" aria-label="ทางลัดเข้าห้อง ม.6.1 ถึง ม.6.12">
         ${dash.roomRows
@@ -1018,6 +1162,48 @@ function bindHomeEvents() {
 
   const onboardBtn = document.getElementById('homeOnboardBtn');
   if (onboardBtn) onboardBtn.onclick = () => openOnboardingModal();
+
+  const dismissInst = document.getElementById('dismissInstallBtn');
+  if (dismissInst) {
+    dismissInst.onclick = () => {
+      hideInstallCard = true;
+      localStorage.setItem('chs35_hide_install_card', '1');
+      document.getElementById('installAppCard')?.remove();
+    };
+  }
+  const installBtn = document.getElementById('installAppActionBtn');
+  if (installBtn) {
+    installBtn.onclick = async () => {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+      } else {
+        openModal(`
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <h3>📲 วิธีเพิ่มแอพ “ฉ.ส. 35” ลงหน้าจอมือถือ</h3>
+            <button class="icon-circle-btn" id="closeA2hsModal">✕</button>
+          </div>
+          <div class="card card-warm" style="margin:10px 0;">
+            <strong>🍎 สำหรับ iPhone / iPad (เปิดผ่าน Safari):</strong>
+            <ol style="margin:6px 0 0;padding-left:20px;font-size:0.94rem;">
+              <li>แตะปุ่ม <strong>แชร์ (สี่เหลี่ยมมีลูกศรชี้ขึ้น ⬆️)</strong> ด้านล่างจอ</li>
+              <li>เลื่อนลงแล้วแตะ <strong>“เพิ่มไปยังหน้าจอโฮม (Add to Home Screen)”</strong></li>
+              <li>กด <strong>“เพิ่ม”</strong> — ตราโรงเรียน ฉ.ส. 35 จะขึ้นบนหน้าจอมือถือทันที!</li>
+            </ol>
+          </div>
+          <div class="card" style="margin:10px 0;">
+            <strong>🤖 สำหรับ Android (เปิดผ่าน Chrome):</strong>
+            <ol style="margin:6px 0 0;padding-left:20px;font-size:0.94rem;">
+              <li>แตะปุ่ม <strong>จุด 3 จุด (⋮)</strong> มุมขวาบน</li>
+              <li>แตะ <strong>“ติดตั้งแอป”</strong> หรือ <strong>“เพิ่มลงหน้าจอหลัก”</strong></li>
+            </ol>
+          </div>
+        `);
+        document.getElementById('closeA2hsModal').onclick = closeModal;
+      }
+    };
+  }
 
   const inlineDemoBtn = document.getElementById('toggleInlineDemoBtn');
   const inlineDemoBox = document.getElementById('inlineDemoContainer');
@@ -4810,6 +4996,7 @@ function openCloudConfigModal() {
 function render() {
   renderGlobalBroadcast();
   syncHeaderLogo();
+  updateNotificationBadge();
   const main = document.getElementById('appMain');
   if (!main) return;
   if (countdownInterval) clearInterval(countdownInterval);
@@ -4849,8 +5036,28 @@ function initApp() {
 
   document.getElementById('brandHomeBtn').onclick = () => setTab('home');
   document.getElementById('roleSwitchBtn').onclick = openRoleSwitcherModal;
+  const gsBtn = document.getElementById('globalSearchBtn');
+  if (gsBtn) gsBtn.onclick = openGlobalSearchModal;
+  const nbBtn = document.getElementById('notifBellBtn');
+  if (nbBtn) nbBtn.onclick = openNotificationsModal;
   const themeBtn = document.getElementById('themeSwitchBtn');
   if (themeBtn) themeBtn.onclick = openThemeSwitcherModal;
+
+  const splash = document.getElementById('appSplash');
+  if (splash) {
+    if (window.self !== window.top) splash.remove();
+    else setTimeout(() => splash.classList.add('hide'), 620);
+  }
+
+  const syncOfflineUi = () => {
+    const offEl = document.getElementById('offlineBanner');
+    const dot = document.getElementById('cloudSyncDot');
+    if (offEl) offEl.style.display = navigator.onLine ? 'none' : 'block';
+    if (dot) dot.style.color = navigator.onLine ? '#34D399' : '#F59E0B';
+  };
+  window.addEventListener('online', syncOfflineUi);
+  window.addEventListener('offline', syncOfflineUi);
+  syncOfflineUi();
 
   document.getElementById('fontDownBtn').onclick = () => {
     state.fontScale = Math.max(0, (state.fontScale ?? 1) - 1);
