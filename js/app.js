@@ -61,6 +61,7 @@ import {
 } from './image-utils.js';
 import { renderShops, bindShops, hasShop, isShop } from './shops.js';
 import { renderNews, bindNews } from './news.js';
+import { avatarOf, avatarPicker, bindAvatarPicker, realPhoto } from './avatars.js';
 import { renderPhotoCorner, bindPhotoCorner, removePhotosOf, shrinkPhoto } from './photos.js';
 import { renderLostRoom, bindLostRoom } from './lost-room.js';
 
@@ -947,6 +948,34 @@ async function bindOwnProfile(id) {
   }
 }
 
+function openAvatarModal() {
+  const me = getActiveProfile(state);
+  const oldPhoto = realPhoto(me.photoNowUrl);
+  let pick = me.photoNowUrl || '';
+  openModal(`
+    <h3>🎭 เลือกการ์ตูนแทนตัวคุณ</h3>
+    <p>การ์ตูนตัวนี้จะพูดแทนคุณบนเวทีทักทาย และขึ้นแทนรูปโปรไฟล์ เปลี่ยนได้ตลอด${oldPhoto ? ' <strong>ตอนนี้คุณใช้รูปจริงอยู่ ถ้าบันทึกการ์ตูน รูปจริงจะถูกแทนที่</strong>' : ''}</p>
+    ${avatarPicker(pick)}
+    <div class="btn-row" style="justify-content:flex-end;position:sticky;bottom:-24px;background:#FFF;padding:12px 0 24px;margin:8px 0 -24px;">
+      <button type="button" class="btn btn-outline" id="avCancel">ยกเลิก</button>
+      <button type="button" class="btn btn-primary" id="avSave">ใช้ตัวนี้</button>
+    </div>
+  `);
+  bindAvatarPicker(document.querySelector('[data-avatars]'), (url) => {
+    pick = url || oldPhoto;
+  });
+  document.getElementById('avCancel').onclick = closeModal;
+  document.getElementById('avSave').onclick = () => {
+    const mine = state.profiles.find((p) => p.id === me.id);
+    if (!mine) return;
+    mine.photoNowUrl = pick;
+    persist();
+    closeModal();
+    render();
+    showToast(avatarOf(pick) ? `“${avatarOf(pick).name}” เป็นตัวแทนของคุณแล้ว 🎉` : 'บันทึกแล้ว');
+  };
+}
+
 function openAccountModal() {
   const me = getActiveProfile(state);
   const links = myLinks(state.profiles);
@@ -956,6 +985,7 @@ function openAccountModal() {
     ${isCommittee() || isRoomRep() || !links.length ? '' : `<p>${links.some((m) => m.approved) ? '<span class="badge-soft badge-green">✅ กรรมการยืนยันแล้ว</span>' : '<span class="badge-soft badge-coral">⏳ รอกรรมการยืนยัน</span>'}</p>`}
     <div style="display:flex;flex-direction:column;gap:10px;">
       ${links.length ? '' : '<button type="button" class="btn btn-primary" id="acWho">ลงทะเบียนหรือเลือกชื่อของฉัน</button>'}
+      ${me.id !== 'guest' && newsContext().trusted ? '<button type="button" class="btn btn-primary" id="acAvatar">🎭 เลือกการ์ตูนแทนตัวฉัน</button>' : ''}
       ${isCommittee() ? '' : '<button type="button" class="btn btn-navy" id="acCommittee">👑 ใส่รหัสกรรมการหรือตัวแทนห้อง</button>'}
       <button type="button" class="btn btn-outline" id="acOut">🚪 ออกจากเครื่องนี้ (ลบข้อมูลในเครื่อง)</button>
       <button type="button" class="btn btn-outline" id="acClose">ปิด</button>
@@ -966,6 +996,7 @@ function openAccountModal() {
     if (el) el.onclick = fn;
   };
   on('acWho', openIdentityModal);
+  on('acAvatar', openAvatarModal);
   on('acCommittee', () => {
     closeModal();
     openGate('committee');
@@ -1363,6 +1394,7 @@ function newsContext() {
   return {
     state, me, esc, openModal, closeModal, render,
     demo: IS_DEMO,
+    pickAvatar: openAvatarModal,
     committee: isPresident(me),
     trusted: IS_DEMO || isCommittee() || isRoomRep() || access.mine.some((m) => m.approved),
     toast: showToast,
@@ -5284,7 +5316,7 @@ function openOnboardingModal({ forgot = false } = {}) {
       <button class="icon-circle-btn" id="closeObModal">✕</button>
     </div>
     <p style="font-size:0.9rem;color:var(--ink-muted);">
-      กรอกข้อมูลและ <strong>อัปโหลดภาพตัวเอง</strong> เพื่อดึงเข้าห้อง <strong>ม.6.1–ม.6.12</strong> หรือ <strong>เพื่อนเก่า ม.ต้น</strong> ให้เพื่อนร่วมห้องได้เห็นหน้ากันและคุยกันในแชทรวมของห้องครับ
+      กรอกข้อมูล แล้ว <strong>เลือกการ์ตูนแทนตัว หรืออัปโหลดภาพตัวเอง</strong> เพื่อดึงเข้าห้อง <strong>ม.6.1–ม.6.12</strong> หรือ <strong>เพื่อนเก่า ม.ต้น</strong> ให้เพื่อนร่วมห้องได้เจอและคุยกันในแชทรวมของห้องครับ
     </p>
     <form id="onboardingForm" class="form-grid two-col" style="margin-top:10px;">
       <div class="form-group">
@@ -5307,8 +5339,12 @@ function openOnboardingModal({ forgot = false } = {}) {
           ✓ ไม่เป็นไรเลยเพื่อน! ระบบจะลงชื่อไว้ในกลุ่ม “รอเพื่อนช่วยดูห้อง” เดี๋ยวประธานรุ่นหรือเพื่อนๆ จะช่วยย้ายเข้าห้องเดิมให้ครับ
         </small>
       </div>
+      <div class="form-group" style="grid-column:1/-1;">
+        <label>🎭 เลือกการ์ตูนแทนตัวเอง (ไม่ต้องใส่รูปจริงก็ได้)</label>
+        ${avatarPicker('')}
+      </div>
       <div class="form-group">
-        <label>📸 ภาพตัวเองปัจจุบัน (เพื่อนในห้องจะเห็นรูปนี้!)</label>
+        <label>📸 หรือใช้ภาพตัวเองปัจจุบัน (ไม่บังคับ)</label>
         <input type="file" accept="image/*" id="obPhotoNowFile" class="input" style="padding:8px;" />
         <small id="obPhotoNowInfo" style="color:var(--green);">ย่อขนาดอัตโนมัติ &lt;150KB ไม่เปลืองพื้นที่</small>
       </div>
@@ -5353,11 +5389,17 @@ function openOnboardingModal({ forgot = false } = {}) {
 
   document.getElementById('closeObModal').onclick = closeModal;
   document.getElementById('cancelObBtn').onclick = closeModal;
+  const clearObAvatar = bindAvatarPicker(document.getElementById('onboardingForm'), (url) => {
+    obPhotoNow = url;
+    document.getElementById('obPhotoNowFile').value = '';
+    document.getElementById('obPhotoNowInfo').textContent = url ? `ใช้การ์ตูน “${avatarOf(url).name}” แทนรูปแล้ว ✓` : 'เลือกการ์ตูนหรือภาพตัวเองทีหลังได้';
+  });
   document.getElementById('obPhotoNowFile').onchange = async (e) => {
     const f = e.target.files?.[0];
     if (!f) return;
     const res = await shrinkPhoto(f, 720, 50);
     obPhotoNow = res.dataUrl;
+    clearObAvatar();
     document.getElementById('obPhotoNowInfo').textContent = `อัปโหลดและย่อภาพแล้ว (${res.approxKb} KB) ✓`;
   };
   document.getElementById('obPhotoThenFile').onchange = async (e) => {
@@ -5628,7 +5670,8 @@ function openProfileEditorModal(existing, defaultRoomId = 1, lockRoom = false) {
       <div class="form-group"><label>อีเมล (รับเตือนนัดเลี้ยงรุ่น)</label><input class="input" type="email" id="pfEmail" value="${esc(existing?.email || '')}" /></div>
       <div class="form-group"><label>อาชีพ / ฝากร้านเพื่อน</label><input class="input" id="pfOcc" value="${esc(existing?.occupation || '')}" /></div>
       <div class="form-group" style="grid-column:1/-1;"><label>ข้อความเฟรนด์ชิปถึงเพื่อน ฉ.ส. 35</label><textarea class="input" id="pfQuote">${esc(existing?.bioQuote || '')}</textarea></div>
-      <div class="form-group"><label>📸 รูปปัจจุบัน (ย่ออัตโนมัติ)</label><input type="file" accept="image/*" id="pfPhotoNow" class="input" style="padding:8px;" /><small id="pfPhotoNowStatus" style="color:var(--green);">${tempPhotoNow ? 'มีรูปแล้ว ✓' : 'ไม่บังคับ'}</small></div>
+      <div class="form-group" style="grid-column:1/-1;"><label>🎭 การ์ตูนแทนตัว (ใช้แทนรูปปัจจุบัน)</label>${avatarPicker(tempPhotoNow)}</div>
+      <div class="form-group"><label>📸 รูปปัจจุบัน (ย่ออัตโนมัติ)</label><input type="file" accept="image/*" id="pfPhotoNow" class="input" style="padding:8px;" /><small id="pfPhotoNowStatus" style="color:var(--green);">${avatarOf(tempPhotoNow) ? 'ใช้การ์ตูนแทนรูปอยู่ ✓' : tempPhotoNow ? 'มีรูปแล้ว ✓' : 'ไม่บังคับ'}</small></div>
       <div class="form-group"><label>🎞️ รูปสมัยเรียน ฉ.ส.</label><input type="file" accept="image/*" id="pfPhotoThen" class="input" style="padding:8px;" /><small id="pfPhotoThenStatus" style="color:var(--green);">${tempPhotoThen ? 'มีรูปแล้ว ✓' : 'ไม่บังคับ'}</small></div>
       <div class="toggle-row" style="grid-column:1/-1;">
         <label style="margin:0;cursor:pointer;"><input type="checkbox" id="pfShowPhone" ${existing?.showPhone !== false ? 'checked' : ''} /> แสดงเบอร์โทรให้เพื่อนรุ่น 35</label>
@@ -5643,11 +5686,18 @@ function openProfileEditorModal(existing, defaultRoomId = 1, lockRoom = false) {
 
   document.getElementById('closeProfModal').onclick = closeModal;
   document.getElementById('cancelProfBtn').onclick = closeModal;
+  const oldPhoto = realPhoto(existing?.photoNowUrl);
+  const clearPfAvatar = bindAvatarPicker(document.getElementById('profileEditorForm'), (url) => {
+    tempPhotoNow = url || oldPhoto;
+    document.getElementById('pfPhotoNow').value = '';
+    document.getElementById('pfPhotoNowStatus').textContent = url ? (oldPhoto ? 'เมื่อบันทึก การ์ตูนจะแทนรูปเดิม (แตะการ์ตูนซ้ำเพื่อใช้รูปเดิม)' : 'ใช้การ์ตูนแทนรูปแล้ว ✓') : oldPhoto ? 'ใช้รูปเดิม ✓' : 'ไม่บังคับ';
+  });
   document.getElementById('pfPhotoNow').onchange = async (e) => {
     const f = e.target.files?.[0];
     if (!f) return;
     const res = await shrinkPhoto(f, 720, 50);
     tempPhotoNow = res.dataUrl;
+    clearPfAvatar();
     document.getElementById('pfPhotoNowStatus').textContent = `ย่อรูปเรียบร้อย (${res.approxKb} KB) ✓`;
   };
   document.getElementById('pfPhotoThen').onchange = async (e) => {

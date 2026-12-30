@@ -5,6 +5,7 @@
  * เพราะเซิร์ฟเวอร์ยอมให้เพื่อนที่ยืนยันแล้วเพิ่มส่วนนี้ได้อยู่แล้ว และเป็นผู้ใส่ authorId ให้เอง จึงสวมชื่อกันทายไม่ได้
  * สไตล์อยู่ในไฟล์นี้ทั้งหมด เครื่องที่ยังค้าง styles.css เก่าจะได้แสดงถูกต้อง
  */
+import { avatarOf, realPhoto } from './avatars.js';
 
 const isLost = (p) => Number(p.roomId) === 0;
 const FOUND_DAYS = 14;
@@ -85,7 +86,7 @@ function personCard(p, { me, trusted, committee, esc, state, roomCode }, rooms) 
   const t = tally(p, rooms);
   const own = p.id === me.id;
   const mine = t.latest.get(me.id);
-  const photos = [[p.photoThenUrl, 'สมัยเรียน'], [p.photoNowUrl, 'วันนี้']].filter(([url]) => url);
+  const photos = [[p.photoThenUrl, 'สมัยเรียน'], [p.photoNowUrl, avatarOf(p.photoNowUrl) ? 'การ์ตูนแทนตัว' : 'วันนี้']].filter(([url]) => url);
   const pics = photos.length
     ? photos
         .map(([url, label]) => `<figure style="margin:0;flex:1 1 0;min-width:0;max-width:190px;text-align:center;"><img src="${esc(url)}" alt="รูป${label}ของ ${esc(p.nickname)}" style="display:block;width:100%;height:170px;object-fit:contain;background:#F6F8FC;border-radius:12px;" /><figcaption style="font-size:0.85rem;">${label}</figcaption></figure>`)
@@ -203,7 +204,7 @@ export function bindLostRoom(h) {
         <textarea class="input" id="lostHint" maxlength="400" rows="3">${h.esc(hintOf(me))}</textarea>
         <label for="lostThen" style="display:block;margin-top:12px;"><strong>รูปสมัยเรียน</strong> ${me.photoThenUrl ? '(มีแล้ว เลือกใหม่เพื่อเปลี่ยน)' : ''}</label>
         <input type="file" accept="image/*" class="input" id="lostThen" />
-        <label for="lostNow" style="display:block;margin-top:12px;"><strong>รูปวันนี้</strong> ${me.photoNowUrl ? '(มีแล้ว เลือกใหม่เพื่อเปลี่ยน)' : ''}</label>
+        <label for="lostNow" style="display:block;margin-top:12px;"><strong>รูปวันนี้</strong> ${realPhoto(me.photoNowUrl) ? '(มีแล้ว เลือกใหม่เพื่อเปลี่ยน)' : ''}</label>
         <input type="file" accept="image/*" class="input" id="lostNow" />
         <button type="submit" class="btn btn-primary" style="width:100%;margin-top:16px;">บันทึก</button>
         <button type="button" class="btn btn-outline btn-sm" id="lostCancel" style="width:100%;margin-top:8px;">ยกเลิก</button>
