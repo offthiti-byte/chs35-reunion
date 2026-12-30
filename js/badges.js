@@ -232,7 +232,7 @@ let timer = 0;
 
 /** ไม่แทรกตอนมีหน้าต่างอื่นเปิดอยู่ กำลังพิมพ์ หรือพับแอพ */
 const busy = () =>
-  document.hidden || document.getElementById('modalRoot')?.childElementCount || document.getElementById('gateRoot')?.childElementCount || document.activeElement?.matches?.('input, textarea, select');
+  document.hidden || document.getElementById('storyView') || document.getElementById('scBig') || document.getElementById('modalRoot')?.childElementCount || document.getElementById('gateRoot')?.childElementCount || document.activeElement?.matches?.('input, textarea, select');
 
 /** เรียกหลังวาดหน้าทุกครั้ง */
 export function watchBadges(make) {
@@ -279,6 +279,8 @@ function party() {
   document.getElementById('bdgRays')?.animate?.([{ transform: 'rotate(0)' }, { transform: 'rotate(360deg)' }], { duration: 24000, iterations: Infinity });
   fireworks(document.body, 5);
 }
+
+document.addEventListener('chs35:myphoto', () => awardBadge('photo'));
 
 document.addEventListener('chs35:visits', ({ detail }) => {
   const c = makeCtx?.();

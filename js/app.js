@@ -3256,7 +3256,6 @@ function openStoryModal(prompt = '') {
 }
 
 const photoApp = {
-  onMine: () => awardBadge('photo'),
   esc, openModal, closeModal, showToast, render,
   myName: () => {
     const me = getActiveProfile(state);
