@@ -1,0 +1,19 @@
+{
+  "name": "ฉ.ส. 35 — เลี้ยงรุ่นและหนังสือรุ่นออนไลน์",
+  "short_name": "ฉ.ส. 35",
+  "description": "บ้านกลางศิษย์เก่าโรงเรียนเฉลิมขวัญสตรี รุ่นปี 2535 (ม.6.1–ม.6.12) นัดเลี้ยงรุ่น โหวต ลงทะเบียน เก็บเงินล่วงหน้า และหนังสือรุ่นออนไลน์",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#F6F8FC",
+  "theme_color": "#123370",
+  "orientation": "portrait-primary",
+  "lang": "th",
+  "icons": [
+    {
+      "src": "./public/images/chslogo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
