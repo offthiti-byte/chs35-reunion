@@ -76,7 +76,7 @@ export function paintOwner(btn, { me, status, room, icon, esc }) {
 }
 
 /** แถบทักทายบนหน้าแรก ขึ้นเฉพาะเครื่องที่เป็นเจ้าของชื่อ ไม่ขึ้นตอนที่เพิ่งขอใช้ชื่อเดิม */
-export function renderHello({ me, status, room, esc }) {
+export function renderHello({ me, status, room, esc, extra = '' }) {
   if (status !== 'confirmed' && status !== 'new') return '';
   const ok = status === 'confirmed';
   return `<section class="member-card" aria-label="บัญชีของฉัน" style="position:relative;background:#122B62;color:#FFFFFF;border-radius:22px;padding:16px;margin:0 0 14px;overflow:hidden;">
@@ -93,6 +93,7 @@ export function renderHello({ me, status, room, esc }) {
         </div>
       </div>
       ${ok ? '<button type="button" class="btn btn-sm member-card-btn" id="helloShareCard" style="width:100%;min-height:46px;margin-top:12px;background:#FFFFFF;color:#122B62;">💌 การ์ดของฉัน ส่งให้เพื่อนดู</button>' : ''}
+      ${extra}
     </section>`;
 }
 
