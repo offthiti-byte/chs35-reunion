@@ -60,9 +60,11 @@ import {
   buildReminderEmail
 } from './image-utils.js';
 import { renderShops, bindShops, hasShop, isShop } from './shops.js';
-import { renderNews, bindNews } from './news.js';
+import { renderNews, bindNews, postedAt } from './news.js';
 import { renderPhotoCorner, bindPhotoCorner, removePhotosOf, shrinkPhoto } from './photos.js';
 import { renderLostRoom, bindLostRoom } from './lost-room.js';
+import { openPollEditor, askDeletePoll, openAnnouncementEditor, askDeleteAnnouncement, confirmDelete, canEditPost } from './editors.js';
+import { loadPics, picTag, hasPic, shrinkPic, savePic, picError } from './pics.js';
 
 import {
   SONG_POLL,
@@ -524,6 +526,7 @@ function openNotificationsModal() {
   const me = getActiveProfile(state);
   const pendingReq = isPresident(me) ? (state.roomAccessRequests || []).filter((r) => r.status === 'pending').length : 0;
   const pendingSlip = isPresident(me) ? state.registrations.filter((r) => r.paymentStatus === 'pending').length : 0;
+  const openPolls = withoutSongPoll(state.polls).filter((p) => getPollScheduleState(p).canVote);
   openModal(`
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
       <h3>🔔 ศูนย์แจ้งเตือน ฉ.ส. 35</h3>
@@ -550,14 +553,18 @@ function openNotificationsModal() {
              </button>`
           : ''
       }
-      <button type="button" class="card" id="nfGoMeet" style="margin:0;padding:12px;text-align:left;cursor:pointer;">
-        <strong>📹 นัดประชุมตัวแทน 12 ห้อง (Google Meet)</strong>
-        <div style="font-size:0.82rem;color:var(--ink-muted);">วันอาทิตย์ที่ 17 มกราคม 2570 • 20:00 – 20:30 น.</div>
-      </button>
-      <button type="button" class="card" id="nfGoPoll" style="margin:0;padding:12px;text-align:left;cursor:pointer;">
-        <strong>🗳️ กำลังเปิดโหวตเวลาและสถานที่ (เสาร์ 13 มี.ค. 2570)</strong>
-        <div style="font-size:0.82rem;color:var(--ink-muted);">แตะเพื่อเข้าไปโหวตและดูรูปร้านอาหาร →</div>
-      </button>
+      ${(state.meetings || [])
+        .map((mt) => `<button type="button" class="card" data-nf-go="home" style="margin:0;padding:12px;text-align:left;cursor:pointer;">
+        <strong>📹 ${esc(mt.title)}</strong>
+        <div style="font-size:0.82rem;color:var(--ink-muted);">${esc(mt.dateLabel)}</div>
+      </button>`)
+        .join('')}
+      ${openPolls
+        .map((p) => `<button type="button" class="card" data-nf-go="polls" style="margin:0;padding:12px;text-align:left;cursor:pointer;">
+        <strong>🗳️ ${esc(p.question)}</strong>
+        <div style="font-size:0.82rem;color:var(--ink-muted);">แตะเพื่อเข้าไปโหวต →</div>
+      </button>`)
+        .join('')}
     </div>
   `);
   document.getElementById('closeNotifModal').onclick = closeModal;
@@ -565,8 +572,13 @@ function openNotificationsModal() {
   if (gRar) gRar.onclick = () => { closeModal(); setTab('admin'); };
   const gSlip = document.getElementById('nfGoSlip');
   if (gSlip) gSlip.onclick = () => { closeModal(); setTab('admin'); };
-  document.getElementById('nfGoMeet').onclick = () => { closeModal(); setTab('home'); };
-  document.getElementById('nfGoPoll').onclick = () => { closeModal(); setTab('polls'); };
+  document.querySelectorAll('[data-nf-go]').forEach((b) => {
+    b.onclick = () => {
+      if (b.dataset.nfGo === 'polls') pollsSubTab = 'polls';
+      closeModal();
+      setTab(b.dataset.nfGo);
+    };
+  });
 }
 
 function setTab(tabName) {
@@ -1792,19 +1804,16 @@ function renderHome() {
       <div class="section-head" id="sec-pr">
         <div>
           <h2 class="section-title">📣 ประชาสัมพันธ์กลาง &amp; กิจกรรมโรงเรียนเฉลิมขวัญสตรี</h2>
-          <p class="section-sub">ประธานรุ่นและเพื่อนที่ได้รับมอบหมายร่วมลงข่าวได้ • เพื่อนทุกคนแสดงความเห็นและตกลงกันใต้ประกาศได้เลย</p>
+          <p class="section-sub">เพื่อนที่กรรมการยืนยันแล้วลงประกาศได้ทุกคน และตกลงกันใต้ประกาศได้เลย<br />⚠️ เรื่องโอนเงิน เชื่อเฉพาะประกาศที่มีกล่อง 💳 ช่องทางโอนเงิน เท่านั้น</p>
         </div>
         <div class="btn-row">
-          ${
-            isPresident(me) || (me.isPrDelegate && me.isVerified)
-              ? '<button type="button" class="btn btn-primary btn-sm" id="homePostAnnBtn">📢 โพสต์ประกาศ / กิจกรรมโรงเรียน</button>'
-              : ''
-          }
+          <button type="button" class="btn btn-primary" id="homePostAnnBtn">📢 ลงประกาศ</button>
           <a href="${esc(event.venueMapUrl)}" target="_blank" rel="noopener" class="btn btn-outline btn-sm">🗺️ แผนที่งานเลี้ยงรุ่น</a>
         </div>
       </div>
       <div>
-        ${state.announcements
+        ${[...state.announcements]
+          .sort((a, b) => Number(Boolean(b.isPinned)) - Number(Boolean(a.isPinned)))
           .slice(0, showAllAnnouncements ? 50 : 2)
           .map((a) => {
             const comments = a.comments || [];
@@ -1814,10 +1823,12 @@ function renderHome() {
           <article class="card ${a.isPinned ? 'card-warm' : ''}">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
               <span class="badge-soft ${a.isPinned ? 'badge-coral' : 'badge-navy'}">${a.isPinned ? '📌 ' : ''}${esc(a.tag)}</span>
-              <span style="font-size:0.82rem;color:var(--ink-muted);">${esc(a.createdAt)}</span>
+              <span style="font-size:0.82rem;color:var(--ink-muted);">${postedAt(a) && String(a.createdAt).startsWith('โดย ') ? `${formatThaiDateTime(postedAt(a))} • ` : ''}${esc(a.createdAt)}</span>
             </div>
-            <h3 style="font-size:1.14rem;margin-bottom:6px;">${esc(a.title)}</h3>
-            <p style="margin-bottom:10px;color:var(--ink);white-space:pre-line;">${esc(a.body)}</p>
+            <h3 style="font-size:1.14rem;margin-bottom:6px;overflow-wrap:anywhere;">${esc(a.title)}</h3>
+            ${a.whenAt ? `<p style="margin-bottom:6px;font-weight:700;color:var(--navy);">📅 ${esc(formatThaiDateTime(a.whenAt))}</p>` : ''}
+            <p style="margin-bottom:10px;color:var(--ink);white-space:pre-line;overflow-wrap:anywhere;">${esc(a.body)}</p>
+            ${picTag(a, `ภาพประกอบ ${a.title}`, 'display:block;max-width:100%;max-height:420px;border-radius:14px;margin-bottom:12px;', esc)}
             ${renderPaymentAttachmentBox(a.paymentInfo, a.title, a.id)}
             <div class="btn-row" style="margin-bottom:12px;">
               <button type="button" class="btn ${isJoined ? 'btn-green' : 'btn-outline'} btn-sm" data-join-ann="${a.id}">
@@ -1826,6 +1837,8 @@ function renderHome() {
               <button type="button" class="btn btn-outline btn-sm" data-share-ann="${a.id}">📋 คัดลอกส่ง LINE / FB</button>
               <a href="https://line.me/R/msg/text/?${encodeURIComponent(`📣 ${a.title}\n${a.body}\n👉 ${location.href.split('#')[0]}`)}" target="_blank" rel="noopener" class="btn btn-line btn-sm">💬 ส่งเข้า LINE</a>
               ${isPresident(me) ? `<button type="button" class="btn btn-primary btn-sm" data-email-ann="${a.id}">👑📧 ส่งอีเมลผู้ลงทะเบียน</button>` : ''}
+              ${canEditPost(editorApp(), a) ? `<button type="button" class="btn btn-outline btn-sm" data-edit-ann="${a.id}">✏️ แก้ไข</button>
+              <button type="button" class="btn btn-outline btn-sm" data-del-ann="${a.id}">🗑️ ลบ</button>` : ''}
             </div>
 
             <!-- Discussion / Consensus Thread under each Announcement -->
@@ -1860,7 +1873,7 @@ function renderHome() {
           </article>
         `;
           })
-          .join('')}
+          .join('') || '<div class="card" style="text-align:center;"><p style="margin:0;">ยังไม่มีประกาศค่ะ</p></div>'}
       </div>
       ${
         state.announcements.length > 2
@@ -2073,6 +2086,13 @@ function bindHomeEvents() {
       copyText(`📣 ${a.title}\n\n${a.body}${payText}\n\n👉 เปิดเว็บแอป ฉ.ส. 35 (มี QR สแกนได้เลย): ${location.href.split('#')[0]}`, 'คัดลอกประกาศพร้อมข้อมูลบัญชีส่งเข้า LINE / Facebook แล้ว!');
     };
   });
+  document.querySelectorAll('[data-edit-ann]').forEach((btn) => {
+    btn.onclick = () => openAnnouncementEditor(editorApp(), btn.dataset.editAnn);
+  });
+  document.querySelectorAll('[data-del-ann]').forEach((btn) => {
+    btn.onclick = () => askDeleteAnnouncement(editorApp(), btn.dataset.delAnn);
+  });
+  loadPics();
   bindPaymentAttachmentButtons();
   document.querySelectorAll('[data-email-ann]').forEach((btn) => {
     btn.onclick = () => {
@@ -3443,9 +3463,9 @@ function renderPolls() {
       <div class="section-head" style="margin-top:4px;">
         <div>
           <h2 class="section-title">🗳️ โหวตพร้อมภาพ-วิดีโอ &amp; กำหนดวัน-เวลาปิดโหวต</h2>
-          <p class="section-sub">ทุกตัวเลือกใส่ภาพประกอบ คำบรรยาย “ดีอย่างไร” และลิงก์วิดีโอรีวิวได้ เพื่อให้เพื่อนเห็นภาพจริงก่อนตัดสินใจโหวต</p>
+          <p class="section-sub">เพื่อนที่กรรมการยืนยันแล้วตั้งหัวข้อเองได้ทุกคน ทุกตัวเลือกใส่ภาพประกอบ คำบรรยาย “ดีอย่างไร” และลิงก์วิดีโอรีวิวได้ เพื่อให้เพื่อนเห็นภาพจริงก่อนตัดสินใจโหวต</p>
         </div>
-        ${isPresident(me) ? '<button class="btn btn-primary btn-sm" id="newPollBtn">➕ สร้างโพล &amp; ตั้งเวลาปิดโหวต</button>' : ''}
+        <button class="btn btn-primary" id="newPollBtn">➕ ตั้งหัวข้อโหวต</button>
       </div>
 
       ${withoutSongPoll(state.polls)
@@ -3465,15 +3485,19 @@ function renderPolls() {
                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                   <span style="font-size:0.84rem;color:var(--ink-muted);">รวม ${totalVotes} เสียง</span>
                   ${
-                    isPresident(me)
-                      ? `<button class="btn btn-outline btn-sm" data-edit-poll-time="${poll.id}" style="min-height:34px;padding:4px 10px;">⏰ ตั้งเวลาเปิด/ปิด</button>
-                         <button class="btn btn-outline btn-sm" data-toggle-poll="${poll.id}" style="min-height:34px;padding:4px 10px;">${poll.manualClosed ? 'เปิดโหวต' : 'ปิดทันที'}</button>`
+                    canEditPost(editorApp(), poll)
+                      ? `<button class="btn btn-primary btn-sm" data-edit-poll="${poll.id}" style="min-height:34px;padding:4px 10px;">✏️ แก้ไข</button>
+                         <button class="btn btn-outline btn-sm" data-edit-poll-time="${poll.id}" style="min-height:34px;padding:4px 10px;">⏰ ตั้งเวลาเปิด/ปิด</button>
+                         <button class="btn btn-outline btn-sm" data-toggle-poll="${poll.id}" style="min-height:34px;padding:4px 10px;">${poll.manualClosed ? 'เปิดโหวต' : 'ปิดทันที'}</button>
+                         <button class="btn btn-outline btn-sm" data-del-poll="${poll.id}" style="min-height:34px;padding:4px 10px;">🗑️ ลบ</button>`
                       : ''
                   }
                 </div>
               </div>
 
-              <h3 style="font-size:1.22rem;margin-bottom:6px;">${esc(poll.question)}</h3>
+              <h3 style="font-size:1.22rem;margin-bottom:6px;overflow-wrap:anywhere;">${esc(poll.question)}</h3>
+              ${poll.authorName ? `<p style="font-size:0.86rem;color:var(--ink-muted);margin-bottom:6px;">🙋‍♀️ ตั้งโดย ${esc(poll.authorName)}</p>` : ''}
+              ${poll.detail ? `<p style="white-space:pre-line;overflow-wrap:anywhere;margin-bottom:8px;">${esc(poll.detail)}</p>` : ''}
               <p style="font-size:0.84rem;color:var(--ink-muted);margin-bottom:14px;">
                 📅 ช่วงเปิดโหวต: <strong>${formatThaiDateTime(poll.opensAt)}</strong> ถึง <strong>${formatThaiDateTime(poll.closesAt)}</strong>
               </p>
@@ -3494,12 +3518,8 @@ function renderPolls() {
                     const pct = totalVotes > 0 ? Math.round((opt.votes.length / totalVotes) * 100) : 0;
                     return `
                       <div class="poll-option ${voted ? 'selected' : ''}" data-vote-poll="${poll.id}" data-vote-opt="${opt.id}" role="button" tabindex="0">
-                        <div style="display:grid;grid-template-columns:${opt.photoUrl ? '110px 1fr' : '1fr'};gap:14px;align-items:start;">
-                          ${
-                            opt.photoUrl
-                              ? `<img src="${esc(opt.photoUrl)}" alt="${esc(opt.label)}" style="width:110px;height:86px;object-fit:cover;border-radius:10px;border:1.5px solid var(--border);" />`
-                              : ''
-                          }
+                        <div style="display:grid;grid-template-columns:${hasPic(opt) ? '110px minmax(0,1fr)' : 'minmax(0,1fr)'};gap:14px;align-items:start;">
+                          ${hasPic(opt) ? `<div style="width:110px;height:86px;">${picTag(opt, opt.label, 'width:110px;height:86px;object-fit:cover;border-radius:10px;border:1.5px solid var(--border);', esc)}</div>` : ''}
                           <div>
                             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
                               <div>
@@ -3536,7 +3556,7 @@ function renderPolls() {
             </article>
           `;
         })
-        .join('')}
+        .join('') || '<div class="card" style="text-align:center;padding:28px;"><h3>ยังไม่มีหัวข้อโหวต</h3><p>ตั้งหัวข้อแรกให้เพื่อนช่วยกันเลือกได้เลยค่ะ</p></div>'}
     </section>
   `;
 }
@@ -3743,6 +3763,38 @@ function openSuggestSongModal() {
   };
 }
 
+function editorApp() {
+  const me = getActiveProfile(state);
+  return {
+    me, esc, openModal, closeModal,
+    committee: isPresident(me),
+    canPost: me.id !== 'guest' && (IS_DEMO || access.mine.some((m) => m.approved)),
+    myName: `${me.nickname} (${getRoomCode(state, me.roomId)})`,
+    banks: THAI_BANKS,
+    compress: compressImageFile,
+    toast: showToast,
+    getState: () => state,
+    save: () => {
+      persist();
+      render();
+    },
+    emailAnnouncement: openAnnouncementEmailModal
+  };
+}
+
+/** ตั้งโหวตหรือลงประกาศได้เมื่อกรรมการยืนยันแล้ว */
+function readyToPost() {
+  const app = editorApp();
+  if (app.committee || app.canPost) return app;
+  if (app.me.id === 'guest') openIdentityModal();
+  else showToast('ตั้งโหวตและลงประกาศได้เมื่อกรรมการยืนยันคุณแล้วค่ะ');
+  return null;
+}
+function openNewAnnouncementModal() {
+  const app = readyToPost();
+  if (app) openAnnouncementEditor(app);
+}
+
 function bindPollsEvents() {
   const me = getActiveProfile(state);
 
@@ -3786,6 +3838,14 @@ function bindPollsEvents() {
       render();
       showToast(poll.manualClosed ? 'ปิดโหวตเรียบร้อยแล้ว' : 'เปิดโหวตอีกครั้งตามช่วงเวลาที่ตั้งไว้');
     };
+  });
+
+  loadPics();
+  document.querySelectorAll('[data-edit-poll]').forEach((btn) => {
+    btn.onclick = () => openPollEditor(editorApp(), btn.dataset.editPoll);
+  });
+  document.querySelectorAll('[data-del-poll]').forEach((btn) => {
+    btn.onclick = () => askDeletePoll(editorApp(), btn.dataset.delPoll);
   });
 
   // Edit Poll Open/Close Schedule
@@ -3832,7 +3892,7 @@ function bindPollsEvents() {
           <div class="form-group"><label>ชื่อร้าน / สถานที่ / ตัวเลือกที่เสนอ *</label><input class="input" id="soLabel" required placeholder="เช่น ร้านอาหารริมน่านการ์เด้น" /></div>
           <div class="form-group"><label>คำบรรยาย (ดีอย่างไร? บรรยากาศ/ราคา/ที่จอดรถ) *</label><textarea class="input" id="soDetail" required placeholder="เช่น อาหารอร่อย ห้องแอร์จุได้ 150 คน จอดรถสะดวกมาก..."></textarea></div>
           <div class="form-group">
-            <label>📸 แนบรูปภาพสถานที่/ตัวอย่าง (ย่ออัตโนมัติ &lt;150KB)</label>
+            <label>📸 แนบรูปภาพสถานที่/ตัวอย่าง (ย่ออัตโนมัติ)</label>
             <input type="file" accept="image/*" id="soPhotoFile" class="input" style="padding:8px;" />
             <small id="soPhotoInfo" style="color:var(--green);"></small>
           </div>
@@ -3847,18 +3907,34 @@ function bindPollsEvents() {
       document.getElementById('soPhotoFile').onchange = async (e) => {
         const f = e.target.files?.[0];
         if (!f) return;
-        const res = await compressImageFile(f, 800, 0.72);
-        tempOptImg = res.dataUrl;
-        document.getElementById('soPhotoInfo').textContent = `ย่อรูปเรียบร้อย (${res.approxKb} KB) ✓`;
+        try {
+          tempOptImg = await shrinkPic(f);
+          document.getElementById('soPhotoInfo').textContent = 'แนบรูปแล้ว ✓';
+        } catch (err) {
+          showToast(picError(err));
+        }
       };
-      document.getElementById('suggestOptForm').onsubmit = (e) => {
+      document.getElementById('suggestOptForm').onsubmit = async (e) => {
         e.preventDefault();
-        poll.options.push({
+        const send = e.target.querySelector('[type=submit]');
+        const [label, detail, videoUrl] = ['soLabel', 'soDetail', 'soVideo'].map((id) => document.getElementById(id).value.trim());
+        let photoId = '';
+        send.disabled = true;
+        try {
+          if (tempOptImg) photoId = await savePic(tempOptImg);
+        } catch (err) {
+          send.disabled = false;
+          return showToast(picError(err));
+        }
+        const live = state.polls.find((p) => p.id === poll.id);
+        if (!live) return closeModal();
+        live.options.push({
           id: `opt-${Date.now()}`,
-          label: document.getElementById('soLabel').value.trim(),
-          detail: document.getElementById('soDetail').value.trim(),
-          photoUrl: tempOptImg,
-          videoUrl: document.getElementById('soVideo').value.trim(),
+          label,
+          detail,
+          photoUrl: '',
+          photoId,
+          videoUrl,
           proposedBy: `${me.nickname} (${getRoomCode(state, me.roomId)})`,
           votes: [me.id]
         });
@@ -3874,45 +3950,8 @@ function bindPollsEvents() {
   const newBtn = document.getElementById('newPollBtn');
   if (newBtn) {
     newBtn.onclick = () => {
-      openModal(`
-        <h3>🗳️ สร้างโพลใหม่ &amp; ตั้งวัน-เวลาปิดโหวต</h3>
-        <form id="createPollForm" class="form-grid two-col" style="margin-top:12px;">
-          <div class="form-group"><label>หมวดหมู่</label><input class="input" id="cpCat" value="สถานที่ / กิจกรรม" required /></div>
-          <div class="form-group"><label>คำถามโหวต *</label><input class="input" id="cpQ" required placeholder="เช่น เลือกร้านเลี้ยงรุ่นปีนี้ที่ไหนดี?" /></div>
-          <div class="form-group"><label>วัน-เวลาเปิดโหวต *</label><input class="input" type="datetime-local" id="cpOpen" value="2026-12-30T09:00" required /></div>
-          <div class="form-group"><label>วัน-เวลาปิดโหวตอัตโนมัติ *</label><input class="input" type="datetime-local" id="cpClose" value="2027-01-31T23:59" required /></div>
-          <div class="form-group" style="grid-column:1/-1;"><label>ตัวเลือกที่ 1 *</label><input class="input" id="cpO1" required placeholder="ชื่อตัวเลือกที่ 1" /></div>
-          <div class="form-group" style="grid-column:1/-1;"><label>คำบรรยายตัวเลือกที่ 1 (ดีอย่างไร)</label><input class="input" id="cpD1" placeholder="จุดเด่น / ราคา / บรรยากาศ" /></div>
-          <div class="form-group" style="grid-column:1/-1;"><label>ตัวเลือกที่ 2 *</label><input class="input" id="cpO2" required placeholder="ชื่อตัวเลือกที่ 2" /></div>
-          <div class="form-group" style="grid-column:1/-1;"><label>คำบรรยายตัวเลือกที่ 2 (ดีอย่างไร)</label><input class="input" id="cpD2" placeholder="จุดเด่น / ราคา / บรรยากาศ" /></div>
-          <label class="toggle-row" style="grid-column:1/-1;"><input type="checkbox" id="cpAllowSuggest" checked /> เปิดให้เพื่อนร่วมรุ่นเสนอตัวเลือกเพิ่มพร้อมรูป/วิดีโอได้</label>
-          <div class="btn-row" style="grid-column:1/-1;justify-content:flex-end;">
-            <button type="button" class="btn btn-outline btn-sm" id="cancelCpBtn">ยกเลิก</button>
-            <button type="submit" class="btn btn-primary btn-sm">เผยแพร่โพลทันที</button>
-          </div>
-        </form>
-      `);
-      document.getElementById('cancelCpBtn').onclick = closeModal;
-      document.getElementById('createPollForm').onsubmit = (e) => {
-        e.preventDefault();
-        state.polls.unshift({
-          id: `poll-${Date.now()}`,
-          category: document.getElementById('cpCat').value.trim(),
-          question: document.getElementById('cpQ').value.trim(),
-          opensAt: document.getElementById('cpOpen').value,
-          closesAt: document.getElementById('cpClose').value,
-          manualClosed: false,
-          allowSuggestions: document.getElementById('cpAllowSuggest').checked,
-          options: [
-            { id: 'o1', label: document.getElementById('cpO1').value.trim(), detail: document.getElementById('cpD1').value.trim(), photoUrl: '', videoUrl: '', proposedBy: 'ประธานรุ่น', votes: [] },
-            { id: 'o2', label: document.getElementById('cpO2').value.trim(), detail: document.getElementById('cpD2').value.trim(), photoUrl: '', videoUrl: '', proposedBy: 'ประธานรุ่น', votes: [] }
-          ]
-        });
-        persist();
-        closeModal();
-        render();
-        showToast('สร้างโพลพร้อมกำหนดวัน-เวลาปิดโหวตเรียบร้อย!');
-      };
+      const app = readyToPost();
+      if (app) openPollEditor(app);
     };
   }
 }
@@ -4673,6 +4712,13 @@ function bindTravelBodyEvents() {
       showToast('เพิ่มทริปพร้อมข้อมูลโอนเงินเรียบร้อยแล้ว!');
     };
   };
+  document.querySelectorAll('[data-edit-ann]').forEach((btn) => {
+    btn.onclick = () => openAnnouncementEditor(editorApp(), btn.dataset.editAnn);
+  });
+  document.querySelectorAll('[data-del-ann]').forEach((btn) => {
+    btn.onclick = () => askDeleteAnnouncement(editorApp(), btn.dataset.delAnn);
+  });
+  loadPics();
   bindPaymentAttachmentButtons();
   document.querySelectorAll('[data-email-ann]').forEach((btn) => {
     btn.onclick = () => {
@@ -5021,6 +5067,8 @@ function renderAdmin() {
             <button class="btn btn-outline btn-sm" id="presPrDelegateBtn">📢 มอบหมายเพื่อนช่วยประชาสัมพันธ์กิจกรรมโรงเรียน</button>
             <button class="btn btn-navy btn-sm" id="presCreateMeetBtn">📹 นัดประชุม Google Meet 12 ห้อง</button>
             <button class="btn btn-outline btn-sm" id="presAnnouncementBtn">📌 เพิ่มข่าวประชาสัมพันธ์</button>
+            <button class="btn btn-navy btn-sm" id="presEditPollsBtn">✏️ แก้ไข / ลบหัวข้อโหวต</button>
+            <button class="btn btn-navy btn-sm" id="presEditAnnsBtn">✏️ แก้ไข / ลบประกาศ</button>
             <button class="btn btn-outline btn-sm" id="presEventSettingsBtn">⚙️ แก้ไขงานปี ${event.buddhistYear} (ธีม/วัน/กำหนดโอน)</button>
             <button class="btn btn-navy btn-sm" id="presCreateEventBtn">➕ สร้างงานเลี้ยงรุ่นครั้งใหม่</button>
             <button class="btn btn-outline btn-sm" id="presEmailBtn">📧 ส่งอีเมล &amp; ปฏิทินเตือนนัด</button>
@@ -5240,6 +5288,20 @@ function bindAdminEvents() {
     document.getElementById('presPrDelegateBtn').onclick = () => openPrDelegateModal();
     document.getElementById('presCreateMeetBtn').onclick = () => openMeetEditorModal(null);
     document.getElementById('presAnnouncementBtn').onclick = () => openNewAnnouncementModal();
+    document.getElementById('presEditPollsBtn').onclick = () => {
+      pollsSubTab = 'polls';
+      setTab('polls');
+    };
+    document.getElementById('presEditAnnsBtn').onclick = () => {
+      showAllAnnouncements = true;
+      setTab('home');
+      setTimeout(() => {
+        const head = document.getElementById('sec-pr');
+        if (!head) return;
+        head.style.scrollMarginTop = '130px';
+        head.scrollIntoView();
+      }, 80);
+    };
     document.getElementById('presEventSettingsBtn').onclick = () => openEventSettingsModal(event, false);
     document.getElementById('presCreateEventBtn').onclick = () => openEventSettingsModal(null, true);
     document.getElementById('presEmailBtn').onclick = () => openEmailReminderModal();
@@ -5857,7 +5919,7 @@ function removeMembers(ids, withPosts) {
   ])
     (list || []).forEach((x) => x[key] && (x[key] = without(x[key])));
   if (withPosts)
-    for (const key of ['roomMessages', 'globalChat', 'stories', 'healthQA', 'carePosts'])
+    for (const key of ['roomMessages', 'globalChat', 'stories', 'healthQA', 'carePosts', 'polls', 'announcements'])
       state[key] = (state[key] || []).filter((x) => !gone.has(x.authorId));
 }
 
@@ -6036,89 +6098,6 @@ function openPrDelegateModal() {
   };
 }
 
-function openNewAnnouncementModal() {
-  const me = getActiveProfile(state);
-  const pres = isPresident(me);
-  let tempAnnQr = '';
-  openModal(`
-    <h3>📌 เพิ่มข่าวประชาสัมพันธ์ / กิจกรรมโรงเรียน ฉ.ส.</h3>
-    <form id="newAnnForm" class="form-grid two-col" style="margin-top:12px;">
-      <div class="form-group" style="grid-column:1/-1;">
-        <label>ประเภทประกาศ</label>
-        <select class="input" id="anTag">
-          <option value="🏫 กิจกรรมโรงเรียน ฉ.ส.">🏫 กิจกรรมโรงเรียนเฉลิมขวัญสตรี (วันสถาปนา/มุทิตาจิต/รวมรุ่น)</option>
-          <option value="🙏 ระดมพลงานบุญ / อาสา / ขอความช่วยเหลือ">🙏 ระดมพลงานบุญ / งานอาสา / ขอความช่วยเหลือ</option>
-          <option value="📣 ประกาศจากประธานรุ่น">📣 ประกาศประชาสัมพันธ์กลางรุ่น ฉ.ส. 35</option>
-          <option value="💳 ประกาศแจ้งโอนเงิน">💳 ประกาศแจ้งโอนเงินงานเลี้ยงรุ่น / ทริป</option>
-        </select>
-      </div>
-      <div class="form-group" style="grid-column:1/-1;"><label>หัวข้อประกาศ *</label><input class="input" id="anTitle" required placeholder="เช่น ชวนเพื่อน ฉ.ส. 35 ร่วมงานวันสถาปนาโรงเรียน..." /></div>
-      <div class="form-group" style="grid-column:1/-1;"><label>รายละเอียด *</label><textarea class="input" id="anBody" required placeholder="วัน เวลา สถานที่ และประเด็นที่อยากให้เพื่อนช่วยกันแสดงความเห็นหรือตกลงกัน..."></textarea></div>
-      <div style="grid-column:1/-1;padding:12px;border-radius:12px;background:var(--cream);border:1px solid var(--border);">
-        <strong style="color:var(--navy);display:block;margin-bottom:8px;">💳 แนบ QR โอนเงินและข้อมูลบัญชีธนาคารในประกาศนี้ (ไม่บังคับ)</strong>
-        <div class="form-grid two-col">
-          <div class="form-group"><label>ธนาคาร</label><select class="input" id="anBank"><option value="">-- ไม่ระบุ --</option>${THAI_BANKS.map((b) => `<option value="${b}">${b}</option>`).join('')}</select></div>
-          <div class="form-group"><label>ชื่อ–นามสกุล เจ้าของบัญชี</label><input class="input" id="anHolder" placeholder="ชื่อ-นามสกุลผู้รับโอน" /></div>
-          <div class="form-group"><label>เลขที่บัญชีธนาคาร</label><input class="input" id="anAcct" placeholder="xxx-x-xxxxx-x" /></div>
-          <div class="form-group"><label>เลขพร้อมเพย์ (สร้าง QR อัตโนมัติ)</label><input class="input" id="anPp" placeholder="เบอร์ 10 หลัก หรือเลข 13 หลัก" /></div>
-          <div class="form-group"><label>ยอดเงินที่ต้องโอน (บาท)</label><input class="input" type="number" id="anAmt" placeholder="เช่น 1200" /></div>
-          <div class="form-group"><label>หรืออัปโหลดรูป QR Code บัญชี</label><input type="file" accept="image/*" id="anQrFile" class="input" style="padding:8px;" /><small id="anQrInfo" style="color:var(--green);"></small></div>
-        </div>
-      </div>
-      ${pres ? '<label class="toggle-row" style="grid-column:1/-1;"><input type="checkbox" id="anPin" checked /> ปักหมุดบนสุดของหน้าแรก</label>' : ''}
-      ${pres ? '<label class="toggle-row" style="grid-column:1/-1;"><input type="checkbox" id="anSendEmail" /> 👑 เปิดหน้าส่งอีเมลประกาศนี้หาเพื่อนที่ลงทะเบียนทันทีหลังบันทึก (เฉพาะแอดมินคนเดียว)</label>' : ''}
-      <div class="btn-row" style="grid-column:1/-1;justify-content:flex-end;">
-        <button type="button" class="btn btn-outline btn-sm" id="cancelAnBtn">ยกเลิก</button>
-        <button type="submit" class="btn btn-primary btn-sm">📣 ประกาศทันที</button>
-      </div>
-    </form>
-  `);
-  document.getElementById('cancelAnBtn').onclick = closeModal;
-  document.getElementById('anQrFile').onchange = async (e) => {
-    const f = e.target.files?.[0];
-    if (!f) return;
-    const res = await compressImageFile(f, 640, 0.78);
-    tempAnnQr = res.dataUrl;
-    document.getElementById('anQrInfo').textContent = `แนบ QR แล้ว (${res.approxKb} KB) ✓`;
-  };
-  document.getElementById('newAnnForm').onsubmit = (e) => {
-    e.preventDefault();
-    const acct = document.getElementById('anAcct').value.trim();
-    const pp = document.getElementById('anPp').value.trim();
-    const paymentInfo = acct || pp || tempAnnQr
-      ? {
-          bankName: document.getElementById('anBank').value,
-          accountHolder: document.getElementById('anHolder').value.trim(),
-          accountNo: acct,
-          promptpayId: pp,
-          amount: Number(document.getElementById('anAmt').value || 0),
-          qrImageUrl: tempAnnQr
-        }
-      : null;
-    const authorLabel = pres ? 'ประธานรุ่น' : `${me.nickname} (${getRoomCode(state, me.roomId)} • ฝ่ายประชาสัมพันธ์กิจกรรม)`;
-    const newAnn = {
-      id: `ann-${Date.now()}`,
-      title: document.getElementById('anTitle').value.trim(),
-      body: document.getElementById('anBody').value.trim(),
-      tag: document.getElementById('anTag').value,
-      isPinned: pres ? Boolean(document.getElementById('anPin')?.checked) : false,
-      createdAt: `เมื่อสักครู่ • โดย ${authorLabel}`,
-      paymentInfo,
-      participants: [me.id],
-      comments: []
-    };
-    state.announcements.unshift(newAnn);
-    const shouldEmail = pres && Boolean(document.getElementById('anSendEmail')?.checked);
-    persist();
-    closeModal();
-    render();
-    showToast('ประกาศข่าวลงหน้าแรกพร้อมช่องแสดงความเห็นเรียบร้อยแล้ว!');
-    if (shouldEmail) {
-      openAnnouncementEmailModal(newAnn);
-    }
-  };
-}
-
 /**
  * President-ONLY Mass Announcement Email Blaster (Admin Exclusive!)
  */
@@ -6211,6 +6190,7 @@ function openEventSettingsModal(event, isNew = false) {
     customQrDataUrl: ''
   };
   let tempCustomQr = target.customQrDataUrl || '';
+  const canDropEvent = !isNew && !target.isActive && state.events.length > 1 && !state.registrations.some((r) => r.eventId === target.id);
   openModal(`
     <h3>${isNew ? '➕ สร้างงานเลี้ยงรุ่นครั้งใหม่ (ตั้งธีม/สถานที่/วิธีจ่าย/กำหนดวันโอน)' : `⚙️ ตั้งค่างานเลี้ยงรุ่นปี ${target.buddhistYear} & บัญชีรับเงิน`}</h3>
     <form id="evSetForm" class="form-grid two-col" style="margin-top:12px;">
@@ -6231,12 +6211,28 @@ function openEventSettingsModal(event, isNew = false) {
       <div class="form-group"><label>📱 เลข PromptPay กลาง (สร้าง QR อัตโนมัติ)</label><input class="input" id="esPp" value="${esc(target.promptpayId)}" required /></div>
       <div class="form-group"><label>หรืออัปโหลดรูป QR บัญชีโดยตรง</label><input type="file" accept="image/*" id="esQrFile" class="input" style="padding:8px;" /><small id="esQrInfo" style="color:var(--green);">${tempCustomQr ? 'มีรูป QR แล้ว ✓' : 'ไม่บังคับ (ใช้ PromptPay อัตโนมัติได้)'}</small></div>
       <div class="btn-row" style="grid-column:1/-1;justify-content:flex-end;">
+        ${canDropEvent ? '<button type="button" class="btn btn-outline btn-sm" id="dropEsBtn">🗑️ ลบงานนี้</button>' : ''}
         <button type="button" class="btn btn-outline btn-sm" id="cancelEsBtn">ยกเลิก</button>
         <button type="submit" class="btn btn-primary btn-sm">💾 ${isNew ? 'สร้างและเปิดใช้งานรอบนี้' : 'บันทึกการตั้งค่า'}</button>
       </div>
     </form>
   `);
   document.getElementById('cancelEsBtn').onclick = closeModal;
+  const dropEsBtn = document.getElementById('dropEsBtn');
+  if (dropEsBtn) {
+    dropEsBtn.onclick = () =>
+      confirmDelete(editorApp(), {
+        title: 'ลบงานเลี้ยงรุ่นนี้?',
+        note: `“${target.title}” ยังไม่มีใครลงทะเบียน ลบแล้วเรียกคืนในแอพไม่ได้`,
+        button: 'ลบงานนี้',
+        onYes: () => {
+          state.events = state.events.filter((ev) => ev.id !== target.id);
+          state.activeEventId = (state.events.find((ev) => ev.isActive) || state.events[0]).id;
+          editorApp().save();
+          showToast('ลบงานนี้แล้วค่ะ');
+        }
+      });
+  }
   document.getElementById('esQrFile').onchange = async (e) => {
     const f = e.target.files?.[0];
     if (!f) return;
