@@ -72,7 +72,7 @@ import { fold, more, bindFolds, keepOpen } from './home-parts.js';
 import { enterPage, moveNavGlow, setDigits, initMotion } from './motion.js';
 import { avatarOf, avatarPicker, bindAvatarPicker, realPhoto } from './avatars.js';
 import { renderPhotoCorner, bindPhotoCorner, removePhotosOf, shrinkPhoto } from './photos.js';
-import { renderLostRoom, bindLostRoom } from './lost-room.js';
+import { isLost, renderLostRoom, bindLostRoom } from './lost-room.js';
 import { renderRoomRace, raceOf, leaderLabel } from './room-race.js';
 import { openPollEditor, askDeletePoll, openAnnouncementEditor, askDeleteAnnouncement, confirmDelete, canEditPost } from './editors.js';
 import { loadPics, picTag, hasPic, shrinkPic, savePic, picError } from './pics.js';
@@ -1596,6 +1596,7 @@ function bindLostRoomBanner() {
       render();
     },
     go: () => {
+      keepOpen('fold-lost');
       setTab('home');
       setTimeout(() => document.getElementById('sec-lost')?.scrollIntoView(), 50);
     },
@@ -1707,6 +1708,7 @@ function renderHome() {
   const race = raceOf(dash.roomRows);
   const roomsWithLine = state.rooms.filter((r) => Boolean(r.lineGroupUrl)).length;
 
+  const lostCount = state.profiles.filter((p) => isLost(p) && p.isVerified).length;
   const folded = {
     rooms: `      <div class="btn-row" style="margin-bottom:12px;"><button class="btn btn-primary btn-sm" id="dashQuickAddMemberBtn">➕ เพิ่มสมาชิกเข้าห้องฉัน</button></div>
 
@@ -1933,6 +1935,10 @@ function renderHome() {
       <!-- แข่งรวมพล 13 ห้อง และทางลัดเข้าห้อง (js/room-race.js) -->
       ${renderRoomRace({ rows: dash.roomRows, me, esc, unlocked: (id) => canAccessRoom(state, me, id), url: `${location.origin}${location.pathname}` })}
 
+      <div style="margin-bottom:18px;">
+        ${fold({ id: 'fold-lost', ico: 'search', tone: '#C2410C', title: 'ฉันอยู่ไหน?', sub: lostCount ? `เพื่อน ${lostCount} คนจำห้องไม่ได้ ช่วยกันทาย` : 'จำห้องไม่ได้ ให้เพื่อนช่วยทาย', body: lostRoomBanner() })}
+      </div>
+
       ${renderActivities()}
 
       <!-- Active Polls Summary Widget inside Dashboard -->
@@ -2063,7 +2069,6 @@ function renderHome() {
              </div>`
           : ''
       }
-      ${lostRoomBanner({ compact: true }) || ''}
       ${renderBirthdayInvite(newsContext())}
 
       <!-- เนื้อหาที่เหลือ พับไว้ แตะแล้วกาง -->
