@@ -5,6 +5,7 @@
  */
 import { IS_DEMO } from './store.js';
 import { isShop } from './shops.js';
+import { WISH_KEY } from './newyear.js';
 
 const NAME_KEY = 'chs35_call_me';
 let useReal = (() => {
@@ -78,7 +79,8 @@ export function nameChoice(me, esc) {
 const KINDS = [
   { list: 'announcements', icon: '📣', label: 'ประกาศ', text: (x) => x.title, tab: 'home', view: { allAnnouncements: true } },
   { list: 'polls', icon: '🗳️', label: 'โหวต', text: (x) => x.question, tab: 'polls', view: {} },
-  { list: 'stories', when: (x) => x.questionId, icon: '💡', label: 'คำตอบคำถามวันนี้', text: (x) => x.body, tab: 'home', view: {} },
+  { list: 'stories', when: (x) => x.questionId === WISH_KEY, icon: '🎆', label: 'คำอวยพรปีใหม่', text: (x) => x.body, tab: 'home', view: {} },
+  { list: 'stories', when: (x) => x.questionId && x.questionId !== WISH_KEY, icon: '💡', label: 'คำตอบคำถามวันนี้', text: (x) => x.body, tab: 'home', view: {} },
   { list: 'stories', when: (x) => !x.questionId && x.replyTo, icon: '↩️', label: 'ตอบเรื่องเล่า', text: (x) => x.body || x.title, tab: 'stories', view: { stories: 'stories' } },
   { list: 'stories', when: (x) => !x.questionId && !x.replyTo, icon: '📖', label: 'เรื่องเล่า', text: (x) => x.title || x.body, tab: 'stories', view: { stories: 'stories' } },
   { list: 'healthQA', icon: '🌿', label: 'วัยเรา คุยกันได้', text: (x) => x.question, tab: 'stories', view: { stories: 'health_qa' } },

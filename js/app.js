@@ -812,7 +812,8 @@ function renderPendingBar() {
   };
   if (IS_DEMO || !access.code) return show('');
   if (staff) {
-    show(waiting && currentTab !== 'admin' ? `🔔 มีเพื่อนรอยืนยัน ${waiting} คน <button type="button" class="btn btn-primary btn-sm" id="goWaiting">ดูรายชื่อ</button>` : '');
+    show(waiting && currentTab !== 'admin' ? `🔔 มีเพื่อนรอยืนยัน ${waiting} คน <button type="button" class="btn btn-primary btn-sm" id="goWaiting">ดูรายชื่อ</button>` : getActiveProfile(state).id === 'guest' ? '👤 เครื่องนี้ยังไม่มีชื่อ เลือกชื่อก่อนจึงจะเขียนทักทายหรืออวยพรได้ <button type="button" class="btn btn-primary btn-sm" id="whoAmIBtn">เลือกชื่อของคุณก่อน</button>' : '');
+    on('whoAmIBtn', openIdentityModal);
     return on('goWaiting', () => setTab('admin'));
   }
   const links = myLinks(state.profiles);
@@ -942,12 +943,13 @@ function openGate(kind = '', note = '') {
   };
 }
 
-function openIdentityModal() {
+/** next = งานที่กำลังจะทำก่อนถูกถามชื่อ (เช่น เขียนอวยพร) เปิดต่อให้เมื่อเครื่องกรรมการเลือกชื่อแล้ว */
+function openIdentityModal(next) {
   const rooms = state.rooms.map((r) => `<option value="${r.id}">${esc(r.code)}</option>`).join('') + '<option value="0">จำห้องไม่ได้</option>';
   openModal(`
-    <h3>👋 คุณคือเพื่อนคนไหนคะ?</h3>
+    <h3>${isCommittee() ? '👤 เลือกชื่อของคุณก่อน' : '👋 คุณคือเพื่อนคนไหนคะ?'}</h3>
     <button type="button" class="btn btn-primary" id="idNewBtn" style="width:100%;margin:12px 0 18px;">ลงทะเบียนครั้งแรก</button>
-    <p style="margin-bottom:8px;"><strong>เคยลงทะเบียนแล้ว แต่เปลี่ยนเครื่องหรือล้างข้อมูล?</strong><br/>ไม่ต้องลงทะเบียนใหม่ ค้นหาแล้วแตะชื่อตัวเอง กรรมการจะยืนยันให้ค่ะ</p>
+    <p style="margin-bottom:8px;"><strong>เคยลงทะเบียนแล้ว แต่เปลี่ยนเครื่องหรือล้างข้อมูล?</strong><br/>ไม่ต้องลงทะเบียนใหม่ ค้นหาแล้วแตะชื่อตัวเอง ${isCommittee() ? 'เครื่องนี้จะใช้ชื่อนั้นทันที' : 'กรรมการจะยืนยันให้'}ค่ะ</p>
     <input class="input" id="idSearch" type="search" autocomplete="off" aria-label="ค้นหาชื่อของคุณ" placeholder="🔍 พิมพ์ชื่อเล่นหรือชื่อจริง" />
     <select class="input" id="idRoom" aria-label="หรือเลือกจากห้อง" style="margin-top:8px;">${rooms}</select>
     <div id="idList" style="display:flex;flex-direction:column;gap:8px;margin-top:10px;max-height:300px;overflow:auto;"></div>
@@ -958,7 +960,7 @@ function openIdentityModal() {
   const list = document.getElementById('idList');
   const show = () => {
     const q = search.value.trim();
-    const found = (q ? findByName(state.profiles, q) : state.profiles.filter((p) => String(p.roomId) === sel.value)).filter((p) => p.role !== 'president' && (p.isVerified || q));
+    const found = (q ? findByName(state.profiles, q) : state.profiles.filter((p) => String(p.roomId) === sel.value)).filter((p) => (p.role !== 'president' || isCommittee()) && (p.isVerified || q));
     list.innerHTML = found.length
       ? found
           .map((p) =>
@@ -968,7 +970,7 @@ function openIdentityModal() {
           )
           .join('')
       : `<p>${q ? 'ไม่พบชื่อนี้ ลองพิมพ์ชื่อเล่นหรือนามสกุลเดิมค่ะ' : 'ยังไม่มีรายชื่อในห้องนี้'}</p>`;
-    list.querySelectorAll('[data-claim]').forEach((b) => (b.onclick = () => claimOldName(b)));
+    list.querySelectorAll('[data-claim]').forEach((b) => (b.onclick = () => claimOldName(b, next)));
   };
   search.oninput = show;
   sel.onchange = () => {
@@ -978,11 +980,20 @@ function openIdentityModal() {
   show();
 }
 
-/** ขอใช้ชื่อเดิมบนเครื่องนี้ ยังไม่มีสิทธิ์ใดๆ จนกว่ากรรมการจะยืนยัน */
-async function claimOldName(btn) {
+/** ขอใช้ชื่อเดิมบนเครื่องนี้ ยังไม่มีสิทธิ์ใดๆ จนกว่ากรรมการจะยืนยัน (เครื่องกรรมการผูกชื่อได้ทันที) */
+async function claimOldName(btn, next) {
+  const id = btn.dataset.claim;
   btn.disabled = true;
   try {
-    await claimProfile(btn.dataset.claim);
+    if (isCommittee()) {
+      await bindOwnProfile(id);
+      if (getActiveProfile(state).id !== id) return (btn.disabled = false);
+      closeModal();
+      showToast(`เครื่องนี้ใช้ชื่อ “${getActiveProfile(state).nickname}” แล้วค่ะ`);
+      if (typeof next === 'function') next();
+      return;
+    }
+    await claimProfile(id);
     openNotifyModal();
   } catch (err) {
     btn.disabled = false;
@@ -1532,6 +1543,7 @@ function newsContext() {
     state, me, esc, openModal, closeModal, render,
     demo: IS_DEMO,
     pickAvatar: openAvatarModal,
+    pickName: openIdentityModal,
     committee: isPresident(me),
     trusted: IS_DEMO || isCommittee() || isRoomRep() || access.mine.some((m) => m.approved),
     toast: showToast,
@@ -3110,6 +3122,7 @@ function renderStoryReplies(story, me, canModerate) {
 function openStoryModal(prompt = '') {
   if (!canJoinActivities()) return showToast('ลงทะเบียนและรอกรรมการยืนยันก่อน จึงจะเล่าเรื่องได้ค่ะ');
   const me = getActiveProfile(state);
+  if (me.id === 'guest') return openIdentityModal(() => openStoryModal(prompt));
   let tempStoryImg = '';
   openModal(`
     <h3>✍️ โพสต์เรื่องเล่าสู่กันฟัง (เก็บความทรงจำ ฉ.ส. 35)</h3>
