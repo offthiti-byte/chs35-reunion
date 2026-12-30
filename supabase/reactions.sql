@@ -30,10 +30,12 @@ begin
   if v_who is null and (r = 'committee' or chs35_rep_room(r) is not null) then v_who := 'staff-' || left(d, 16); end if;
   if v_who is null then return jsonb_build_object('ok', false, 'error', 'wait'); end if;
   if p_note is not null and p_kind in ('heart','like','laugh','party') then
-    -- รับเฉพาะข้อความทักทายที่มีอยู่จริง
+    -- รับเฉพาะข้อความทักทายหรือคำอวยพรปีใหม่ (js/newyear.js) ที่มีอยู่จริง
     if exists(select 1 from chs35_live_state l, jsonb_array_elements(coalesce(l.payload->'profiles','[]')) p,
         jsonb_array_elements(coalesce(p->'friendshipNotes','[]')) n
-        where l.id = 'main' and n->>'id' = p_note and (n->>'hello' = 'true' or n->>'greet' = 'true')) then
+        where l.id = 'main' and n->>'id' = p_note and (n->>'hello' = 'true' or n->>'greet' = 'true'))
+      or exists(select 1 from chs35_live_state l, jsonb_array_elements(coalesce(l.payload->'stories','[]')) w
+        where l.id = 'main' and w->>'id' = p_note and w->>'questionId' like 'newyear-%') then
       insert into chs35_reactions(note_id, kind, who) values (p_note, p_kind, v_who) on conflict do nothing;
     end if;
     delete from chs35_reactions where created_at < now() - interval '60 days';
