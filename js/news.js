@@ -426,9 +426,9 @@ export function renderNews(ctx) {
       <div style="position:relative;margin-top:-3px;padding:14px 14px 12px;background:linear-gradient(90deg,#0F766E 0%,#0E7490 50%,#1D4ED8 100%);border-radius:26px 26px 0 0;">
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           ${wishButton(ctx, BTN)}
-          ${canWrite ? `<button type="button" id="helloWrite" style="${BTN}${wrote || wishSeason() ? '' : 'background:#FFC93C;border-color:#FFC93C;color:#132038;'}flex-basis:100%;min-height:50px;font-size:1.05rem;">✍️ ${wrote ? 'เขียนข้อความใหม่' : 'เขียนทักทายเพื่อนๆ'}</button>` : ''}
+          ${canWrite ? `<button type="button" id="helloWrite" style="${BTN}${wrote || wishSeason() ? '' : 'background:#FFC93C;border-color:#FFC93C;color:#132038;'}flex-basis:40%;min-height:50px;font-size:1.05rem;">✍️ ทักทายเพื่อน</button>` : ''}
           ${ctx.trusted && !canWrite && !wishSeason() ? `<button type="button" id="helloName" style="${BTN}background:#FFC93C;border-color:#FFC93C;color:#132038;flex-basis:100%;min-height:50px;font-size:1.05rem;">👤 เลือกชื่อของคุณก่อน แล้วเขียนทักทาย</button>` : ''}
-          ${canWrite && !ctx.me.photoNowUrl ? `<button type="button" id="helloAvatar" style="${BTN}flex-basis:100%;min-height:50px;font-size:1.05rem;">🎭 เลือกการ์ตูนแทนตัวฉัน</button>` : ''}
+          ${canWrite && !ctx.me.photoNowUrl ? `<button type="button" id="helloAvatar" style="${BTN}flex-basis:40%;min-height:50px;font-size:1.05rem;">🎭 เลือกการ์ตูน</button>` : ''}
           ${many ? `<button type="button" id="helloPrev" aria-label="ข้อความก่อนหน้า" style="${ROUND}">‹</button>` : ''}
           <button type="button" id="newsPause" aria-pressed="${paused}" style="${BTN}">${pauseLabel()}</button>
           ${list.length || ribbon.length ? `<button type="button" id="newsAll" style="${BTN}">ดูทั้งหมด</button>` : ''}
