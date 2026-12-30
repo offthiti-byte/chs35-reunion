@@ -64,6 +64,7 @@ import { callName, shortName, usesRealName, setNameChoice, STATUS_BADGE, facePic
 import { openShareCard } from './share-card.js';
 import { renderShops, bindShops, hasShop, isShop } from './shops.js';
 import { renderNews, bindNews, postedAt } from './news.js';
+import { renderStories, bindStories } from './stories.js';
 import { startFaces, forgetUnusedFaces } from './faces.js';
 import { renderMusicCard, bindMusicCard } from './music-admin.js';
 import { initMusic, holdMusic } from './music.js';
@@ -1911,6 +1912,7 @@ function renderHome() {
     <section class="view-section">
       ${renderHello({ me, status: myStatus(), room: getRoomCode(state, me.roomId), esc })}
       ${myStatus() === 'guest' ? folded.first : ''}
+      ${renderStories(newsContext())}
       ${renderBirthdayStage(newsContext())}
       ${renderNews(newsContext())}
       ${renderQuickTiles()}
@@ -2098,6 +2100,7 @@ function bindHomeEvents() {
   document.querySelectorAll('[data-go-shops]').forEach((b) => (b.onclick = goShops));
   bindActivities();
   bindNews(newsContext);
+  bindStories(newsContext);
   bindBirthday(newsContext);
   bindRegulars(newsContext);
   const helloBtn = document.getElementById('helloAccount');

@@ -33,7 +33,7 @@ const ERRORS = {
   too_big: 'ภาพใหญ่เกินไป ลองเลือกภาพอื่นค่ะ',
   image: 'เปิดภาพนี้ไม่ได้ ลองเลือกภาพอื่นค่ะ'
 };
-const messageOf = (err) => ERRORS[err?.message] || 'เชื่อมต่อไม่สำเร็จ ลองใหม่อีกครั้งค่ะ';
+export const photoError = (err) => ERRORS[err?.message] || 'เชื่อมต่อไม่สำเร็จ ลองใหม่อีกครั้งค่ะ';
 
 /** ย่อภาพให้ไม่เกิน maxKb โดยลดคุณภาพก่อน แล้วจึงลดขนาด การวาดใหม่ทำให้พิกัดสถานที่ที่ติดมากับภาพหายไปด้วย */
 export async function shrinkPhoto(file, maxSide, maxKb) {
@@ -104,6 +104,7 @@ let demo = !IS_DEMO ? [] : [
 ];
 const demoCard = ({ notes, ...x }) => ({ ...x, comments: notes.length });
 const demoApi = {
+  feed: async () => ({ items: demo.map(demoCard) }),
   list: async () => ({ items: demo.map(demoCard), total: demo.length, more: false }),
   get: async (id) => {
     const x = demo.find((d) => d.id === id);
@@ -126,11 +127,12 @@ const demoApi = {
   }
 };
 const bare = (dataUrl) => dataUrl.slice(dataUrl.indexOf(',') + 1);
-const api = IS_DEMO ? demoApi : {
+export const photoApi = IS_DEMO ? demoApi : {
   list: (before) => rpc('list', { p_before: before }),
   get: (id) => rpc('get', { p_id: id }),
   add: (thumb, photo, caption) => rpc('add', { p_thumb: bare(thumb), p_photo: bare(photo), p_caption: caption }),
-  act: (id, act, text = '') => rpc('act', { p_id: id, p_act: act, p_text: text })
+  act: (id, act, text = '') => rpc('act', { p_id: id, p_act: act, p_text: text }),
+  feed: () => rpc('feed', {})
 };
 
 /** กรรมการลบสมาชิกพร้อมโพสต์: ลบภาพ ไลก์ และความเห็นในมุมอวดภาพด้วย */
@@ -149,14 +151,14 @@ async function load(app, next = false) {
   if (loading) return;
   loading = true;
   try {
-    const out = await api.list(next ? items.at(-1)?.id ?? null : null);
+    const out = await photoApi.list(next ? items.at(-1)?.id ?? null : null);
     items = next ? [...items, ...out.items] : out.items;
     more = out.more;
     error = '';
   } catch (err) {
-    if (next) app.showToast(messageOf(err));
+    if (next) app.showToast(photoError(err));
     else {
-      error = messageOf(err);
+      error = photoError(err);
       // หมดสิทธิ์ดูแล้ว ไม่ค้างภาพเดิมไว้บนจอ
       if (['wait', 'code'].includes(err.message)) items = null;
     }
@@ -227,9 +229,9 @@ function bindLikes(app, root) {
       const liked = b.getAttribute('aria-pressed') !== 'true';
       b.disabled = true;
       try {
-        update((await api.act(Number(b.dataset.phLike), liked ? 'like' : 'unlike')).item);
+        update((await photoApi.act(Number(b.dataset.phLike), liked ? 'like' : 'unlike')).item);
       } catch (err) {
-        app.showToast(messageOf(err));
+        app.showToast(photoError(err));
       }
       b.disabled = false;
     };
@@ -247,7 +249,7 @@ function update(item) {
   document.querySelectorAll(`#photoCorner .react-chip[data-ph-open="${Number(item.id)}"]`).forEach((b) => (b.textContent = `💬 ${Number(item.comments)}`));
 }
 
-function openAddPhoto(app) {
+export function openAddPhoto(app) {
   app.openModal(`
     <h3>📷 ลงภาพอวดเพื่อน</h3>
     <form id="phForm" class="form-grid" style="margin-top:12px;">
@@ -289,7 +291,7 @@ function openAddPhoto(app) {
       info.textContent = `ย่อภาพแล้ว เหลือ ${photo.approxKb} KB`;
       send.disabled = false;
     } catch (err) {
-      if (turn === pick) info.textContent = messageOf(err);
+      if (turn === pick) info.textContent = photoError(err);
     }
   };
   el('phForm').onsubmit = async (e) => {
@@ -298,9 +300,9 @@ function openAddPhoto(app) {
     send.disabled = true;
     send.textContent = 'กำลังลงภาพ...';
     try {
-      await api.add(ready.thumb, ready.photo, el('phCaption').value.trim(), app.myName());
+      await photoApi.add(ready.thumb, ready.photo, el('phCaption').value.trim(), app.myName());
     } catch (err) {
-      app.showToast(messageOf(err));
+      app.showToast(photoError(err));
       send.disabled = false;
       send.textContent = 'ลงภาพ';
       return;
@@ -309,6 +311,7 @@ function openAddPhoto(app) {
     if (send.isConnected) app.closeModal();
     app.showToast('ลงภาพแล้วค่ะ');
     load(app);
+    app.onPhotoAdded?.();
   };
 }
 
@@ -332,7 +335,7 @@ async function openPhoto(app, id) {
   const part = (sel) => view.querySelector(sel);
 
   const refresh = async () => {
-    const out = await api.get(id);
+    const out = await photoApi.get(id);
     update(out.item);
     if (!view.isConnected) return;
     part('#phBig').src = src(out.photo);
@@ -341,7 +344,7 @@ async function openPhoto(app, id) {
         <span class="ph-by"><strong>${esc(n.author)}</strong> • ${dateOf(n.at)}</span>
         ${n.canDelete ? `<button type="button" class="btn btn-outline btn-sm" data-note-del="${esc(n.id)}" style="min-height:32px;padding:2px 10px;">ลบ</button>` : ''}
       </div><p>${esc(n.text)}</p></div>`).join('');
-    view.querySelectorAll('[data-note-del]').forEach((b) => (b.onclick = () => run(b, () => api.act(id, 'uncomment', b.dataset.noteDel))));
+    view.querySelectorAll('[data-note-del]').forEach((b) => (b.onclick = () => run(b, () => photoApi.act(id, 'uncomment', b.dataset.noteDel))));
   };
   const run = async (button, job) => {
     button.disabled = true;
@@ -351,7 +354,7 @@ async function openPhoto(app, id) {
       done = true;
       await refresh();
     } catch (err) {
-      app.showToast(messageOf(err));
+      app.showToast(photoError(err));
     }
     button.disabled = false;
     return done;
@@ -365,7 +368,7 @@ async function openPhoto(app, id) {
     const text = input.value.trim();
     const button = e.target.querySelector('button');
     if (!text || button.disabled) return;
-    if (await run(button, () => api.act(id, 'comment', text, app.myName()))) input.value = '';
+    if (await run(button, () => photoApi.act(id, 'comment', text, app.myName()))) input.value = '';
   };
   const del = part('#phDelete');
   if (del)
@@ -377,9 +380,9 @@ async function openPhoto(app, id) {
       }
       del.disabled = true;
       try {
-        await api.act(id, 'delete');
+        await photoApi.act(id, 'delete');
       } catch (err) {
-        app.showToast(messageOf(err));
+        app.showToast(photoError(err));
         del.disabled = false;
         return;
       }
@@ -391,6 +394,6 @@ async function openPhoto(app, id) {
   try {
     await refresh();
   } catch (err) {
-    if (view.isConnected) part('#phNotes').innerHTML = `<p role="alert">${esc(messageOf(err))}</p>`;
+    if (view.isConnected) part('#phNotes').innerHTML = `<p role="alert">${esc(photoError(err))}</p>`;
   }
 }
