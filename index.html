@@ -7,7 +7,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob:; connect-src 'self' https://*.supabase.co; frame-src 'self' https://open.spotify.com; object-src 'none'; base-uri 'none'; form-action 'self'" />
   <meta name="referrer" content="no-referrer" />
   <meta name="robots" content="noindex" />
-  <meta name="theme-color" content="#123370" />
+  <meta name="theme-color" content="#0B1A3E" />
   <meta name="description" content="ฉ.ส. 35 — บ้านกลางศิษย์เก่าโรงเรียนเฉลิมขวัญสตรี รุ่นปี 2535 ทั้ง 12 ห้อง (ม.6.1–ม.6.12) แดชบอร์ดรุ่น หนังสือรุ่นออนไลน์ เรื่องเล่า-แชทรวม โหวตกำหนดเวลา ลงทะเบียน PromptPay และชมรมเที่ยววัยเก๋า" />
   <title>ฉ.ส. 35 — เลี้ยงรุ่น แดชบอร์ด 12 ห้อง &amp; หนังสือรุ่นออนไลน์</title>
   <link rel="manifest" href="./manifest.webmanifest" />
@@ -17,9 +17,11 @@
   <!-- Thai Webfonts optimized for Gen X legibility -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Thai:wght@600&family=Prompt:wght@500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./css/styles.css?v=35" />
+  <link rel="stylesheet" href="./css/styles.css?v=37" />
+  <!-- หน้าตาชุดพรีเมียม วางทับ styles.css เดิม -->
+  <link rel="stylesheet" href="./css/premium.css?v=37" />
   <!-- Lightweight QR encoder (12KB) for genuine PromptPay & Room LINE Group QR -->
   <script src="./js/vendor/qrcode.js" defer></script>
 </head>
@@ -43,7 +45,7 @@
         <img src="./public/images/chslogo.png" alt="ตราโรงเรียนเฉลิมขวัญสตรี ฉ.ส. 35" class="brand-crest" id="headerLogoImg" />
         <div>
           <div class="brand-title">ฉ.ส. 35 <span id="cloudSyncDot" class="sync-dot" title="ซิงก์ Cloud เรียลไทม์">●</span></div>
-          <div class="brand-sub">เฉลิมขวัญสตรี รุ่น 2535 • 12 ห้อง</div>
+          <div class="brand-sub">เฉลิมขวัญสตรี รุ่น 2535</div>
         </div>
       </div>
 
@@ -59,8 +61,8 @@
 
       <!-- Commercial App Tools: Global Search, Notification Bell, Theme, Font Scaler & Role -->
       <div class="header-tools">
-        <button id="globalSearchBtn" type="button" class="hdr-ico-btn" title="ค้นหาด่วนทั่วทั้งแอพ">🔍</button>
-        <button id="notifBellBtn" type="button" class="hdr-ico-btn" title="ศูนย์แจ้งเตือน">🔔<span id="notifBadge" class="notif-badge" style="display:none;">0</span></button>
+        <button id="globalSearchBtn" type="button" class="hdr-ico-btn" aria-label="ค้นหาด่วนทั่วทั้งแอพ" title="ค้นหาด่วนทั่วทั้งแอพ"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button>
+        <button id="notifBellBtn" type="button" class="hdr-ico-btn" aria-label="ศูนย์แจ้งเตือน" title="ศูนย์แจ้งเตือน"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 10a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4S6 15 6 10ZM10 19.5a2.2 2.2 0 0 0 4 0"/></svg><span id="notifBadge" class="notif-badge" style="display:none;">0</span></button>
         <button id="themeSwitchBtn" type="button" class="theme-pill-btn" title="เปลี่ยนธีมสีเพจ">🎨 สี</button>
         <div class="font-control" role="group" aria-label="ปรับขนาดตัวอักษร">
           <button id="fontDownBtn" type="button" title="ลดขนาดตัวอักษร">ก-</button>
@@ -83,12 +85,12 @@
 
   <!-- Mobile Bottom Navigation (Large Clear Labeled Tabs) -->
   <nav class="bottom-nav" aria-label="แถบนำทางมือถือ">
-    <button data-tab="home" class="active"><span class="nav-ico">🏠</span><span>สรุปรุ่น</span></button>
-    <button data-tab="yearbook"><span class="nav-ico">📖</span><span>12 ห้อง</span></button>
-    <button data-tab="stories"><span class="nav-ico">💬</span><span>แชทรวม</span></button>
-    <button data-tab="polls"><span class="nav-ico">🗳️</span><span>โหวต</span></button>
-    <button data-tab="register"><span class="nav-ico">🎟️</span><span>งาน/เที่ยว</span></button>
-    <button data-tab="admin"><span class="nav-ico">👑</span><span>จัดการ</span></button>
+    <button data-tab="home" class="active"><span class="nav-ico"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11 12 4l8 7v8a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19v-8Z"/><path d="M9.5 20.5v-6h5v6"/></svg></span><span>สรุปรุ่น</span></button>
+    <button data-tab="yearbook"><span class="nav-ico"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 3.5 4.8v13.4c3.5-.3 6.5.2 8.5 1.8 2-1.6 5-2.1 8.5-1.8V4.8C17 4.5 14 5 12 6.5Z"/><path d="M12 6.5V20"/></svg></span><span>12 ห้อง</span></button>
+    <button data-tab="stories"><span class="nav-ico"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 11.5c0 4.1-3.8 7.4-8.5 7.4-1 0-2-.2-2.9-.4L4.5 20.5l1.2-3.9a6.9 6.9 0 0 1-2.2-5.1c0-4.1 3.8-7.4 8.5-7.4s8.5 3.3 8.5 7.4Z"/><path d="M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01" stroke-width="2.4"/></svg></span><span>แชทรวม</span></button>
+    <button data-tab="polls"><span class="nav-ico"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10.5" width="16" height="9.5" rx="2"/><path d="M8.5 10.5V5.5a1.5 1.5 0 0 1 1.5-1.5h4a1.5 1.5 0 0 1 1.5 1.5v5M10.3 7.3l1.3 1.2 2.2-2.5M8 15h8"/></svg></span><span>โหวต</span></button>
+    <button data-tab="register"><span class="nav-ico"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9V7A1.5 1.5 0 0 1 5 5.5h14A1.5 1.5 0 0 1 20.5 7v2a3 3 0 0 0 0 6v2a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 17v-2a3 3 0 0 0 0-6Z"/><path d="M14 9v6" stroke-dasharray="1.5 2.5"/></svg></span><span>งาน/เที่ยว</span></button>
+    <button data-tab="admin"><span class="nav-ico"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 8 4.5 4 4-7 4 7 4.5-4-1.8 10H5.3L3.5 8ZM6 21h12"/></svg></span><span>จัดการ</span></button>
   </nav>
 
   <!-- Modal Root & Toast Root -->
@@ -96,6 +98,6 @@
   <div id="gateRoot"></div>
   <div id="toastRoot" class="toast-container" aria-live="assertive"></div>
 
-  <script type="module" src="./js/app.js?v=35"></script>
+  <script type="module" src="./js/app.js?v=37"></script>
 </body>
 </html>
