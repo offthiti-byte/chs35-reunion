@@ -199,8 +199,15 @@ export function signOutDevice() {
 const SAMPLE_ACCOUNTS = new Set(['0812345678', '6010885352', '0852218890', '0453772198']);
 const isSample = (x) => SAMPLE_ACCOUNTS.has(String(x || '').replace(/\D/g, ''));
 
+// ห้องพิเศษของเพื่อนที่เรียนด้วยกันถึง ม.3 ฐานข้อมูลเดิมมีแค่ 12 ห้อง จึงเติมให้ตอนโหลด
+const JUNIOR_ROOM = {
+  id: 13, code: 'เพื่อนเก่า ม.ต้น', motto: 'เรียนด้วยกันถึง ม.3 คิดถึงกันเสมอ', targetMembers: 40, lineGroupName: '', lineGroupUrl: ''
+};
+const hasJuniorRoom = (rooms) => (rooms || []).some((r) => Number(r.id) === JUNIOR_ROOM.id);
+
 function tidy(raw) {
   const s = sanitize(raw);
+  if (s.rooms?.length && !hasJuniorRoom(s.rooms)) s.rooms.push({ ...JUNIOR_ROOM });
   for (const ev of s.events || []) {
     if (isSample(ev.promptpayId)) ev.promptpayId = '';
     if (isSample(ev.bankAccountNo)) ev.bankAccountNo = '';
@@ -253,7 +260,11 @@ function accept(out, unsent = null) {
   // ฐานข้อมูลว่าง: ให้กรรมการเป็นผู้ส่งโครงห้องและงานเริ่มต้นขึ้นไป
   if (!remote.rooms?.length) base = { ...base, rooms: [], events: [] };
   const seed = remote.rooms?.length ? base : { ...base, rooms: blankState().rooms, events: blankState().events };
+  // ฐานข้อมูลยังไม่มีห้อง ม.ต้น: ให้เครื่องกรรมการส่งขึ้นไปครั้งเดียว (เพื่อนทั่วไปแก้รายชื่อห้องไม่ได้)
+  const addJunior = access.role === 'committee' && remote.rooms?.length > 0 && !hasJuniorRoom(out.payload.rooms);
+  if (addJunior) base = { ...base, rooms: base.rooms.filter((r) => Number(r.id) !== JUNIOR_ROOM.id) };
   onRemote(clone(unsent ? apply(seed, unsent) : seed));
+  if (addJunior) pushStateToCloud();
 }
 
 let queue = Promise.resolve();
@@ -644,7 +655,7 @@ export function exportReportCsv(state, roomFilter = 'all') {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `CHS35-Report-${event.buddhistYear}-${roomFilter === 'all' ? 'All12Rooms' : `Room6-${roomFilter}`}.csv`;
+  a.download = `CHS35-Report-${event.buddhistYear}-${roomFilter === 'all' ? 'AllRooms' : Number(roomFilter) === JUNIOR_ROOM.id ? 'JuniorHigh' : `Room6-${roomFilter}`}.csv`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

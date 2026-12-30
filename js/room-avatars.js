@@ -16,11 +16,12 @@ const ROOM_PERSONAS = {
   9: { bg: '#F3E8FF', hair: '#2A1D3D', skin: '#FBD0AE', style: 'bun', glasses: false, acc: 'bow-red', smile: 'happy' },
   10: { bg: '#FFEDD5', hair: '#1F2937', skin: '#F6C69F', style: 'short90s', glasses: false, acc: 'clip-blue', smile: 'big' },
   11: { bg: '#CCFBF1', hair: '#1E293B', skin: '#FBD0AE', style: 'ponytail', glasses: false, acc: 'headband-blue', smile: 'wink' },
-  12: { bg: '#FCE7F3', hair: '#2E1A47', skin: '#FCD5B5', style: 'sidebraid', glasses: false, acc: 'flower-sattaban', smile: 'happy' }
+  12: { bg: '#FCE7F3', hair: '#2E1A47', skin: '#FCD5B5', style: 'sidebraid', glasses: false, acc: 'flower-sattaban', smile: 'happy' },
+  13: { bg: '#FEF9C3', hair: '#1F2937', skin: '#FCD5B5', style: 'pigtails', glasses: false, acc: 'ribbon-white', smile: 'big' } // เพื่อนเก่า ม.ต้น
 };
 
 export function renderRoomStudentAvatarSvg(roomId, size = 62) {
-  const id = Math.min(12, Math.max(1, Number(roomId) || 1));
+  const id = Math.min(13, Math.max(1, Number(roomId) || 1));
   const p = ROOM_PERSONAS[id];
 
   // Back hair layer
@@ -92,7 +93,7 @@ export function renderRoomStudentAvatarSvg(roomId, size = 62) {
       </g>
       <!-- Crisp Room Badge 6/x -->
       <rect x="26" y="79" width="48" height="17" rx="8.5" fill="#123370" stroke="#FFFFFF" stroke-width="1.8"/>
-      <text x="50" y="91" text-anchor="middle" fill="#FFFFFF" font-family="'Prompt', sans-serif" font-weight="700" font-size="11">6/${id}</text>
+      <text x="50" y="91" text-anchor="middle" fill="#FFFFFF" font-family="'Prompt', sans-serif" font-weight="700" font-size="11">${id === 13 ? 'ม.ต้น' : `6/${id}`}</text>
     </svg>
   `;
 }

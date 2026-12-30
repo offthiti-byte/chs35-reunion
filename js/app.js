@@ -437,7 +437,7 @@ function updateHeaderRoleBadge() {
   } else if (isRep(me)) {
     btn.textContent = `🤝 ตัวแทน ${getRoomCode(state, repRoomId(me))}`;
   } else {
-    btn.textContent = `🎓 ${me.nickname} (${getRoomCode(state, me.roomId)})`;
+    btn.textContent = `🎓 ${me.nickname} (${getRoomCode(state, me.roomId).replace('เพื่อนเก่า ', '')})`; // ย่อให้ปุ่มไม่ล้นหัวแอพ
   }
 }
 
@@ -1124,7 +1124,7 @@ function renderHome() {
         <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
           <div>
             <h3 style="font-size:1.15rem;margin-bottom:2px;">👋 เพื่อนใหม่เพิ่งเข้ามาครั้งแรก? ลงทะเบียนแยกห้องเรียนเลย!</h3>
-            <p style="font-size:0.88rem;color:var(--ink-muted);margin:0;">กรอกชื่อ เบอร์โทร LINE อีเมล เพื่อดึงข้อมูลเข้าห้อง ม.6.1–ม.6.12 อัตโนมัติ (มีปุ่ม <strong>“จำห้องไม่ได้”</strong> ให้ด้วย!)</p>
+            <p style="font-size:0.88rem;color:var(--ink-muted);margin:0;">กรอกชื่อ เบอร์โทร LINE อีเมล เพื่อดึงข้อมูลเข้าห้อง ม.6.1–ม.6.12 หรือห้องเพื่อนเก่า ม.ต้น อัตโนมัติ (มีปุ่ม <strong>“จำห้องไม่ได้”</strong> ให้ด้วย!)</p>
           </div>
           <div class="btn-row">
             <button type="button" class="btn btn-primary btn-sm" id="homeOnboardBtn">👋 ลงทะเบียนสมาชิกใหม่ (มีปุ่มจำห้องไม่ได้)</button>
@@ -1146,7 +1146,7 @@ function renderHome() {
       <div class="stats-grid">
         <div class="stat-tile">
           <div class="stat-num" style="color:var(--navy);">${dash.totalMembers} คน</div>
-          <div class="stat-label">สมาชิกในระบบทั้ง 12 ห้อง</div>
+          <div class="stat-label">สมาชิกในระบบทุกห้อง</div>
         </div>
         <div class="stat-tile">
           <div class="stat-num" style="color:var(--coral);">${dash.totalGoing + dash.totalGuests} คน</div>
@@ -1163,7 +1163,7 @@ function renderHome() {
                  <div class="stat-label">🔒 ยอดโอนยืนยัน (เฉพาะประธาน/ตัวแทน)</div>
                </div>`
             : `<div class="stat-tile">
-                 <div class="stat-num" style="color:var(--navy);">${roomsWithLine}/12 ห้อง</div>
+                 <div class="stat-num" style="color:var(--navy);">${roomsWithLine}/${state.rooms.length} ห้อง</div>
                  <div class="stat-label">เชื่อมต่อกลุ่ม LINE ห้องแล้ว</div>
                </div>`
         }
@@ -1173,7 +1173,7 @@ function renderHome() {
       <div class="card" id="sec-rooms">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
           <div>
-            <h3 style="font-size:1.15rem;">👧 แดชบอร์ดทั้ง 12 ห้อง (ม.6.1 – ม.6.12) น่ารักสดใสเคลื่อนไหวได้!</h3>
+            <h3 style="font-size:1.15rem;">👧 แดชบอร์ดทั้ง 12 ห้อง และเพื่อนเก่า ม.ต้น น่ารักสดใสเคลื่อนไหวได้!</h3>
             <p style="font-size:0.84rem;color:var(--ink-muted);margin:0;">แตะที่การ์ดนักเรียนสาวแต่ละห้องเพื่อเข้าดูเพื่อน เพิ่มสมาชิก หรือส่งคำขอเข้าเยี่ยมห้อง</p>
           </div>
           <span class="badge-soft badge-coral">รวม ${dash.totalMembers} สมาชิก</span>
@@ -1795,7 +1795,7 @@ function renderYearbook() {
     <section class="view-section">
       <div class="section-head" style="margin-top:4px;">
         <div>
-          <h2 class="section-title">📖 หนังสือรุ่นออนไลน์ &amp; ห้องเรียนทั้ง 12 ห้อง</h2>
+          <h2 class="section-title">📖 หนังสือรุ่นออนไลน์ &amp; ห้องเรียนทั้ง 12 ห้อง + เพื่อนเก่า ม.ต้น</h2>
           <p class="section-sub">แต่ละห้องดูแลโดย <strong>ตัวแทนห้อง</strong> และล็อกความเป็นส่วนตัวระหว่างห้อง (หากต้องการเข้าห้องอื่นต้องขออนุญาตแอดมิน • คุยข้ามห้องได้ในแชทรวม)</p>
         </div>
         <div class="btn-row">
@@ -2071,9 +2071,9 @@ function renderYearbookCard(p, me) {
             <div class="yb-photo-face yb-photo-back" style="background:linear-gradient(135deg,#123370 0%,#1E4A99 100%);color:#FFF;">
               ${
                 p.photoThenUrl
-                  ? `<img src="${p.photoThenUrl}" alt="รูปสมัย ม.6 ปี 2535 ${esc(p.nickname)}" />`
+                  ? `<img src="${p.photoThenUrl}" alt="รูปสมัยเรียน ฉ.ส. ${esc(p.nickname)}" />`
                   : `<div class="yb-avatar-circle" style="background:#D62828;border-color:#FFF;">2535</div>
-                     <strong style="color:#FFF;font-family:var(--font-display);">ความทรงจำ ม.6 ปี 2535</strong>
+                     <strong style="color:#FFF;font-family:var(--font-display);">ความทรงจำสมัยเรียน ฉ.ส.</strong>
                      <span style="font-size:0.82rem;color:#DCE7FF;">ฉายา: “${esc(p.schoolAlias || 'เพื่อนรักรุ่น 35')}”</span>`
               }
               <span class="yb-photo-tag">📸 วันวาน 2535</span>
@@ -2089,7 +2089,7 @@ function renderYearbookCard(p, me) {
               ? `<div style="font-size:0.84rem;color:var(--ink-muted);">ชื่อเดิมสมัยเรียน: ${esc(p.maidenName)}</div>`
               : ''
           }
-          ${p.schoolAlias ? `<div style="font-size:0.85rem;color:var(--coral);margin-top:2px;">✨ ฉายาสมัย ม.6: ${esc(p.schoolAlias)}</div>` : ''}
+          ${p.schoolAlias ? `<div style="font-size:0.85rem;color:var(--coral);margin-top:2px;">✨ ฉายาสมัยเรียน: ${esc(p.schoolAlias)}</div>` : ''}
         </div>
 
         <div class="yb-meta-list">
@@ -2190,7 +2190,7 @@ function bindYearbookEvents() {
             }
           </div>
           <div style="text-align:center;background:var(--cream);padding:12px;border-radius:14px;border:1px solid var(--border);">
-            <div style="font-size:0.82rem;font-weight:700;color:var(--coral);margin-bottom:8px;">🎞️ ภาพวันวาน ม.6 ปี 2535</div>
+            <div style="font-size:0.82rem;font-weight:700;color:var(--coral);margin-bottom:8px;">🎞️ ภาพวันวานสมัยเรียน ฉ.ส.</div>
             ${
               m.photoThenUrl
                 ? `<img src="${m.photoThenUrl}" alt="${esc(m.nickname)} 2535" class="member-photo-full" style="display:block;max-width:100%;max-height:60vh;margin:0 auto;" />`
@@ -3338,7 +3338,7 @@ function renderTravelBody() {
           const volNames = (rl.volunteerIds || [])
             .map((pid) => {
               const p = state.profiles.find((x) => x.id === pid);
-              return p ? `${p.nickname}(${getRoomCode(state, p.roomId).replace('ม.', '')})` : '';
+              return p ? `${p.nickname}(${getRoomCode(state, p.roomId).replace(/^ม\./, '')})` : '';
             })
             .filter(Boolean);
           const lineMsg = `${rl.typeLabel}\n📣 ${rl.title}\n📅 ${rl.dateLabel}\n📍 ${rl.location}\n\n${rl.description}\n\n👉 ลงชื่ออาสา/ดูรายละเอียดที่เว็บ ฉ.ส. 35: ${location.href.split('#')[0]}`;
@@ -3391,7 +3391,7 @@ function renderTravelBody() {
           const names = t.joinedProfileIds
             .map((pid) => {
               const p = state.profiles.find((x) => x.id === pid);
-              return p ? `${p.nickname}(${getRoomCode(state, p.roomId).replace('ม.', '')})` : '';
+              return p ? `${p.nickname}(${getRoomCode(state, p.roomId).replace(/^ม\./, '')})` : '';
             })
             .filter(Boolean);
           return `
@@ -4247,7 +4247,7 @@ function renderAdmin() {
           ${
             presidentMode
               ? `<select id="adminRoomFilterSel" class="input" style="max-width:200px;min-height:40px;">
-                   <option value="all" ${effectiveRoomFilter === 'all' ? 'selected' : ''}>แสดงครบทั้ง 12 ห้อง</option>
+                   <option value="all" ${effectiveRoomFilter === 'all' ? 'selected' : ''}>แสดงครบทุกห้อง</option>
                    ${state.rooms.map((r) => `<option value="${r.id}" ${effectiveRoomFilter === String(r.id) ? 'selected' : ''}>เฉพาะ ${r.code}</option>`).join('')}
                  </select>`
               : ''
@@ -4274,7 +4274,7 @@ function renderAdmin() {
                         <div class="btn-row" style="gap:6px;">
                           <button class="btn btn-outline btn-sm" data-admin-copy-line="${r.id}" style="min-height:34px;padding:4px 10px;">📋 สรุป LINE</button>
                           <button class="btn btn-outline btn-sm" data-admin-edit-line="${r.id}" style="min-height:34px;padding:4px 10px;">💬 แก้ LINE</button>
-                          ${presidentMode ? `<button class="btn btn-navy btn-sm" data-appoint-rep="${r.id}" style="min-height:34px;padding:4px 10px;">🤝 ตั้งตัวแทน</button>${isCommittee() ? `<button class="btn btn-outline btn-sm" data-rep-code="${r.id}" style="min-height:34px;padding:4px 10px;">🔑 รหัสตัวแทน${access.repRooms.includes(r.id) ? ' ✓' : ''}</button>` : ''}` : ''}
+                          ${presidentMode ? `<button class="btn btn-navy btn-sm" data-appoint-rep="${r.id}" style="min-height:34px;padding:4px 10px;">🤝 ตั้งตัวแทน</button>${isCommittee() && r.id <= 12 ? `<button class="btn btn-outline btn-sm" data-rep-code="${r.id}" style="min-height:34px;padding:4px 10px;">🔑 รหัสตัวแทน${access.repRooms.includes(r.id) ? ' ✓' : ''}</button>` : ''}` : ''}
                         </div>
                       </td>
                     </tr>`;
@@ -4466,7 +4466,7 @@ function openOnboardingModal() {
       <button class="icon-circle-btn" id="closeObModal">✕</button>
     </div>
     <p style="font-size:0.9rem;color:var(--ink-muted);">
-      กรอกข้อมูลและ <strong>อัปโหลดภาพตัวเอง</strong> เพื่อดึงเข้าห้อง <strong>ม.6.1–ม.6.12</strong> ให้เพื่อนร่วมห้องได้เห็นหน้ากันและคุยกันในแชทรวมของห้องครับ
+      กรอกข้อมูลและ <strong>อัปโหลดภาพตัวเอง</strong> เพื่อดึงเข้าห้อง <strong>ม.6.1–ม.6.12</strong> หรือ <strong>เพื่อนเก่า ม.ต้น</strong> ให้เพื่อนร่วมห้องได้เห็นหน้ากันและคุยกันในแชทรวมของห้องครับ
     </p>
     <form id="onboardingForm" class="form-grid two-col" style="margin-top:10px;">
       <div class="form-group">
@@ -4474,11 +4474,11 @@ function openOnboardingModal() {
         <input class="input" id="obNick" required placeholder="เช่น น้อย, เปิ้ล, หมวย" />
       </div>
       <div class="form-group">
-        <label>ชื่อ-สกุลเดิมสมัย ม.6 *</label>
-        <input class="input" id="obMaiden" required placeholder="ชื่อ-นามสกุลตอนปี 2535" />
+        <label>ชื่อ-สกุลเดิมสมัยเรียน *</label>
+        <input class="input" id="obMaiden" required placeholder="ชื่อ-นามสกุลตอนเรียน ฉ.ส." />
       </div>
       <div class="form-group" style="grid-column:1/-1;">
-        <label>ห้องเรียน ม.6 ของคุณ (ม.6.1 – ม.6.12)</label>
+        <label>ห้องเรียนของคุณ (ม.6.1 – ม.6.12 หรือ เพื่อนเก่า ม.ต้น ถ้าเรียนถึง ม.3)</label>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
           <select class="input" id="obRoom" style="flex:1;min-width:180px;">
             ${state.rooms.map((r) => `<option value="${r.id}">${r.code} — ${esc(r.motto)}</option>`).join('')}
@@ -4495,7 +4495,7 @@ function openOnboardingModal() {
         <small id="obPhotoNowInfo" style="color:var(--green);">ย่อขนาดอัตโนมัติ &lt;150KB ไม่เปลืองพื้นที่</small>
       </div>
       <div class="form-group">
-        <label>🎞️ ภาพสมัย ม.6 ปี 2535 (ไม่บังคับ — เอาไว้พลิกดูสนุกๆ)</label>
+        <label>🎞️ ภาพสมัยเรียน ฉ.ส. (ไม่บังคับ — เอาไว้พลิกดูสนุกๆ)</label>
         <input type="file" accept="image/*" id="obPhotoThenFile" class="input" style="padding:8px;" />
         <small id="obPhotoThenInfo" style="color:var(--ink-muted);">อัปโหลดทีหลังได้</small>
       </div>
@@ -4794,9 +4794,9 @@ function openProfileEditorModal(existing, defaultRoomId = 1, lockRoom = false) {
         </select>
       </div>
       <div class="form-group"><label>ชื่อเล่น * (ตัวโตจำง่าย)</label><input class="input" id="pfNick" required value="${esc(existing?.nickname || '')}" placeholder="เช่น นก, ตุ๊กตา, เอ๋" /></div>
-      <div class="form-group"><label>ชื่อ-สกุลเดิมสมัย ม.6 *</label><input class="input" id="pfMaiden" required value="${esc(existing?.maidenName || '')}" /></div>
+      <div class="form-group"><label>ชื่อ-สกุลเดิมสมัยเรียน *</label><input class="input" id="pfMaiden" required value="${esc(existing?.maidenName || '')}" /></div>
       <div class="form-group"><label>ชื่อ-สกุลปัจจุบัน (ถ้าเปลี่ยน)</label><input class="input" id="pfCurrent" value="${esc(existing?.currentName || '')}" /></div>
-      <div class="form-group"><label>ฉายาสมัยเรียน ม.6</label><input class="input" id="pfAlias" value="${esc(existing?.schoolAlias || '')}" /></div>
+      <div class="form-group"><label>ฉายาสมัยเรียน</label><input class="input" id="pfAlias" value="${esc(existing?.schoolAlias || '')}" /></div>
       <div class="form-group">
         <label>จังหวัดที่อยู่ปัจจุบัน (แยก 6 ภูมิภาค)</label>
         <select class="input" id="pfProvince">
@@ -4809,7 +4809,7 @@ function openProfileEditorModal(existing, defaultRoomId = 1, lockRoom = false) {
       <div class="form-group"><label>อาชีพ / ฝากร้านเพื่อน</label><input class="input" id="pfOcc" value="${esc(existing?.occupation || '')}" /></div>
       <div class="form-group" style="grid-column:1/-1;"><label>ข้อความเฟรนด์ชิปถึงเพื่อน ฉ.ส. 35</label><textarea class="input" id="pfQuote">${esc(existing?.bioQuote || '')}</textarea></div>
       <div class="form-group"><label>📸 รูปปัจจุบัน (ย่ออัตโนมัติ)</label><input type="file" accept="image/*" id="pfPhotoNow" class="input" style="padding:8px;" /><small id="pfPhotoNowStatus" style="color:var(--green);">${tempPhotoNow ? 'มีรูปแล้ว ✓' : 'ไม่บังคับ'}</small></div>
-      <div class="form-group"><label>🎞️ รูปสมัย ม.6 ปี 2535</label><input type="file" accept="image/*" id="pfPhotoThen" class="input" style="padding:8px;" /><small id="pfPhotoThenStatus" style="color:var(--green);">${tempPhotoThen ? 'มีรูปแล้ว ✓' : 'ไม่บังคับ'}</small></div>
+      <div class="form-group"><label>🎞️ รูปสมัยเรียน ฉ.ส.</label><input type="file" accept="image/*" id="pfPhotoThen" class="input" style="padding:8px;" /><small id="pfPhotoThenStatus" style="color:var(--green);">${tempPhotoThen ? 'มีรูปแล้ว ✓' : 'ไม่บังคับ'}</small></div>
       <div class="toggle-row" style="grid-column:1/-1;">
         <label style="margin:0;cursor:pointer;"><input type="checkbox" id="pfShowPhone" ${existing?.showPhone !== false ? 'checked' : ''} /> แสดงเบอร์โทรให้เพื่อนรุ่น 35</label>
         <label style="margin:0;cursor:pointer;"><input type="checkbox" id="pfShowLine" ${existing?.showLine !== false ? 'checked' : ''} /> แสดง LINE ID</label>
