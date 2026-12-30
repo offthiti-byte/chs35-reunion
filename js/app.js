@@ -685,8 +685,12 @@ function openRoleSwitcherModal() {
 // รหัสเข้าแอพ การยืนยันตัวตน และการรับข้อมูลจากเซิร์ฟเวอร์
 // ============================================================================
 
+/** ชื่อที่ผูกกับเครื่องนี้และยังอยู่ในทำเนียบ (ชื่อที่กรรมการลบแล้วไม่นับ) */
+const myLinks = (profiles) => access.mine.filter((m) => profiles.some((p) => p.id === m.id));
+
 function adoptRemote(shared) {
-  const mine = access.mine.find((m) => m.approved) || access.mine[0];
+  const links = myLinks(shared.profiles);
+  const mine = links.find((m) => m.approved) || links[0];
   const committeeId = isCommittee() && shared.profiles.some((p) => p.id === 'p-president') ? 'p-president' : '';
   state = {
     ...state,
@@ -710,9 +714,10 @@ function handleSyncError(err) {
 function renderPendingBar() {
   const bar = document.getElementById('pendingBar');
   if (!bar) return;
-  const approved = access.mine.some((m) => m.approved);
+  const links = myLinks(state.profiles);
+  const approved = links.some((m) => m.approved);
   bar.style.display = IS_DEMO || !access.code || isCommittee() || approved ? 'none' : 'block';
-  bar.innerHTML = access.mine.length
+  bar.innerHTML = links.length
     ? '⏳ รอกรรมการยืนยันตัวตนของคุณ เมื่อยืนยันแล้วจะเห็นแชท เบอร์เพื่อน และโหวตได้ค่ะ'
     : '👋 ยังไม่ได้บอกว่าคุณเป็นใคร <button type="button" class="btn btn-primary btn-sm" id="whoAmIBtn">แตะเพื่อลงทะเบียนหรือเลือกชื่อ</button>';
   const btn = document.getElementById('whoAmIBtn');
@@ -1993,6 +1998,7 @@ function renderYearbookCard(p, me) {
             <button type="button" class="btn btn-outline btn-sm" data-write-note="${p.id}">✍️ เฟรนด์ชิป (${(p.friendshipNotes || []).length})</button>
           </div>
           ${canEdit ? `<button type="button" class="btn btn-outline btn-sm" data-edit-profile="${p.id}">✏️ แก้ไข</button>` : ''}
+          ${isPresident(getActiveProfile(state)) && canRemove(p) ? `<button type="button" class="btn btn-outline btn-sm" data-remove-profile="${p.id}" style="color:#B3261E;">🗑️ ลบ</button>` : ''}
         </div>
       </div>
     </article>
@@ -2097,6 +2103,9 @@ function bindYearbookEvents() {
   });
   document.querySelectorAll('[data-write-note]').forEach((b) => {
     b.onclick = () => openFriendshipNoteModal(b.dataset.writeNote);
+  });
+  document.querySelectorAll('[data-remove-profile]').forEach((b) => {
+    b.onclick = () => openRemoveConfirmModal([b.dataset.removeProfile]);
   });
   document.querySelectorAll('[data-edit-profile]').forEach((b) => {
     b.onclick = () => {
@@ -3971,6 +3980,7 @@ function renderAdmin() {
           <div class="btn-row">
             <button class="btn btn-gold btn-sm" id="adminExportCsvBtn">📊 Export Excel (CSV)</button>
             <button class="btn btn-primary btn-sm" id="adminProxyRegBtn">🤝 ลงทะเบียนแทนเพื่อน</button>
+            ${presidentMode ? '<button class="btn btn-outline btn-sm" id="adminRemoveBtn" style="background:#FFF;color:#B3261E;">🗑️ ลบรายชื่อสมาชิก</button>' : ''}
           </div>
         </div>
       </div>
@@ -4169,6 +4179,8 @@ function bindAdminEvents() {
     showToast('ส่งออกไฟล์ Excel (CSV ภาษาไทย) เรียบร้อยแล้ว!');
   };
   document.getElementById('adminProxyRegBtn').onclick = () => openProxyRegisterModal();
+  const removeBtn = document.getElementById('adminRemoveBtn');
+  if (removeBtn) removeBtn.onclick = () => openRemoveListModal();
 
   document.querySelectorAll('[data-verify-member]').forEach((btn) => {
     btn.onclick = () => {
@@ -4713,6 +4725,115 @@ function openProfileEditorModal(existing, defaultRoomId = 1, lockRoom = false) {
     closeModal();
     render();
   };
+}
+
+// ----------------------------------------------------------------------------
+// ลบสมาชิก (เฉพาะกรรมการ)
+// ----------------------------------------------------------------------------
+
+/** ลบประธานและชื่อที่ผูกกับเครื่องนี้ไม่ได้ */
+const canRemove = (p) => p.role !== 'president' && p.id !== state.activeProfileId && !access.mine.some((m) => m.id === p.id);
+
+function openRemoveListModal(chosen = []) {
+  const picked = new Set(chosen);
+  const people = state.profiles.filter(canRemove).sort((a, b) => a.roomId - b.roomId);
+  openModal(`
+    <h3>🗑️ ลบรายชื่อสมาชิก</h3>
+    <p>เลือกคนที่ต้องการลบ ยังไม่ลบจนกว่าจะยืนยันในหน้าถัดไป</p>
+    <div style="max-height:46vh;overflow:auto;margin:10px 0;">
+      ${people
+        .map(
+          (p) => `
+        <label style="display:flex;gap:10px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--border);cursor:pointer;">
+          <input type="checkbox" data-rm-id="${p.id}" ${picked.has(p.id) ? 'checked' : ''} style="width:22px;height:22px;flex:none;" />
+          <span><strong>${esc(p.nickname)}</strong> ${getRoomCode(state, p.roomId)}<br/><small>${esc(p.maidenName)}</small></span>
+        </label>`
+        )
+        .join('') || '<p>ไม่มีรายชื่อให้ลบ</p>'}
+    </div>
+    <div class="btn-row" style="justify-content:flex-end;">
+      <button type="button" class="btn btn-outline btn-sm" id="rmCancel">ยกเลิก</button>
+      <button type="button" class="btn btn-primary btn-sm" id="rmNext"></button>
+    </div>
+  `);
+  const boxes = [...document.querySelectorAll('[data-rm-id]')];
+  const next = document.getElementById('rmNext');
+  const ids = () => boxes.filter((b) => b.checked).map((b) => b.dataset.rmId);
+  const refresh = () => {
+    next.textContent = `ถัดไป (${ids().length} คน)`;
+    next.disabled = !ids().length;
+  };
+  boxes.forEach((b) => (b.onchange = refresh));
+  document.getElementById('rmCancel').onclick = closeModal;
+  next.onclick = () => openRemoveConfirmModal(ids(), true);
+  refresh();
+}
+
+function openRemoveConfirmModal(ids, fromList = false) {
+  const people = state.profiles.filter((p) => ids.includes(p.id) && canRemove(p));
+  if (!people.length) return;
+  const regs = state.registrations.filter((r) => ids.includes(r.profileId));
+  const paid = people.filter((p) => regs.some((r) => r.profileId === p.id && ['pending', 'verified'].includes(r.paymentStatus)));
+  openModal(`
+    <h3>ยืนยันลบ ${people.length} คน</h3>
+    <div id="rmNames" style="max-height:22vh;overflow:auto;padding:10px;border-radius:12px;background:var(--cream);">
+      ${people.map((p) => `<div><strong>${esc(p.nickname)}</strong> (${getRoomCode(state, p.roomId)}) ${esc(p.maidenName)}</div>`).join('')}
+    </div>
+    ${paid.length ? `<p role="alert" style="color:#B3261E;font-weight:700;margin-top:10px;">⚠️ ${paid.map((p) => esc(p.nickname)).join(', ')} แจ้งโอนเงินแล้ว ถ้าลบ สลิปและยอดเงินจะหายด้วย ควร Export Excel เก็บไว้ก่อน</p>` : ''}
+    <p style="margin-top:10px;"><strong>ลบไปด้วย:</strong> ข้อมูลส่วนตัว การลงทะเบียนงาน ผลโหวต และชื่อในทริปหรือกิจกรรม</p>
+    <label style="display:flex;gap:10px;align-items:center;cursor:pointer;">
+      <input type="checkbox" id="rmPosts" style="width:22px;height:22px;flex:none;" />
+      <span>ลบโพสต์และแชทของคนเหล่านี้ด้วย ถ้าไม่เลือก ข้อความเดิมจะยังอยู่พร้อมชื่อ</span>
+    </label>
+    <label for="rmWord" style="display:block;margin-top:14px;font-weight:700;">พิมพ์คำว่า ลบ เพื่อยืนยัน</label>
+    <input class="input" id="rmWord" autocomplete="off" />
+    <div class="btn-row" style="justify-content:flex-end;margin-top:12px;">
+      <button type="button" class="btn btn-outline btn-sm" id="rmBack">${fromList ? 'ย้อนกลับ' : 'ยกเลิก'}</button>
+      <button type="button" class="btn btn-sm" id="rmGo" disabled style="background:#B3261E;color:#FFF;">🗑️ ลบ ${people.length} คน</button>
+    </div>
+  `);
+  const word = document.getElementById('rmWord');
+  const go = document.getElementById('rmGo');
+  word.oninput = () => (go.disabled = word.value.trim() !== 'ลบ');
+  document.getElementById('rmBack').onclick = () => (fromList ? openRemoveListModal(ids) : closeModal());
+  go.onclick = async () => {
+    const withPosts = document.getElementById('rmPosts').checked;
+    go.disabled = true;
+    go.textContent = 'กำลังลบ...';
+    const gone = people.map((p) => p.id);
+    try {
+      // ปฏิเสธคำขอที่ค้างของชื่อเหล่านี้ก่อน เครื่องนั้นจะไม่ผูกกับชื่อที่ลบ
+      for (const c of access.claims.filter((x) => gone.includes(x.profileId))) await decideClaim(c.key, c.profileId, false);
+    } catch (err) {
+      closeModal();
+      return handleSyncError(err);
+    }
+    removeMembers(gone, withPosts);
+    saveState(state);
+    const sent = await pushNow();
+    closeModal();
+    render();
+    if (sent) showToast(`ลบ ${gone.length} คนแล้ว`);
+  };
+}
+
+function removeMembers(ids, withPosts) {
+  const gone = new Set(ids);
+  const without = (list) => (list || []).filter((id) => !gone.has(id));
+  state.profiles = state.profiles.filter((p) => !gone.has(p.id));
+  state.registrations = state.registrations.filter((r) => !gone.has(r.profileId));
+  state.roomAccessRequests = (state.roomAccessRequests || []).filter((r) => !gone.has(r.profileId));
+  state.polls.forEach((poll) => poll.options.forEach((o) => (o.votes = without(o.votes))));
+  for (const [list, key] of [
+    [state.trips, 'joinedProfileIds'],
+    [state.rallies, 'volunteerIds'],
+    [state.meetings, 'attendeeIds'],
+    [state.announcements, 'participants']
+  ])
+    (list || []).forEach((x) => x[key] && (x[key] = without(x[key])));
+  if (withPosts)
+    for (const key of ['roomMessages', 'globalChat', 'stories', 'healthQA', 'carePosts'])
+      state[key] = (state[key] || []).filter((x) => !gone.has(x.authorId));
 }
 
 function openAppointRoomRepsModal(roomId) {
