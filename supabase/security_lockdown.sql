@@ -1,6 +1,6 @@
 -- ============================================================================
 -- ฉ.ส. 35 — ปิดช่องมิจฉาชีพ (รันครั้งเดียวใน Supabase > SQL Editor ก่อนขึ้นเว็บเวอร์ชันใหม่)
--- รันซ้ำได้ ไม่ลบข้อมูลเพื่อน  ข้อมูลเดิมถูกสำรองไว้ใน chs35_backup ก่อน
+-- รันซ้ำได้ แม้เคยรันฉบับก่อนหน้าแล้ว ไม่ลบข้อมูลเพื่อนและไม่ล้างรหัสที่ตั้งไว้  ข้อมูลเดิมถูกสำรองไว้ใน chs35_backup ก่อน
 --
 -- หลังรันไฟล์นี้ ให้ตั้งรหัส 2 ชุด (อย่างน้อย 10 ตัวอักษร ห้ามใช้ชุดเดียวกัน):
 --   select public.chs35_set_code('member',    'รหัสที่ส่งใน LINE ห้อง');
@@ -101,8 +101,8 @@ begin
     into my_ids, ok_ids from chs35_devices where device_hash = p_dev;
   rooms := chs35_rooms(v, ok_ids);
   v := jsonb_set(v, '{profiles}', coalesce((select jsonb_agg(
-      case when p->>'id' = any(my_ids) and (p->>'id' = any(ok_ids) or p->>'isVerified' = 'false') then p
-      else (p - 'email')
+      case when p->>'id' = any(my_ids) and (p->>'id' = any(ok_ids) or p->>'isVerified' = 'false') then p - 'closeFriend'
+      else (p - 'email' - 'closeFriend')  -- closeFriend = คำตอบช่วยยืนยันตัว กรรมการเห็นเท่านั้น
         - (case when p->>'roomId' = any(rooms) and coalesce(p->>'showPhone','false') = 'true' then '' else 'phone' end)
         - (case when p->>'roomId' = any(rooms) and coalesce(p->>'showLine','false') = 'true' then '' else 'lineId' end) end order by n)
       from jsonb_array_elements(coalesce(v->'profiles','[]')) with ordinality t(p, n)), '[]'));

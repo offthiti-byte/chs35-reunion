@@ -3905,6 +3905,7 @@ function renderClaimsCard() {
         <div style="padding:10px;border-radius:12px;background:var(--cream);margin-bottom:8px;">
           <strong>${esc(p.nickname)}</strong> (${getRoomCode(state, p.roomId)}) ${esc(p.maidenName)}<br/>
           <small>📞 ${esc(p.phone || '-')} • ${p.isVerified ? 'ขอใช้ชื่อนี้บนเครื่องใหม่' : 'สมัครใหม่'}</small>
+          ${p.closeFriend ? `<div style="margin-top:4px;">👭 เพื่อนสนิทที่บอกไว้: <strong>${esc(p.closeFriend)}</strong></div>` : ''}
           <div class="btn-row" style="margin-top:8px;">
             <button class="btn btn-green btn-sm" data-claim-ok="1" data-claim-idx="${i}">✅ ใช่เพื่อนเราจริง</button>
             <button class="btn btn-outline btn-sm" data-claim-ok="0" data-claim-idx="${i}">❌ ไม่ใช่</button>
@@ -3915,7 +3916,7 @@ function renderClaimsCard() {
   return `
     <div class="card" style="margin:0;border-color:var(--coral);">
       <h3 style="margin-bottom:6px;">🪪 ยืนยันตัวตนเพื่อน (${access.claims.length})</h3>
-      <p style="font-size:0.88rem;">โทรหรือถามในกลุ่ม LINE ห้องก่อนกดยืนยัน คนที่ยังไม่ยืนยันจะไม่เห็นแชท เบอร์โทร และลิงก์กลุ่ม</p>
+      <p style="font-size:0.88rem;">โทรถามเพื่อนสนิทที่บอกไว้ หรือถามในกลุ่ม LINE ห้องก่อนกดยืนยัน คนที่ยังไม่ยืนยันจะไม่เห็นแชท เบอร์โทร และลิงก์กลุ่ม</p>
       ${rows || '<p style="color:var(--green);margin:0;">ไม่มีคำขอค้าง ✓</p>'}
     </div>`;
 }
@@ -4349,6 +4350,11 @@ function openOnboardingModal() {
         <input class="input" type="tel" id="obPhone" required placeholder="08x-xxx-xxxx" />
       </div>
       <div class="form-group">
+        <label>เพื่อนสนิทในห้องคือใคร? *</label>
+        <input class="input" id="obFriend" required maxlength="120" placeholder="ชื่อเล่น หรือชื่อ-สกุลเพื่อน 1 คน" />
+        <small style="color:var(--ink-muted);">เฉพาะกรรมการเห็น ใช้ช่วยยืนยันว่าเป็นเพื่อนเราจริง นึกไม่ออกพิมพ์ว่า “จำไม่ได้” ได้ค่ะ</small>
+      </div>
+      <div class="form-group">
         <label>LINE ID (ไม่บังคับ)</label>
         <input class="input" id="obLine" placeholder="ไอดีไลน์สำหรับติดต่อเพื่อน" />
       </div>
@@ -4435,6 +4441,7 @@ function openOnboardingModal() {
       isHealthExpert: trusted && isMedical,
       expertBadge: trusted && isMedical ? '🩺 เพื่อนสายสุขภาพ' : '',
       isVerified: trusted,
+      closeFriend: document.getElementById('obFriend').value.trim(),
       pdpaConsentAt: new Date().toISOString(),
       showPhone: document.getElementById('obShowPhone').checked,
       showLine: document.getElementById('obShowLine').checked,
