@@ -58,6 +58,7 @@ import {
   downloadIcsCalendarFile,
   buildReminderEmail
 } from './image-utils.js';
+import { renderLostRoom, bindLostRoom } from './lost-room.js';
 
 let state = loadState();
 let currentTab = 'home';
@@ -884,7 +885,7 @@ function openGate(kind = '', note = '') {
 }
 
 function openIdentityModal() {
-  const rooms = state.rooms.map((r) => `<option value="${r.id}">${esc(r.code)}</option>`).join('');
+  const rooms = state.rooms.map((r) => `<option value="${r.id}">${esc(r.code)}</option>`).join('') + '<option value="0">จำห้องไม่ได้</option>';
   openModal(`
     <h3>👋 คุณคือเพื่อนคนไหนคะ?</h3>
     <button type="button" class="btn btn-primary" id="idNewBtn" style="width:100%;margin:12px 0 18px;">ลงทะเบียนครั้งแรก</button>
@@ -892,7 +893,7 @@ function openIdentityModal() {
     <select class="input" id="idRoom">${rooms}</select>
     <div id="idList" style="display:flex;flex-direction:column;gap:8px;margin-top:10px;max-height:300px;overflow:auto;"></div>
   `);
-  document.getElementById('idNewBtn').onclick = openOnboardingModal;
+  document.getElementById('idNewBtn').onclick = () => openOnboardingModal();
   const sel = document.getElementById('idRoom');
   const list = document.getElementById('idList');
   const show = () => {
@@ -958,6 +959,61 @@ function openAccountModal() {
   on('acClose', closeModal);
 }
 
+/** "ฉันอยู่ไหน?" ป้ายเต็มบนหน้าแรก และป้ายย่อในหน้าแชทรวม */
+function lostRoomBanner(opts) {
+  const me = getActiveProfile(state);
+  return renderLostRoom(
+    {
+      state, me, esc,
+      trusted: IS_DEMO || isCommittee() || access.mine.some((m) => m.approved),
+      committee: isPresident(me),
+      roomCode: (id) => getRoomCode(state, id)
+    },
+    opts
+  );
+}
+
+function bindLostRoomBanner() {
+  bindLostRoom({
+    esc, openModal, closeModal,
+    toast: showToast,
+    celebrate: celebrateBlossoms,
+    getState: () => state,
+    getMe: () => getActiveProfile(state),
+    roomCode: (id) => getRoomCode(state, id),
+    pickPhoto: async (file) => (await compressImageFile(file, 720, 0.74)).dataUrl,
+    save: () => {
+      persist();
+      render();
+    },
+    go: () => {
+      setTab('home');
+      setTimeout(() => document.getElementById('sec-lost')?.scrollIntoView(), 50);
+    },
+    join: () => {
+      const me = getActiveProfile(state);
+      if (!IS_DEMO && me.id !== 'guest') {
+        return showToast(`ตอนนี้คุณอยู่ห้อง ${getRoomCode(state, me.roomId)} ถ้าไม่ใช่ แจ้งกรรมการให้ช่วยแก้นะคะ`);
+      }
+      openOnboardingModal({ forgot: true });
+    },
+    share: () => {
+      // ไม่ใส่ชื่อหรือรูปเพื่อนในข้อความ เพราะ LINE ส่งต่อออกนอกรุ่นได้
+      const text = `🙋‍♀️ “ฉันอยู่ไหน?”\nเพื่อน ฉ.ส. 35 บางคนจำห้อง ม.ปลาย ตัวเองไม่ได้ เข้าไปดูรูปแล้วช่วยกันทายหน่อย ใครเคยเรียนห้องเดียวกันมาเรียกเพื่อนกลับห้องที!\n${location.origin}${location.pathname}`;
+      openModal(`
+        <h3>💬 ชวนเพื่อนมาช่วยทาย</h3>
+        <div style="white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border-radius:12px;background:var(--cream);">${esc(text)}</div>
+        <div style="display:flex;flex-direction:column;gap:10px;margin-top:14px;">
+          <a class="btn btn-line" href="https://line.me/R/share?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">💬 ส่งใน LINE</a>
+          <button type="button" class="btn btn-outline" id="lostCopy">📋 คัดลอกข้อความ</button>
+          <button type="button" class="btn btn-outline" id="lostClose">ปิด</button>
+        </div>`);
+      document.getElementById('lostCopy').onclick = () => copyText(text, 'คัดลอกแล้ว นำไปวางในกลุ่ม LINE ได้เลย');
+      document.getElementById('lostClose').onclick = closeModal;
+    }
+  });
+}
+
 function renderHome() {
   const me = getActiveProfile(state);
   const event = getActiveEvent(state);
@@ -988,6 +1044,8 @@ function renderHome() {
       `
           : ''
       }
+
+      ${lostRoomBanner()}
 
       <!-- IG-Style 12-Room Story Rings with Cute Animated High-School Girl Avatars -->
       <div class="story-rings-strip" aria-label="ทางลัดเข้าห้อง ม.6.1 ถึง ม.6.12">
@@ -1422,6 +1480,7 @@ function renderHome() {
 }
 
 function bindHomeEvents() {
+  bindLostRoomBanner();
   document.querySelectorAll('[data-jump-tab]').forEach((b) => {
     b.onclick = () => setTab(b.dataset.jumpTab);
   });
@@ -1789,7 +1848,7 @@ function renderYearbook() {
     ? state.profiles.filter((p) => Number(p.roomId) === activeRoom.id).length
     : state.profiles.length;
 
-  const unknownRoomProfiles = state.profiles.filter((p) => Number(p.roomId) === 0);
+  const unknownRoomProfiles = state.profiles.filter((p) => Number(p.roomId) === 0 && (p.isVerified || isPresident(me) || p.id === me.id));
 
   return `
     <section class="view-section">
@@ -2160,6 +2219,7 @@ function bindYearbookEvents() {
       if (!p || !sel) return;
       p.roomId = Number(sel.value);
       p.isVerified = true;
+      p.foundAtMs = Date.now();
       persist();
       selectedRoomFilter = p.roomId;
       render();
@@ -2474,6 +2534,8 @@ function renderStoriesAndChat() {
         </div>
       </div>
 
+      ${lostRoomBanner({ compact: true })}
+
       <!-- 3 Large Gen-X Sub-Tabs: Stories | Global Chat | Doctor & Nurse Health Q&A -->
       <div class="subtab-bar">
         <button class="subtab-btn ${storiesSubTab === 'stories' ? 'active' : ''}" id="subStoriesBtn">📖 เรื่องเล่าสู่กันฟัง (${state.stories.length})</button>
@@ -2654,6 +2716,7 @@ function renderStoriesAndChat() {
 }
 
 function bindStoriesEvents() {
+  bindLostRoomBanner();
   const me = getActiveProfile(state);
   document.getElementById('subStoriesBtn').onclick = () => {
     storiesSubTab = 'stories';
@@ -4453,7 +4516,7 @@ function bindAdminEvents() {
 // First-Time Friendly Onboarding Modal (with "จำห้องตัวเองไม่ได้" button!)
 // ============================================================================
 
-function openOnboardingModal() {
+function openOnboardingModal({ forgot = false } = {}) {
   const current = getActiveProfile(state);
   if (!IS_DEMO && !isCommittee() && current.id !== 'guest') return openProfileEditorModal(current, current.roomId, true);
   let forgotRoom = false;
@@ -4568,6 +4631,7 @@ function openOnboardingModal() {
     forgotBtn.style.color = forgotRoom ? '#FFFFFF' : '#D62828';
     forgotBtn.textContent = forgotRoom ? '✓ เลือก “จำห้องไม่ได้” แล้ว (แตะยกเลิก)' : '🤔 จำห้องตัวเองไม่ได้';
   };
+  if (forgot && !isRoomRep()) forgotBtn.click();
 
   document.getElementById('onboardingForm').onsubmit = async (e) => {
     e.preventDefault();
@@ -4790,7 +4854,8 @@ function openProfileEditorModal(existing, defaultRoomId = 1, lockRoom = false) {
       <div class="form-group">
         <label>ห้องเรียน *</label>
         <select class="input" id="pfRoom" ${lockRoom && !isPresident(me) ? 'disabled' : ''}>
-          ${state.rooms.map((r) => `<option value="${r.id}" ${Number(existing?.roomId || defaultRoomId) === r.id ? 'selected' : ''}>${r.code}</option>`).join('')}
+          ${existing && Number(existing.roomId) === 0 ? '<option value="0" selected>จำห้องไม่ได้</option>' : ''}
+          ${state.rooms.map((r) => `<option value="${r.id}" ${Number(existing?.roomId ?? defaultRoomId) === r.id ? 'selected' : ''}>${r.code}</option>`).join('')}
         </select>
       </div>
       <div class="form-group"><label>ชื่อเล่น * (ตัวโตจำง่าย)</label><input class="input" id="pfNick" required value="${esc(existing?.nickname || '')}" placeholder="เช่น นก, ตุ๊กตา, เอ๋" /></div>
