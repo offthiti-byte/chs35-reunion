@@ -59,6 +59,7 @@ import {
   buildReminderEmail
 } from './image-utils.js';
 import { renderShops, bindShops, hasShop, isShop } from './shops.js';
+import { renderNews, bindNews } from './news.js';
 import { renderPhotoCorner, bindPhotoCorner, removePhotosOf, shrinkPhoto } from './photos.js';
 import { renderLostRoom, bindLostRoom } from './lost-room.js';
 
@@ -1030,6 +1031,51 @@ function bindLostRoomBanner() {
   });
 }
 
+/** ข้อมูลและคำสั่งที่บอร์ดทักทายและข่าวใหม่ใช้ (js/news.js) */
+function newsContext() {
+  const me = getActiveProfile(state);
+  return {
+    state, me, esc, openModal, closeModal, render,
+    demo: IS_DEMO,
+    committee: isPresident(me),
+    trusted: IS_DEMO || isCommittee() || isRoomRep() || access.mine.some((m) => m.approved),
+    toast: showToast,
+    getState: () => state,
+    roomCode: (id) => getRoomCode(state, id),
+    canAccessRoom: (id) => canAccessRoom(state, me, id),
+    myName: me.id === 'guest' ? me.nickname : `${me.nickname} (${getRoomCode(state, me.roomId)})`,
+    formatTime: formatThaiDateTime,
+    save: () => {
+      persist();
+      render();
+    },
+    openProfile: (p) => {
+      selectedRoomFilter = Number(p.roomId);
+      yearbookSearch = p.nickname;
+      setTab('yearbook');
+    },
+    go: (tab, view, id) => {
+      if (view.stories) storiesSubTab = view.stories;
+      if (view.stories === 'stories') storyRoomFilter = 'all';
+      if (view.register) registerSubTab = view.register;
+      if (view.register === 'travel') careFilter = 'all';
+      if (view.allAnnouncements) showAllAnnouncements = true;
+      setTab(tab);
+      if (!id) return;
+      // เลื่อนไปที่โพสต์นั้น โดยหาจากปุ่มหรือฟอร์มในการ์ดที่ถือรหัสเดียวกัน
+      setTimeout(() => {
+        const el = [...document.querySelectorAll('#appMain button, #appMain form')].find(
+          (x) => !x.dataset.newsId && Object.values(x.dataset).includes(id)
+        );
+        const card = el?.closest('article, .card');
+        if (!card) return;
+        card.style.scrollMarginTop = '130px';
+        card.scrollIntoView();
+      }, 80);
+    }
+  };
+}
+
 function renderHome() {
   const me = getActiveProfile(state);
   const event = getActiveEvent(state);
@@ -1040,6 +1086,8 @@ function renderHome() {
 
   return `
     <section class="view-section">
+      ${renderNews(newsContext())}
+
       <!-- Smart Install-to-Home-Screen Card (Commercial Mobile App Feel for iPhone & Android) -->
       ${
         !hideInstallCard && window.self === window.top
@@ -1500,6 +1548,7 @@ function renderHome() {
 
 function bindHomeEvents() {
   document.querySelectorAll('[data-go-shops]').forEach((b) => (b.onclick = goShops));
+  bindNews(newsContext);
   bindLostRoomBanner();
   document.querySelectorAll('[data-jump-tab]').forEach((b) => {
     b.onclick = () => setTab(b.dataset.jumpTab);
