@@ -85,7 +85,7 @@ export function collectNews(ctx, now = Date.now()) {
 }
 
 /** ข้อความทักทายของเพื่อนที่กรรมการยืนยันแล้ว hello แสดงเฉพาะข้อความล่าสุดของแต่ละคน */
-function collectMessages(ctx, now = Date.now()) {
+export function collectMessages(ctx, now = Date.now()) {
   if (!ctx.trusted) return [];
   const people = new Map(ctx.state.profiles.filter((p) => p.isVerified).map((p) => [p.id, p]));
   const out = [];
@@ -121,7 +121,7 @@ function forRibbon(messages, news) {
     .slice(0, IN_RIBBON);
 }
 
-function ago(at, now = Date.now()) {
+export function ago(at, now = Date.now()) {
   const min = Math.floor((now - at) / 60000);
   if (min < 1) return 'เมื่อสักครู่';
   if (min < 60) return `${min} นาทีที่แล้ว`;
@@ -224,7 +224,7 @@ function addNote(ctx, ownerId, text, flag) {
   return true;
 }
 
-function openHello(ctx) {
+export function openHello(ctx) {
   ctx.openModal(`
     <h3 style="margin-bottom:4px;">✍️ ทักทายเพื่อนทั้งรุ่น</h3>
     <p style="margin:0 0 12px;">ข้อความของคุณจะขึ้นเวทีหน้าแรกให้เพื่อนทุกห้องเห็น</p>
@@ -283,7 +283,7 @@ function openMessage(ctx, id, back) {
   }
 }
 
-function openGreet(ctx, id, back) {
+export function openGreet(ctx, id, back) {
   const p = ctx.state.profiles.find((x) => x.id === id);
   if (!p) return ctx.toast('ไม่พบเพื่อนคนนี้แล้ว');
   const { esc, me } = ctx;
