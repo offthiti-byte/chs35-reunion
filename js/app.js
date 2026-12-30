@@ -65,6 +65,8 @@ import { renderNews, bindNews, postedAt } from './news.js';
 import { startFaces, forgetUnusedFaces } from './faces.js';
 import { renderMusicCard, bindMusicCard } from './music-admin.js';
 import { initMusic, holdMusic } from './music.js';
+import { icon, titleIcon } from './icons.js';
+import { enterPage, moveNavGlow, setDigits, initMotion } from './motion.js';
 import { avatarOf, avatarPicker, bindAvatarPicker, realPhoto } from './avatars.js';
 import { renderPhotoCorner, bindPhotoCorner, removePhotosOf, shrinkPhoto } from './photos.js';
 import { renderLostRoom, bindLostRoom } from './lost-room.js';
@@ -324,7 +326,8 @@ async function copyText(text, successMsg = 'คัดลอกเรียบร
 
 function openModal(html) {
   const root = document.getElementById('modalRoot');
-  root.innerHTML = `<div class="modal-backdrop" id="modalBackdrop"><div class="modal-sheet">${html}</div></div>`;
+  const fresh = root.childElementCount ? '' : ' fresh'; // เลื่อนขึ้นเฉพาะตอนเปิดใหม่ ไม่ใช่ตอนเปลี่ยนขั้นในหน้าต่างเดิม
+  root.innerHTML = `<div class="modal-backdrop${fresh}" id="modalBackdrop"><div class="modal-sheet">${html}</div></div>`;
   document.getElementById('modalBackdrop').addEventListener('click', (e) => {
     if (e.target.id === 'modalBackdrop') closeModal();
   });
@@ -344,9 +347,12 @@ function applyTheme() {
   if (state.customAccent) {
     document.documentElement.style.setProperty('--coral', state.customAccent);
     document.documentElement.style.setProperty('--gold', state.customAccent);
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(state.customAccent.slice(i, i + 2), 16));
+    document.documentElement.style.setProperty('--on-coral', r * 0.299 + g * 0.587 + b * 0.114 > 165 ? '#14203F' : '#FFFFFF'); // สีปุ่มอ่อน ใช้ตัวหนังสือเข้ม
   } else {
     document.documentElement.style.removeProperty('--coral');
     document.documentElement.style.removeProperty('--gold');
+    document.documentElement.style.removeProperty('--on-coral');
   }
 }
 
@@ -369,9 +375,9 @@ function openThemeSwitcherModal() {
   const themes = [
     {
       id: 'aurora',
-      name: '🔮 Aurora Luxury (แนะนำ — เจนซีถูกใจ เจนเอ็กซ์อ่านชัด)',
-      desc: 'หัวเว็บดำ-น้ำเงิน-ม่วงกระจกหรู + พื้นขาวสะอาด + ไฮไลท์แดงสด',
-      swatches: ['#090D1F', '#122966', '#6D28D9', '#E11D48', '#FFFFFF']
+      name: '👑 ฉ.ส. พรีเมียม (แนะนำ อ่านชัด)',
+      desc: 'กรมท่าเข้ม ขาวมุก แดงโรงเรียน ตัดด้วยทองแชมเปญ',
+      swatches: ['#0B1A3E', '#17336F', '#C8193C', '#D9B871', '#FFFFFF']
     },
     {
       id: 'midnight',
@@ -423,7 +429,7 @@ function openThemeSwitcherModal() {
         <div style="font-size:0.8rem;color:var(--ink-muted);">ลองเลือกสีแดง ม่วง บานเย็น หรือทองตามชอบ</div>
       </div>
       <div style="display:flex;gap:8px;align-items:center;">
-        <input type="color" id="customAccentInput" value="${state.customAccent || '#E11D48'}" style="width:44px;height:38px;border:none;border-radius:8px;cursor:pointer;" />
+        <input type="color" id="customAccentInput" value="${state.customAccent || '#C8193C'}" style="width:44px;height:38px;border:none;border-radius:8px;cursor:pointer;" />
         <button type="button" class="btn btn-outline btn-sm" id="resetAccentBtn" style="min-height:36px;">รีเซ็ตสีปุ่ม</button>
       </div>
     </div>
@@ -596,8 +602,10 @@ function setTab(tabName) {
   document.querySelectorAll('[data-tab]').forEach((b) => {
     b.classList.toggle('active', b.dataset.tab === tabName);
   });
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  moveNavGlow(tabName);
+  window.scrollTo({ top: 0, behavior: 'instant' }); // เริ่มหน้าใหม่ที่ด้านบนทันที ไม่ต้องรอเลื่อนผ่านหน้ายาว
   render();
+  enterPage(document.getElementById('appMain'));
 
   pullStateFromCloud();
 }
@@ -618,9 +626,7 @@ function renderGlobalBroadcast() {
     <div class="broadcast-bar" id="openBroadcastModalBtn" role="button" tabindex="0">
       <div class="broadcast-inner">
         <div class="broadcast-text">${esc(bc.headline)}</div>
-        <span style="font-size:0.8rem;background:rgba(255,255,255,0.2);padding:4px 10px;border-radius:999px;white-space:nowrap;">
-          อ่านรายละเอียด &amp; แชร์ 12 ห้อง ›
-        </span>
+        <span class="broadcast-more" style="white-space:nowrap;">อ่านต่อ ›</span>
       </div>
     </div>
   `;
@@ -1605,6 +1611,30 @@ function newsContext() {
   };
 }
 
+// ทางลัด 8 ปุ่มใต้เวทีทักทาย: [ไอคอน, ชื่อ, สี, ไปที่ไหน]
+const QUICK_TILES = [
+  ['ticket', 'ลงทะเบียน', '#C8193C', () => ((registerSubTab = 'rsvp'), setTab('register'))],
+  ['book', 'หนังสือรุ่น', '#1D4ED8', () => setTab('yearbook')],
+  ['chat', 'แชทรวม', '#0E7490', () => ((storiesSubTab = 'global_chat'), setTab('stories'))],
+  ['camera', 'อวดภาพ', '#A21CAF', () => ((storiesSubTab = 'photos'), setTab('stories'))],
+  ['vote', 'โหวต', '#B45309', () => ((pollsSubTab = 'polls'), setTab('polls'))],
+  ['music', 'เพลงรุ่นเรา', '#6D28D9', () => goSongs()],
+  ['shop', 'ร้านเพื่อน', '#047857', () => goShops()],
+  ['game', 'เล่นเกม', '#BE185D', () => document.getElementById('sec-play')?.scrollIntoView({ behavior: 'smooth' })]
+];
+
+function renderQuickTiles() {
+  return `
+      <nav class="quick-tiles" aria-label="ทางลัด" style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px 6px;margin:0 0 18px;">
+        ${QUICK_TILES.map(
+          ([ico, label, tone], i) => `
+        <button type="button" class="quick-tile" data-quick-tile="${i}" style="--tone:${tone};display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;border:0;background:none;padding:4px 0;cursor:pointer;color:var(--ink);font-size:0.86rem;">
+          <span class="quick-tile-ico" style="color:${tone};">${icon(ico, 27)}</span><span>${esc(label)}</span>
+        </button>`
+        ).join('')}
+      </nav>`;
+}
+
 function renderHome() {
   const me = getActiveProfile(state);
   const event = getActiveEvent(state);
@@ -1617,6 +1647,7 @@ function renderHome() {
     <section class="view-section">
       ${renderHello({ me, status: myStatus(), room: getRoomCode(state, me.roomId), esc })}
       ${renderNews(newsContext())}
+      ${renderQuickTiles()}
 
       <!-- Smart Install-to-Home-Screen Card (Commercial Mobile App Feel for iPhone & Android) -->
       ${
@@ -1778,7 +1809,7 @@ function renderHome() {
       <!-- EXECUTIVE CLASS SUMMARY DASHBOARD (12 ROOMS) -->
       <div class="section-head" style="margin-top:8px;">
         <div>
-          <h2 class="section-title">📊 แดชบอร์ดสรุปภาพรวมของรุ่น ฉ.ส. 35 (ทั้ง 12 ห้อง)</h2>
+          <h2 class="section-title">${titleIcon('chart')}<span>แดชบอร์ดสรุปภาพรวมของรุ่น ฉ.ส. 35 (ทั้ง 12 ห้อง)</span></h2>
           <p class="section-sub">อัปเดตอัตโนมัติทุกครั้งที่มีการเพิ่มสมาชิกเข้าแต่ละห้องหรือลงทะเบียนร่วมงาน</p>
         </div>
         <button class="btn btn-primary btn-sm" id="dashQuickAddMemberBtn">➕ เพิ่มสมาชิกเข้าห้องฉัน</button>
@@ -1786,11 +1817,11 @@ function renderHome() {
 
       <div class="stats-grid">
         <div class="stat-tile">
-          <div class="stat-num" style="color:var(--navy);">${dash.totalMembers} คน</div>
+          <div class="stat-num" style="color:var(--navy);"><span data-countup="${dash.totalMembers}">${dash.totalMembers}</span> คน</div>
           <div class="stat-label">สมาชิกในระบบทุกห้อง</div>
         </div>
         <div class="stat-tile">
-          <div class="stat-num" style="color:var(--coral);">${dash.totalGoing + dash.totalGuests} คน</div>
+          <div class="stat-num" style="color:var(--coral);"><span data-countup="${dash.totalGoing + dash.totalGuests}">${dash.totalGoing + dash.totalGuests}</span> คน</div>
           <div class="stat-label">ลงทะเบียนร่วมงาน (${dash.totalGoing} เพื่อน + ${dash.totalGuests} ผู้ติดตาม)</div>
         </div>
         <div class="stat-tile">
@@ -1854,7 +1885,7 @@ function renderHome() {
       <!-- YEARBOOK FEELINGS & HAPPINESS WALL DASHBOARD (ความรู้สึกในหนังสือรุ่นสร้างความสุขให้กำลังใจกันทั้งรุ่น) -->
       <div class="section-head" id="sec-feelings">
         <div>
-          <h2 class="section-title">💝 แดชบอร์ดความสุข &amp; ความรู้สึกในหนังสือรุ่น (ทั้ง 12 ห้อง)</h2>
+          <h2 class="section-title">${titleIcon('heart')}<span>แดชบอร์ดความสุข &amp; ความรู้สึกในหนังสือรุ่น (ทั้ง 12 ห้อง)</span></h2>
           <p class="section-sub">เขียนความรู้สึกหรือคำให้กำลังใจลงหนังสือรุ่นแล้วขึ้นโชว์รวมกันตรงนี้ แตะการ์ดเพื่อดูหน้าเพื่อนและกดส่งกำลังใจ!</p>
         </div>
         <div class="btn-row">
@@ -1895,7 +1926,7 @@ function renderHome() {
       <!-- GOOGLE MEET ONLINE MEETING & VIRTUAL TOAST HUB -->
       <div class="section-head" id="sec-meet">
         <div>
-          <h2 class="section-title">📹 ห้องประชุมออนไลน์ Google Meet ฉ.ส. 35</h2>
+          <h2 class="section-title">${titleIcon('video')}<span>ห้องประชุมออนไลน์ Google Meet ฉ.ส. 35</span></h2>
           <p class="section-sub">ประชุมเตรียมงานกับตัวแทนทั้ง 12 ห้อง และเปิดกล้องไลฟ์ทักทายเพื่อนต่างจังหวัด/ต่างประเทศ</p>
         </div>
         ${isPresident(me) ? '<button type="button" class="btn btn-primary btn-sm" id="homeCreateMeetBtn">➕ สร้างนัดประชุม Google Meet</button>' : ''}
@@ -1940,7 +1971,7 @@ function renderHome() {
       <!-- Active Polls Summary Widget inside Dashboard -->
       <div class="section-head" id="sec-polls">
         <div>
-          <h2 class="section-title">🗳️ กำลังโหวตเรื่องอะไรอยู่ตอนนี้?</h2>
+          <h2 class="section-title">${titleIcon('vote')}<span>กำลังโหวตเรื่องอะไรอยู่ตอนนี้?</span></h2>
           <p class="section-sub">แสดงหัวข้อโหวต ผลนำล่าสุด และวัน-เวลาปิดโหวตอัตโนมัติ</p>
         </div>
         <button class="btn btn-outline btn-sm" data-jump-tab="polls">ไปโหวต / ดูภาพประกอบทั้งหมด →</button>
@@ -1979,7 +2010,7 @@ function renderHome() {
       <!-- Central PR Announcements & School Activities (with Delegate Posting + Comments/Consensus) -->
       <div class="section-head" id="sec-pr">
         <div>
-          <h2 class="section-title">📣 ประชาสัมพันธ์กลาง &amp; กิจกรรมโรงเรียนเฉลิมขวัญสตรี</h2>
+          <h2 class="section-title">${titleIcon('megaphone')}<span>ประชาสัมพันธ์กลาง &amp; กิจกรรมโรงเรียนเฉลิมขวัญสตรี</span></h2>
           <p class="section-sub">เพื่อนที่กรรมการยืนยันแล้วลงประกาศได้ทุกคน และตกลงกันใต้ประกาศได้เลย<br />⚠️ เรื่องโอนเงิน เชื่อเฉพาะประกาศที่มีกล่อง 💳 ช่องทางโอนเงิน เท่านั้น</p>
         </div>
         <div class="btn-row">
@@ -2065,6 +2096,7 @@ function renderHome() {
 }
 
 function bindHomeEvents() {
+  document.querySelectorAll('[data-quick-tile]').forEach((b) => (b.onclick = () => QUICK_TILES[b.dataset.quickTile][3]()));
   document.querySelectorAll('[data-go-shops]').forEach((b) => (b.onclick = goShops));
   bindActivities();
   bindNews(newsContext);
@@ -2407,10 +2439,10 @@ function startCountdown(targetIso) {
     const dEl = document.getElementById('cdDays');
     if (!dEl) return;
     const diff = Math.max(0, new Date(targetIso).getTime() - Date.now());
-    dEl.textContent = String(Math.floor(diff / 86400000));
-    document.getElementById('cdHours').textContent = String(Math.floor((diff % 86400000) / 3600000)).padStart(2, '0');
-    document.getElementById('cdMins').textContent = String(Math.floor((diff % 3600000) / 60000)).padStart(2, '0');
-    document.getElementById('cdSecs').textContent = String(Math.floor((diff % 60000) / 1000)).padStart(2, '0');
+    setDigits(dEl, String(Math.floor(diff / 86400000)));
+    setDigits(document.getElementById('cdHours'), String(Math.floor((diff % 86400000) / 3600000)).padStart(2, '0'));
+    setDigits(document.getElementById('cdMins'), String(Math.floor((diff % 3600000) / 60000)).padStart(2, '0'));
+    setDigits(document.getElementById('cdSecs'), String(Math.floor((diff % 60000) / 1000)).padStart(2, '0'));
   };
   update();
   countdownInterval = setInterval(update, 1000);
@@ -2452,7 +2484,7 @@ function renderYearbook() {
     <section class="view-section">
       <div class="section-head" style="margin-top:4px;">
         <div>
-          <h2 class="section-title">📖 หนังสือรุ่นออนไลน์ &amp; ห้องเรียนทั้ง 12 ห้อง + เพื่อนเก่า ม.ต้น</h2>
+          <h2 class="section-title">${titleIcon('book')}<span>หนังสือรุ่นออนไลน์ &amp; ห้องเรียนทั้ง 12 ห้อง + เพื่อนเก่า ม.ต้น</span></h2>
           <p class="section-sub">แต่ละห้องดูแลโดย <strong>ตัวแทนห้อง</strong> และล็อกความเป็นส่วนตัวระหว่างห้อง (หากต้องการเข้าห้องอื่นต้องขออนุญาตแอดมิน • คุยข้ามห้องได้ในแชทรวม)</p>
         </div>
         <div class="btn-row">
@@ -3232,7 +3264,7 @@ function renderStoriesAndChat() {
     <section class="view-section">
       <div class="section-head" style="margin-top:4px;">
         <div>
-          <h2 class="section-title">💬 เรื่องเล่าสู่กันฟัง &amp; แชทรวมทั้งรุ่น ฉ.ส. 35</h2>
+          <h2 class="section-title">${titleIcon('chat')}<span>เรื่องเล่าสู่กันฟัง &amp; แชทรวมทั้งรุ่น ฉ.ส. 35</span></h2>
           <p class="section-sub">โพสต์เรื่องเล่าความหลังแยกห้องได้ เก็บไว้ไม่หายตามแชทไหล และคุยรวมข้ามทั้ง 12 ห้อง</p>
         </div>
       </div>
@@ -3241,10 +3273,10 @@ function renderStoriesAndChat() {
 
       <!-- 3 Large Gen-X Sub-Tabs: Stories | Global Chat | Doctor & Nurse Health Q&A -->
       <div class="subtab-bar">
-        <button class="subtab-btn ${storiesSubTab === 'stories' ? 'active' : ''}" id="subStoriesBtn">📖 เรื่องเล่าสู่กันฟัง (${ownStories.length})</button>
-        <button class="subtab-btn ${storiesSubTab === 'photos' ? 'active' : ''}" id="subPhotosBtn">📸 อวดภาพ</button>
-        <button class="subtab-btn ${storiesSubTab === 'global_chat' ? 'active' : ''}" id="subGlobalChatBtn">💬 แชทรวม 12 ห้อง (${state.globalChat.length})</button>
-        <button class="subtab-btn ${storiesSubTab === 'health_qa' ? 'active' : ''}" id="subHealthQaBtn">🌿 วัยเรา คุยกันได้ (${(state.healthQA || []).length})</button>
+        <button class="subtab-btn ${storiesSubTab === 'stories' ? 'active' : ''}" id="subStoriesBtn">${icon('book', 20)}<span>เรื่องเล่าสู่กันฟัง (${ownStories.length})</span></button>
+        <button class="subtab-btn ${storiesSubTab === 'photos' ? 'active' : ''}" id="subPhotosBtn">${icon('camera', 20)}<span>อวดภาพ</span></button>
+        <button class="subtab-btn ${storiesSubTab === 'global_chat' ? 'active' : ''}" id="subGlobalChatBtn">${icon('chat', 20)}<span>แชทรวม 12 ห้อง (${state.globalChat.length})</span></button>
+        <button class="subtab-btn ${storiesSubTab === 'health_qa' ? 'active' : ''}" id="subHealthQaBtn">${icon('leaf', 20)}<span>วัยเรา คุยกันได้ (${(state.healthQA || []).length})</span></button>
       </div>
 
       ${
@@ -3629,8 +3661,8 @@ function bindStoriesEvents() {
 
 const renderPollsSubTabs = () => `
       <div class="subtab-bar">
-        <button class="subtab-btn ${pollsSubTab === 'polls' ? 'active' : ''}" data-polls-sub="polls">🗳️ โหวตเรื่องงาน</button>
-        <button class="subtab-btn ${pollsSubTab === 'songs' ? 'active' : ''}" data-polls-sub="songs">🎵 เพลงรุ่นเรา</button>
+        <button class="subtab-btn ${pollsSubTab === 'polls' ? 'active' : ''}" data-polls-sub="polls">${icon('vote', 20)}<span>โหวตเรื่องงาน</span></button>
+        <button class="subtab-btn ${pollsSubTab === 'songs' ? 'active' : ''}" data-polls-sub="songs">${icon('music', 20)}<span>เพลงรุ่นเรา</span></button>
       </div>`;
 
 function renderPolls() {
@@ -3641,7 +3673,7 @@ function renderPolls() {
       ${renderPollsSubTabs()}
       <div class="section-head" style="margin-top:4px;">
         <div>
-          <h2 class="section-title">🗳️ โหวตพร้อมภาพ-วิดีโอ &amp; กำหนดวัน-เวลาปิดโหวต</h2>
+          <h2 class="section-title">${titleIcon('vote')}<span>โหวตพร้อมภาพ-วิดีโอ &amp; กำหนดวัน-เวลาปิดโหวต</span></h2>
           <p class="section-sub">เพื่อนที่กรรมการยืนยันแล้วตั้งหัวข้อเองได้ทุกคน ทุกตัวเลือกใส่ภาพประกอบ คำบรรยาย “ดีอย่างไร” และลิงก์วิดีโอรีวิวได้ เพื่อให้เพื่อนเห็นภาพจริงก่อนตัดสินใจโหวต</p>
         </div>
         <button class="btn btn-primary" id="newPollBtn">➕ ตั้งหัวข้อโหวต</button>
@@ -3776,7 +3808,7 @@ function renderSongs(me) {
       ${renderPollsSubTabs()}
       <div class="section-head" style="margin-top:4px;">
         <div>
-          <h2 class="section-title">🎵 เพลงรุ่นเรา</h2>
+          <h2 class="section-title">${titleIcon('music')}<span>เพลงรุ่นเรา</span></h2>
           <p class="section-sub">${esc(poll.question)} เลือกได้คนละ ${SONGS_PER_PERSON} เพลง ไม่ต้องมีบัญชี Spotify ก็โหวตได้</p>
         </div>
       </div>
@@ -4143,9 +4175,9 @@ function renderRegisterAndTravel() {
   return `
     <section class="view-section">
       <div class="subtab-bar" style="margin-top:4px;">
-        <button class="subtab-btn ${registerSubTab === 'rsvp' ? 'active' : ''}" id="subRsvpBtn">🎟️ ลงทะเบียน โอนเงิน &amp; E-Ticket</button>
-        <button class="subtab-btn ${registerSubTab === 'travel' ? 'active' : ''}" id="subTravelBtn">✈️ เที่ยววัยเก๋า • 🙏 งานบุญ/อาสา • พิกัดเพื่อน</button>
-        <button class="subtab-btn ${registerSubTab === 'shops' ? 'active' : ''}" id="subShopsBtn">🛍️ ร้านเพื่อน ฝากธุรกิจ</button>
+        <button class="subtab-btn ${registerSubTab === 'rsvp' ? 'active' : ''}" id="subRsvpBtn">${icon('ticket', 20)}<span>ลงทะเบียน โอนเงิน &amp; E-Ticket</span></button>
+        <button class="subtab-btn ${registerSubTab === 'travel' ? 'active' : ''}" id="subTravelBtn">${icon('plane', 20)}<span>เที่ยววัยเก๋า • งานบุญ/อาสา • พิกัดเพื่อน</span></button>
+        <button class="subtab-btn ${registerSubTab === 'shops' ? 'active' : ''}" id="subShopsBtn">${icon('shop', 20)}<span>ร้านเพื่อน ฝากธุรกิจ</span></button>
       </div>
       ${registerSubTab === 'rsvp' ? renderRsvpBody() : registerSubTab === 'shops' ? renderShopsBody() : renderTravelBody()}
     </section>
@@ -4219,7 +4251,7 @@ function renderRsvpBody() {
 
   return `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
-      <h2 class="section-title">🎟️ ลงทะเบียน &amp; แจ้งโอนล่วงหน้า</h2>
+      <h2 class="section-title">${titleIcon('ticket')}<span>ลงทะเบียน &amp; แจ้งโอนล่วงหน้า</span></h2>
       <select id="eventYearSelect" class="input" style="max-width:250px;">
         ${state.events
           .map((ev) => `<option value="${ev.id}" ${ev.id === event.id ? 'selected' : ''}>งานเลี้ยงรุ่นปี ${ev.buddhistYear} ${ev.isActive ? '(รอบปัจจุบัน)' : ''}</option>`)
@@ -4352,7 +4384,7 @@ function renderTravelBody() {
     <!-- MERIT, VOLUNTEER & HELP RALLY HUB (เรียกระดมพลงานบุญ งานอาสา ประกาศขอความช่วยเหลือ) -->
     <div class="section-head" style="margin-top:4px;">
       <div>
-        <h2 class="section-title">🙏 ศูนย์ระดมพลงานบุญ • งานอาสา &amp; ขอความช่วยเหลือ ฉ.ส. 35</h2>
+        <h2 class="section-title">${titleIcon('hands')}<span>ศูนย์ระดมพลงานบุญ • งานอาสา &amp; ขอความช่วยเหลือ ฉ.ส. 35</span></h2>
         <p class="section-sub">เรียกระดมพลเพื่อนทั้ง 12 ห้อง แนบ QR ร่วมทำบุญ พร้อมปุ่มส่ง LINE และส่งอีเมลหากันได้ทันที</p>
       </div>
       <button class="btn btn-primary btn-sm" id="createRallyBtn">📣 เปิดระดมพลงานบุญ / อาสา / ขอความช่วยเหลือ</button>
@@ -4408,7 +4440,7 @@ function renderTravelBody() {
     <!-- Retirement Travel Club -->
     <div class="section-head">
       <div>
-        <h2 class="section-title">✈️ ชมรมเที่ยววัยเก๋า &amp; ทริปหลังเกษียณ ฉ.ส. 35</h2>
+        <h2 class="section-title">${titleIcon('plane')}<span>ชมรมเที่ยววัยเก๋า &amp; ทริปหลังเกษียณ ฉ.ส. 35</span></h2>
         <p class="section-sub">ชวนเพื่อนทุกห้องไปเที่ยวด้วยกันแบบเดินชิลล์ สบายๆ ผูกพันกันได้ตลอดทั้งปี</p>
       </div>
       <button class="btn btn-primary btn-sm" id="proposeTripBtn">➕ เสนอทริปใหม่ชวนเพื่อน</button>
@@ -4462,7 +4494,7 @@ function renderTravelBody() {
     <!-- Care & Friends-Help-Friends -->
     <div class="section-head">
       <div>
-        <h2 class="section-title">💐 สายใยรุ่น 35: ข่าวมงคล • ห่วงใย</h2>
+        <h2 class="section-title">${titleIcon('flower')}<span>สายใยรุ่น 35: ข่าวมงคล • ห่วงใย</span></h2>
       </div>
       <button class="btn btn-navy btn-sm" id="addCarePostBtn">✍️ โพสต์แบ่งปัน</button>
     </div>
@@ -4492,7 +4524,7 @@ function renderTravelBody() {
 
     <!-- Calendar & Email Reminder Schedule -->
     <div class="section-head">
-      <div><h2 class="section-title">📅 ปฏิทิน &amp; แผนเตือนนัดเลี้ยงรุ่น 5 จังหวะ</h2></div>
+      <div><h2 class="section-title">${titleIcon('calendar')}<span>ปฏิทิน &amp; แผนเตือนนัดเลี้ยงรุ่น 5 จังหวะ</span></h2></div>
       <button class="btn btn-primary btn-sm" id="openEmailComposerFromTravel">📧 เปิดหน้าส่งอีเมลเตือนนัด</button>
     </div>
     <div class="card">
@@ -5144,7 +5176,7 @@ function renderAdmin() {
             <p style="color:#DCE7FF;font-size:0.9rem;margin:0;">
               ${
                 presidentMode
-                  ? 'จัดการครบทั้ง 12 ห้อง: อัปโหลดโลโก้รุ่น, ประกาศแถบแดงทุกหน้า, แต่งตั้งตัวแทนห้องร่วมดูแล, ตรวจสลิป, ตั้งเวลาโหวต และเชื่อมต่อ Cloud ไม่กินพื้นที่เครื่อง'
+                  ? 'จัดการครบทั้ง 12 ห้อง: อัปโหลดโลโก้รุ่น, ประกาศแถบด้านบนทุกหน้า, แต่งตั้งตัวแทนห้องร่วมดูแล, ตรวจสลิป, ตั้งเวลาโหวต และเชื่อมต่อ Cloud ไม่กินพื้นที่เครื่อง'
                   : isRoomRep()
                     ? `ดูแลสมาชิกห้อง ${getRoomCode(state, myRoom)}: ยืนยันตัวตน เพิ่มและแก้ข้อมูลเพื่อน และตั้งลิงก์ LINE ห้อง`
                     : `ดูแลเพื่อนห้อง ${getRoomCode(state, me.roomId)} ร่วมกัน: อนุมัติสมาชิก, เพิ่มลิงก์ LINE, ลงทะเบียนแทนเพื่อน และตรวจสลิปห้องตน`
@@ -6693,7 +6725,10 @@ function initApp() {
   });
 
   startFaces();
+  initMotion();
+  moveNavGlow(currentTab);
   render();
+  enterPage(document.getElementById('appMain'));
 
   if (IS_DEMO) return;
   connectSync({ getState: () => state, onRemote: adoptRemote, onSyncError: handleSyncError });
