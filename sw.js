@@ -12,6 +12,7 @@ const STATIC_ASSETS = [
   './js/sync.js',
   './js/vendor/qrcode.js',
   './js/store.js',
+  './js/songs.js',
   './js/photos.js',
   './js/lost-room.js',
   './js/app.js?v=17',
