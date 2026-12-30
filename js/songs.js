@@ -30,7 +30,7 @@ export const SONG_POLL = {
     song('6GRnVGZ04G6fCxJ2ZTUF0E', 'ยินดีไม่มีปัญหา', 'อัสนี–วสันต์', THAI),
     song('3Yhgj8PXoy4mMYVZxYaJO1', 'ไม่เป็นไรเลย', 'นูโว', THAI),
     song('2oLfc0hoVgEFTTpfrfMq3s', 'รักปอนปอน', 'ไมโคร', THAI),
-    song('7ekeF2oBGwPyjRCPsUmnGJ', 'ก่อน', 'โมเดิร์นด็อก', THAI),
+    song('77VHyliZJz9BScxzMsplFs', 'ซมซาน', 'โลโซ', THAI),
     song('3Qlnq50cvx8ZNH5NTAlJxU', 'โอ๊ะ...โอ๊ย', 'ทาทา ยัง', THAI),
     song('4eHbdreAnSOrDDsFfc4Fpm', 'I Will Always Love You', 'Whitney Houston', INTER),
     song('6N8ShpVeac1xfs04TYZvOr', 'More Than Words', 'Extreme', INTER),
