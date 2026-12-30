@@ -59,6 +59,7 @@ import {
   downloadIcsCalendarFile,
   buildReminderEmail
 } from './image-utils.js';
+import { renderBirthdayStage, renderBirthdayInvite, bindBirthday, openMyBirthday, forgetBirthdays } from './birthday.js';
 import { renderShops, bindShops, hasShop, isShop } from './shops.js';
 import { renderNews, bindNews, postedAt } from './news.js';
 import { avatarOf, avatarPicker, bindAvatarPicker, realPhoto } from './avatars.js';
@@ -997,7 +998,7 @@ function openAccountModal() {
     ${isCommittee() || isRoomRep() || !links.length ? '' : `<p>${links.some((m) => m.approved) ? '<span class="badge-soft badge-green">✅ กรรมการยืนยันแล้ว</span>' : '<span class="badge-soft badge-coral">⏳ รอกรรมการยืนยัน</span>'}</p>`}
     <div style="display:flex;flex-direction:column;gap:10px;">
       ${links.length ? '' : '<button type="button" class="btn btn-primary" id="acWho">ลงทะเบียนหรือเลือกชื่อของฉัน</button>'}
-      ${me.id !== 'guest' && newsContext().trusted ? '<button type="button" class="btn btn-primary" id="acAvatar">🎭 เลือกการ์ตูนแทนตัวฉัน</button>' : ''}
+      ${me.id !== 'guest' && newsContext().trusted ? '<button type="button" class="btn btn-primary" id="acAvatar">🎭 เลือกการ์ตูนแทนตัวฉัน</button><button type="button" class="btn btn-outline" id="acBirthday">🎂 วันเกิดของฉัน</button>' : ''}
       ${isCommittee() ? '' : '<button type="button" class="btn btn-navy" id="acCommittee">👑 ใส่รหัสกรรมการหรือตัวแทนห้อง</button>'}
       <button type="button" class="btn btn-outline" id="acOut">🚪 ออกจากเครื่องนี้ (ลบข้อมูลในเครื่อง)</button>
       <button type="button" class="btn btn-outline" id="acClose">ปิด</button>
@@ -1009,6 +1010,7 @@ function openAccountModal() {
   };
   on('acWho', openIdentityModal);
   on('acAvatar', openAvatarModal);
+  on('acBirthday', () => openMyBirthday(newsContext));
   on('acCommittee', () => {
     closeModal();
     openGate('committee');
@@ -1456,7 +1458,9 @@ function renderHome() {
 
   return `
     <section class="view-section">
+      ${renderBirthdayStage(newsContext())}
       ${renderNews(newsContext())}
+      ${renderBirthdayInvite(newsContext())}
 
       <!-- Smart Install-to-Home-Screen Card (Commercial Mobile App Feel for iPhone & Android) -->
       ${
@@ -1924,6 +1928,7 @@ function bindHomeEvents() {
   document.querySelectorAll('[data-go-shops]').forEach((b) => (b.onclick = goShops));
   bindActivities();
   bindNews(newsContext);
+  bindBirthday(newsContext);
   bindLostRoomBanner();
   document.querySelectorAll('[data-jump-tab]').forEach((b) => {
     b.onclick = () => setTab(b.dataset.jumpTab);
@@ -5941,6 +5946,7 @@ function openRemoveConfirmModal(ids, fromList = false) {
       // ปฏิเสธคำขอที่ค้างของชื่อเหล่านี้ก่อน เครื่องนั้นจะไม่ผูกกับชื่อที่ลบ
       for (const c of access.claims.filter((x) => gone.includes(x.profileId))) await decideClaim(c.key, c.profileId, false);
       if (withPosts) for (const id of gone) await removePhotosOf(id);
+      await forgetBirthdays(gone);
     } catch (err) {
       closeModal();
       return handleSyncError(err);
