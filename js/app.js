@@ -461,7 +461,7 @@ function updateHeaderRoleBadge() {
   if (me.id === 'guest' && !isCommittee() && !isRoomRep()) {
     btn.textContent = '👤 บัญชี';
   } else if (isPresident(me)) {
-    btn.textContent = `👑 ${shortName(me)}`;
+    btn.textContent = me.id === 'guest' && !IS_DEMO ? '👤 เลือกชื่อของคุณ' : `👑 ${shortName(me)}`;
   } else if (isRep(me)) {
     btn.textContent = me.id === 'guest' ? `🤝 ตัวแทน ${getRoomCode(state, repRoomId(me))}` : `🤝 ${shortName(me)}`;
   } else {
@@ -659,7 +659,7 @@ function renderGlobalBroadcast() {
 // ============================================================================
 
 function openRoleSwitcherModal() {
-  if (!IS_DEMO) return openAccountModal();
+  if (!IS_DEMO) return isCommittee() && getActiveProfile(state).id === 'guest' ? askWhoAreYou() : openAccountModal();
   const me = getActiveProfile(state);
   const sampleAccounts = [
     state.profiles.find((p) => p.role === 'president'),
@@ -781,6 +781,31 @@ function adoptRemote(shared) {
   // ไม่วาดหน้าใหม่ขณะเพื่อนกำลังพิมพ์
   if (!document.activeElement?.closest?.('#appMain input, #appMain textarea')) render();
   renderPendingBar();
+  // เครื่องกรรมการที่ยังไม่มีชื่อ: ถามทันทีครั้งเดียวต่อการเปิดแอพ
+  if (!askedWho && isCommittee() && getActiveProfile(state).id === 'guest' && !document.getElementById('modalRoot').innerHTML) {
+    askedWho = true;
+    askWhoAreYou();
+  }
+}
+
+let askedWho = false;
+
+/** ทุกคนใช้รหัสกรรมการเดียวกัน แอพจึงต้องถามว่าเครื่องนี้เป็นของใคร */
+function askWhoAreYou() {
+  const chief = state.profiles.find((p) => p.role === 'president' && p.isVerified);
+  openModal(`
+    <h3 style="font-size:1.5rem;">👋 คุณคือใครคะ?</h3>
+    <p style="font-size:1.1rem;">เลือกครั้งเดียว แล้วชื่อของคุณจะขึ้นด้านบนแอพทุกครั้ง และเขียนทักทายหรืออวยพรได้</p>
+    <div style="display:flex;flex-direction:column;gap:12px;">
+      ${chief ? `<button type="button" class="btn btn-primary" id="whoChief" style="min-height:60px;font-size:1.15rem;">👑 ฉันคือ${esc(chief.nickname)} ประธานรุ่น</button>` : ''}
+      <button type="button" class="btn btn-navy" id="whoOther" style="min-height:60px;font-size:1.15rem;">🤝 ฉันเป็นกรรมการหรือตัวแทนห้อง</button>
+      <button type="button" class="btn btn-outline" id="whoLater">ไว้ทีหลัง</button>
+      <button type="button" class="btn btn-outline btn-sm" id="whoOut">🚪 ออกจากบัญชีบนเครื่องนี้</button>
+    </div>`);
+  if (chief) document.getElementById('whoChief').onclick = () => confirmPresident(chief);
+  document.getElementById('whoOther').onclick = () => openIdentityModal();
+  document.getElementById('whoLater').onclick = closeModal;
+  document.getElementById('whoOut').onclick = openSignOutModal;
 }
 
 function handleSyncError(err) {
