@@ -61,6 +61,7 @@ import {
 } from './image-utils.js';
 import { renderShops, bindShops, hasShop, isShop } from './shops.js';
 import { renderNews, bindNews, postedAt } from './news.js';
+import { startFaces, forgetUnusedFaces } from './faces.js';
 import { avatarOf, avatarPicker, bindAvatarPicker, realPhoto } from './avatars.js';
 import { renderPhotoCorner, bindPhotoCorner, removePhotosOf, shrinkPhoto } from './photos.js';
 import { renderLostRoom, bindLostRoom } from './lost-room.js';
@@ -6505,11 +6506,12 @@ function initApp() {
     btn.onclick = () => setTab(btn.dataset.tab);
   });
 
+  startFaces();
   render();
 
   if (IS_DEMO) return;
   connectSync({ getState: () => state, onRemote: adoptRemote, onSyncError: handleSyncError });
-  if (access.code) pullStateFromCloud();
+  if (access.code) pullStateFromCloud().then((ok) => ok && forgetUnusedFaces(state)).catch(() => {});
   else openGate();
   // กลับมาที่แอพแล้วดึงข้อมูลล่าสุด ยกเว้นตอนกำลังกรอกอะไรค้างอยู่
   document.addEventListener('visibilitychange', () => {
