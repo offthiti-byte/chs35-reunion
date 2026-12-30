@@ -3,7 +3,7 @@
  * ปิดเองเมื่อถึงวัน WISH_END คำอวยพรเก็บในเรื่องเล่ารวมทั้งรุ่น (stories) โดยใส่ questionId
  * หน้าเรื่องเล่าและข่าววิ่งจึงข้ามให้เอง เจ้าของลบของตัวเองได้ และเซิร์ฟเวอร์รับเฉพาะเพื่อนที่ยืนยันแล้ว
  */
-const WISH_KEY = 'newyear-2570';
+export const WISH_KEY = 'newyear-2570';
 const NEW_YEAR = Date.parse('2027-01-01T00:00:00+07:00');
 const WISH_END = Date.parse('2027-01-16T00:00:00+07:00');
 const READY = [
