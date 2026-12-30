@@ -463,8 +463,11 @@ function updateHeaderRoleBadge() {
   } else if (isRep(me)) {
     btn.textContent = me.id === 'guest' ? `🤝 ตัวแทน ${getRoomCode(state, repRoomId(me))}` : `🤝 ${shortName(me)}`;
   } else {
-    btn.textContent = `${myStatus() === 'confirmed' ? '🎓' : '⏳'} ${shortName(me)} (${getRoomCode(state, me.roomId).replace('เพื่อนเก่า ', '')})`; // ย่อให้ปุ่มไม่ล้นหัวแอพ
+    const room = Number(me.roomId) ? getRoomCode(state, me.roomId).replace('เพื่อนเก่า ', '') : 'หาห้อง';
+    btn.textContent = `${myStatus() === 'confirmed' ? '🎓' : '⏳'} ${shortName(me)} (${room})`; // ย่อให้ปุ่มไม่ล้นหัวแอพ
   }
+  // ชื่อเล่นยาวให้ตัดท้ายด้วย … แทนการล้นจอ
+  btn.style.cssText = 'display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;';
 }
 
 function updateNotificationBadge() {
