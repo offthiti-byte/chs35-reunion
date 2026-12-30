@@ -61,6 +61,7 @@ import {
 } from './image-utils.js';
 import { renderShops, bindShops, hasShop, isShop } from './shops.js';
 import { renderNews, bindNews, postedAt } from './news.js';
+import { initMusic, holdMusic } from './music.js';
 import { avatarOf, avatarPicker, bindAvatarPicker, realPhoto } from './avatars.js';
 import { renderPhotoCorner, bindPhotoCorner, removePhotosOf, shrinkPhoto } from './photos.js';
 import { renderLostRoom, bindLostRoom } from './lost-room.js';
@@ -824,6 +825,7 @@ let greetingAudio = null;
 /** ต้องเรียกตอนเพื่อนแตะปุ่ม เพราะ iPhone ไม่ยอมให้เล่นเสียงหลังรอเซิร์ฟเวอร์ ถ้าไม่ได้เริ่มจากการแตะ */
 function unlockGreeting() {
   greetingAudio = new Audio(SILENT_AUDIO);
+  holdMusic('greeting', true);
   greetingAudio.play().catch(() => {});
 }
 
@@ -837,17 +839,27 @@ const greetingCard = () => `
 /** เล่นทันทีหนึ่งครั้ง แล้วให้แตะฟังซ้ำได้ ถ้าไม่มีไฟล์เสียงจะเหลือแค่ข้อความ */
 function startGreeting() {
   const btn = document.getElementById('greetingPlay');
-  if (!btn || !greetingAudio) return;
+  if (!btn || !greetingAudio) return holdMusic('greeting', false);
   const audio = greetingAudio;
-  audio.onerror = () => btn.remove();
-  audio.onplaying = () => (btn.textContent = '🔊 กำลังเล่น...');
-  audio.onended = () => (btn.textContent = '🔊 ฟังอีกครั้ง');
+  audio.onerror = () => {
+    btn.remove();
+    holdMusic('greeting', false);
+  };
+  audio.onplaying = () => {
+    btn.textContent = '🔊 กำลังเล่น...';
+    holdMusic('greeting', true);
+  };
+  audio.onpause = () => holdMusic('greeting', false);
+  audio.onended = () => {
+    btn.textContent = '🔊 ฟังอีกครั้ง';
+    holdMusic('greeting', false);
+  };
   btn.onclick = () => {
     audio.currentTime = 0;
     audio.play().catch(() => {});
   };
   audio.src = GREETING_AUDIO;
-  audio.play().catch(() => {});
+  audio.play().catch(() => holdMusic('greeting', false));
 }
 
 function openGreetingModal() {
@@ -5530,7 +5542,7 @@ function openOnboardingModal({ forgot = false } = {}) {
     persist();
     closeModal();
     if (!IS_DEMO) {
-      if (!(await pushNow())) return;
+      if (!(await pushNow())) return holdMusic('greeting', false);
       if (isCommittee() || isRoomRep()) await bindOwnProfile(newId);
       else {
         render();
@@ -6464,6 +6476,7 @@ function initApp() {
   }
 
   document.getElementById('brandHomeBtn').onclick = () => setTab('home');
+  if (window.self === window.top) initMusic(showToast); // ในคลิปสาธิตมีเสียงบรรยายอยู่แล้ว
   document.getElementById('roleSwitchBtn').onclick = openRoleSwitcherModal;
   const gsBtn = document.getElementById('globalSearchBtn');
   if (gsBtn) gsBtn.onclick = openGlobalSearchModal;
