@@ -20,13 +20,25 @@
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
 </head>
 <body>
+  <!-- Commercial Native-Style Branded Splash Screen (0.65s smooth fade, skipped inside iframe) -->
+  <div id="appSplash" class="app-splash" aria-hidden="true">
+    <img src="./public/images/chslogo.png" alt="ตราโรงเรียนเฉลิมขวัญสตรี" class="splash-crest" />
+    <div class="splash-title">ฉ.ส. 35</div>
+    <div class="splash-sub">เฉลิมขวัญสตรี รุ่นปี 2535 • บ้านกลาง 12 ห้อง</div>
+  </div>
+
+  <!-- Smart Offline Status Banner -->
+  <div id="offlineBanner" class="offline-banner" style="display:none;">
+    📡 ขณะนี้ไม่มีสัญญาณอินเทอร์เน็ต — ยังเปิดดูข้อมูลเดิมและใช้งานออฟไลน์ได้ครับ
+  </div>
+
   <!-- Sticky Royal Blue / White / Red Highlight Header -->
   <header class="app-header">
     <div class="header-inner">
       <div class="brand-lockup" id="brandHomeBtn" role="button" tabindex="0" aria-label="กลับหน้าแรก ฉ.ส. 35">
         <img src="./public/images/chslogo.png" alt="ตราโรงเรียนเฉลิมขวัญสตรี ฉ.ส. 35" class="brand-crest" id="headerLogoImg" />
         <div>
-          <div class="brand-title">ฉ.ส. 35</div>
+          <div class="brand-title">ฉ.ส. 35 <span id="cloudSyncDot" class="sync-dot" title="ซิงก์ Cloud เรียลไทม์">●</span></div>
           <div class="brand-sub">เฉลิมขวัญสตรี รุ่น 2535 • 12 ห้อง</div>
         </div>
       </div>
@@ -41,9 +53,11 @@
         <button data-tab="admin">👑 จัดการรุ่น</button>
       </nav>
 
-      <!-- Gen X Font Size Scaler + Instant Theme Switcher + Role Switcher -->
+      <!-- Commercial App Tools: Global Search, Notification Bell, Theme, Font Scaler & Role -->
       <div class="header-tools">
-        <button id="themeSwitchBtn" type="button" class="theme-pill-btn" title="เปลี่ยนธีมสีเพจ (น้ำเงิน / ม่วง-ดำ / หรูหรา)">🎨 สีเพจ</button>
+        <button id="globalSearchBtn" type="button" class="hdr-ico-btn" title="ค้นหาด่วนทั่วทั้งแอพ">🔍</button>
+        <button id="notifBellBtn" type="button" class="hdr-ico-btn" title="ศูนย์แจ้งเตือน">🔔<span id="notifBadge" class="notif-badge" style="display:none;">0</span></button>
+        <button id="themeSwitchBtn" type="button" class="theme-pill-btn" title="เปลี่ยนธีมสีเพจ">🎨 สี</button>
         <div class="font-control" role="group" aria-label="ปรับขนาดตัวอักษร">
           <button id="fontDownBtn" type="button" title="ลดขนาดตัวอักษร">ก-</button>
           <button id="fontUpBtn" type="button" title="เพิ่มขนาดตัวอักษร">ก+</button>
