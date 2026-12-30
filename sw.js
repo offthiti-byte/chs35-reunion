@@ -1,4 +1,4 @@
-const CACHE_NAME = 'chs35-pwa-v3';
+const CACHE_NAME = 'chs35-pwa-v4';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -9,6 +9,8 @@ const STATIC_ASSETS = [
   './js/image-utils.js',
   './js/room-avatars.js',
   './js/data.js',
+  './js/sync.js',
+  './js/vendor/qrcode.js',
   './js/store.js',
   './js/app.js',
   './public/images/chslogo.png',

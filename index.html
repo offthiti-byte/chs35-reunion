@@ -3,6 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <!-- รันได้เฉพาะสคริปต์ของแอพเอง โค้ดที่ถูกแทรกมากับข้อมูลจะไม่ทำงาน -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob:; connect-src 'self' https://*.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="robots" content="noindex" />
   <meta name="theme-color" content="#123370" />
   <meta name="description" content="ฉ.ส. 35 — บ้านกลางศิษย์เก่าโรงเรียนเฉลิมขวัญสตรี รุ่นปี 2535 ทั้ง 12 ห้อง (ม.6.1–ม.6.12) แดชบอร์ดรุ่น หนังสือรุ่นออนไลน์ เรื่องเล่า-แชทรวม โหวตกำหนดเวลา ลงทะเบียน PromptPay และชมรมเที่ยววัยเก๋า" />
   <title>ฉ.ส. 35 — เลี้ยงรุ่น แดชบอร์ด 12 ห้อง &amp; หนังสือรุ่นออนไลน์</title>
@@ -17,7 +21,7 @@
 
   <link rel="stylesheet" href="./css/styles.css" />
   <!-- Lightweight QR encoder (12KB) for genuine PromptPay & Room LINE Group QR -->
-  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
+  <script src="./js/vendor/qrcode.js" defer></script>
 </head>
 <body>
   <!-- Commercial Native-Style Branded Splash Screen (0.65s smooth fade, skipped inside iframe) -->
@@ -62,12 +66,14 @@
           <button id="fontDownBtn" type="button" title="ลดขนาดตัวอักษร">ก-</button>
           <button id="fontUpBtn" type="button" title="เพิ่มขนาดตัวอักษร">ก+</button>
         </div>
-        <button id="roleSwitchBtn" type="button" class="role-pill-btn" title="สลับบทบาททดสอบ">
-          👑 ประธานรุ่น
+        <button id="roleSwitchBtn" type="button" class="role-pill-btn" title="บัญชีของฉัน">
+          👤 บัญชี
         </button>
       </div>
     </div>
   </header>
+
+  <div id="pendingBar" style="display:none;padding:10px 16px;background:#FFF3CD;color:#5F4500;font-weight:600;text-align:center;"></div>
 
   <!-- Global Breaking Broadcast Banner (Visible on ALL pages & ALL 12 rooms) -->
   <div id="globalBroadcastBar"></div>
@@ -87,6 +93,7 @@
 
   <!-- Modal Root & Toast Root -->
   <div id="modalRoot"></div>
+  <div id="gateRoot"></div>
   <div id="toastRoot" class="toast-container" aria-live="assertive"></div>
 
   <script type="module" src="./js/app.js"></script>
