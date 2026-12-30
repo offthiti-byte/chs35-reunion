@@ -1941,6 +1941,10 @@ html[data-theme="midnight"] .bottom-nav button.active {
   border: 2px solid #090D1F;
 }
 
+[data-tab="admin"] { position: relative; }
+.wait-badge { font-size: 0.75rem; }
+.bottom-nav .wait-badge { top: 2px; right: 8px; min-width: 20px; height: 20px; border-color: #FFFFFF; }
+
 /* Floating Frosted-Glass Bottom Bar on Mobile (Commercial App-Store Feel!) */
 @media (max-width: 1119px) {
   body {

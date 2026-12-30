@@ -692,8 +692,23 @@ function openRoleSwitcherModal() {
 /** ชื่อที่ผูกกับเครื่องนี้และยังอยู่ในทำเนียบ (ชื่อที่กรรมการลบแล้วไม่นับ) */
 const myLinks = (profiles) => access.mine.filter((m) => profiles.some((p) => p.id === m.id));
 
+/** คำขอที่รอกดยืนยัน (ตัวแทนห้องได้รับจากเซิร์ฟเวอร์เฉพาะห้องตัวเอง) */
+const waitingClaims = () => access.claims.filter((c) => state.profiles.some((p) => p.id === c.profileId));
+
+/** คนที่สมัครไว้แต่ไม่มีคำขอจากเครื่องใดค้างอยู่ */
+const unverifiedProfiles = () =>
+  state.profiles.filter(
+    (p) => !p.isVerified && canManageRoom(getActiveProfile(state), p.roomId) && !access.claims.some((c) => c.profileId === p.id)
+  );
+
+const isWaiting = () => access.mine.length > 0 && !access.mine.some((m) => m.approved);
+let wasWaiting = !IS_DEMO && isWaiting();
+let justApproved = false;
+
 function adoptRemote(shared) {
   const links = myLinks(shared.profiles);
+  if (wasWaiting && links.some((m) => m.approved)) justApproved = true;
+  wasWaiting = isWaiting();
   const mine = links.find((m) => m.approved) || links[0];
   const committeeId = isCommittee() && shared.profiles.some((p) => p.id === 'p-president') ? 'p-president' : '';
   state = {
@@ -716,16 +731,70 @@ function handleSyncError(err) {
 }
 
 function renderPendingBar() {
+  const staff = isCommittee() || isRoomRep();
+  const waiting = staff ? waitingClaims().length + unverifiedProfiles().length : 0;
+  document.querySelectorAll('[data-tab="admin"]').forEach((tab) => {
+    let badge = tab.querySelector('.wait-badge');
+    if (!badge) {
+      badge = document.createElement('span');
+      badge.className = 'notif-badge wait-badge';
+      tab.appendChild(badge);
+    }
+    badge.textContent = waiting > 99 ? '99+' : String(waiting);
+    badge.setAttribute('aria-label', `รอยืนยัน ${waiting} คน`);
+    badge.style.display = waiting ? 'inline-flex' : 'none';
+  });
+
   const bar = document.getElementById('pendingBar');
   if (!bar) return;
+  const show = (html, color = '#5F4500', bg = '#FFF3CD') => {
+    bar.style.display = html ? 'block' : 'none';
+    bar.style.color = color;
+    bar.style.background = bg;
+    bar.innerHTML = html;
+  };
+  const on = (id, action) => {
+    const el = document.getElementById(id);
+    if (el) el.onclick = action;
+  };
+  if (IS_DEMO || !access.code) return show('');
+  if (staff) {
+    show(waiting && currentTab !== 'admin' ? `🔔 มีเพื่อนรอยืนยัน ${waiting} คน <button type="button" class="btn btn-primary btn-sm" id="goWaiting">ดูรายชื่อ</button>` : '');
+    return on('goWaiting', () => setTab('admin'));
+  }
   const links = myLinks(state.profiles);
-  const approved = links.some((m) => m.approved);
-  bar.style.display = IS_DEMO || !access.code || isCommittee() || approved ? 'none' : 'block';
-  bar.innerHTML = links.length
-    ? '⏳ รอกรรมการยืนยันตัวตนของคุณ เมื่อยืนยันแล้วจะเห็นแชท เบอร์เพื่อน และโหวตได้ค่ะ'
-    : '👋 ยังไม่ได้บอกว่าคุณเป็นใคร <button type="button" class="btn btn-primary btn-sm" id="whoAmIBtn">แตะเพื่อลงทะเบียนหรือเลือกชื่อ</button>';
-  const btn = document.getElementById('whoAmIBtn');
-  if (btn) btn.onclick = openIdentityModal;
+  if (links.some((m) => m.approved)) {
+    show(justApproved ? '✅ กรรมการยืนยันคุณแล้ว ใช้แอพได้ครบทุกส่วนค่ะ <button type="button" class="btn btn-outline btn-sm" id="okApproved">รับทราบ</button>' : '', '#14532D', '#DCFCE7');
+    return on('okApproved', () => {
+      justApproved = false;
+      renderPendingBar();
+    });
+  }
+  if (links.length) {
+    show('⏳ ลงทะเบียนแล้ว รอกรรมการยืนยัน เมื่อยืนยันแล้วจะเห็นแชท เบอร์เพื่อน และโหวตได้ค่ะ <button type="button" class="btn btn-line btn-sm" id="notifyBtn">💬 แจ้งกรรมการใน LINE</button>');
+    return on('notifyBtn', openNotifyModal);
+  }
+  show('👋 ยังไม่ได้บอกว่าคุณเป็นใคร <button type="button" class="btn btn-primary btn-sm" id="whoAmIBtn">แตะเพื่อลงทะเบียนหรือเลือกชื่อ</button>');
+  on('whoAmIBtn', openIdentityModal);
+}
+
+/** แอพส่ง LINE เองไม่ได้ จึงเตรียมข้อความให้เพื่อนส่งเข้ากลุ่มห้อง */
+function openNotifyModal() {
+  const me = getActiveProfile(state);
+  const room = Number(me.roomId) ? `ห้อง ${getRoomCode(state, me.roomId)}` : 'จำห้องไม่ได้';
+  const text = `🙋 ${me.nickname} (${me.maidenName}) ${room} ลงทะเบียนแอพ ฉ.ส. 35 แล้วค่ะ\nรบกวนกรรมการเปิดแอพ กดเมนู “จัดการ” แล้วยืนยันให้ด้วยนะคะ\n${location.origin}${location.pathname}`;
+  openModal(`
+    <h3>✅ ลงทะเบียนแล้ว เหลือรอกรรมการยืนยัน</h3>
+    <p>ส่งข้อความนี้ในกลุ่ม LINE ห้อง กรรมการจะได้รู้ว่าคุณรออยู่ค่ะ</p>
+    <div id="notifyText" style="white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border-radius:12px;background:var(--cream);">${esc(text)}</div>
+    <div style="display:flex;flex-direction:column;gap:10px;margin-top:14px;">
+      <a class="btn btn-line" id="notifyLine" href="https://line.me/R/share?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">💬 แจ้งกรรมการใน LINE</a>
+      <button type="button" class="btn btn-outline" id="notifyCopy">📋 คัดลอกข้อความ</button>
+      <button type="button" class="btn btn-outline" id="notifyClose">ไว้ทีหลัง</button>
+    </div>
+  `);
+  document.getElementById('notifyCopy').onclick = () => copyText(text, 'คัดลอกแล้ว นำไปวางในกลุ่ม LINE ห้องได้เลย');
+  document.getElementById('notifyClose').onclick = closeModal;
 }
 
 function openGate(kind = '', note = '') {
@@ -788,8 +857,7 @@ function openIdentityModal() {
         b.disabled = true;
         try {
           await claimProfile(b.dataset.claim);
-          closeModal();
-          showToast('ส่งคำขอแล้ว รอกรรมการยืนยันนะคะ');
+          openNotifyModal();
         } catch (err) {
           b.disabled = false;
           handleSyncError(err);
@@ -814,11 +882,13 @@ async function bindOwnProfile(id) {
 
 function openAccountModal() {
   const me = getActiveProfile(state);
+  const links = myLinks(state.profiles);
   openModal(`
     <h3>👤 เครื่องนี้ใช้งานในชื่อ</h3>
     <p style="font-size:1.1rem;"><strong>${esc(me.nickname)}</strong> ${isCommittee() ? '• 👑 กรรมการ' : isRoomRep() ? `• 🤝 ตัวแทนห้อง ${getRoomCode(state, access.room)}` : ''}</p>
+    ${isCommittee() || isRoomRep() || !links.length ? '' : `<p>${links.some((m) => m.approved) ? '<span class="badge-soft badge-green">✅ กรรมการยืนยันแล้ว</span>' : '<span class="badge-soft badge-coral">⏳ รอกรรมการยืนยัน</span>'}</p>`}
     <div style="display:flex;flex-direction:column;gap:10px;">
-      ${access.mine.length ? '' : '<button type="button" class="btn btn-primary" id="acWho">ลงทะเบียนหรือเลือกชื่อของฉัน</button>'}
+      ${links.length ? '' : '<button type="button" class="btn btn-primary" id="acWho">ลงทะเบียนหรือเลือกชื่อของฉัน</button>'}
       ${isCommittee() ? '' : '<button type="button" class="btn btn-navy" id="acCommittee">👑 ใส่รหัสกรรมการหรือตัวแทนห้อง</button>'}
       <button type="button" class="btn btn-outline" id="acOut">🚪 ออกจากเครื่องนี้ (ลบข้อมูลในเครื่อง)</button>
       <button type="button" class="btn btn-outline" id="acClose">ปิด</button>
@@ -1933,7 +2003,7 @@ function renderYearbookCard(p, me) {
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
           <span class="badge-soft">${roomCode}</span>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            ${!p.isVerified ? '<span class="badge-soft badge-coral">⏳ รอยืนยันสิทธิ์</span>' : ''}
+            ${!p.isVerified ? '<span class="badge-soft badge-coral">⏳ รอยืนยัน</span>' : !IS_DEMO && canManageRoom(me, p.roomId) && p.role !== 'president' ? '<span class="badge-soft badge-green">✅ ยืนยันแล้ว</span>' : ''}
             ${roleBadge}
             ${expertBadge}
             ${rsvpBadge}
@@ -3916,8 +3986,9 @@ function renderClaimsCard() {
       if (!p) return '';
       return `
         <div style="padding:10px;border-radius:12px;background:var(--cream);margin-bottom:8px;">
+          <span class="badge-soft badge-coral" style="float:right;">⏳ รอยืนยัน</span>
           <strong>${esc(p.nickname)}</strong> (${getRoomCode(state, p.roomId)}) ${esc(p.maidenName)}<br/>
-          <small>📞 ${esc(p.phone || '-')} • ${p.isVerified ? 'ขอใช้ชื่อนี้บนเครื่องใหม่' : 'สมัครใหม่'}</small>
+          <small>📞 ${esc(p.phone || '-')} • ${p.isVerified ? 'ขอใช้ชื่อนี้บนเครื่องใหม่' : 'สมัครใหม่'} • ${formatThaiDateTime(c.at)}</small>
           <div class="btn-row" style="margin-top:8px;">
             <button class="btn btn-green btn-sm" data-claim-ok="1" data-claim-idx="${i}">✅ ใช่เพื่อนเราจริง</button>
             <button class="btn btn-outline btn-sm" data-claim-ok="0" data-claim-idx="${i}">❌ ไม่ใช่</button>
@@ -3925,11 +3996,19 @@ function renderClaimsCard() {
         </div>`;
     })
     .join('');
+  const me = getActiveProfile(state);
+  const confirmed = state.profiles
+    .filter((p) => p.isVerified && p.role !== 'president' && canManageRoom(me, p.roomId))
+    .sort((a, b) => a.roomId - b.roomId);
   return `
     <div class="card" style="margin:0;border-color:var(--coral);">
-      <h3 style="margin-bottom:6px;">🪪 ยืนยันตัวตนเพื่อน (${access.claims.length})</h3>
+      <h3 style="margin-bottom:6px;">🪪 ยืนยันตัวตนเพื่อน (รอ ${waitingClaims().length} คน)</h3>
       <p style="font-size:0.88rem;">โทรคุยกับเจ้าตัว หรือถามในกลุ่ม LINE ห้องก่อนกดยืนยัน คนที่ยังไม่ยืนยันจะไม่เห็นแชท เบอร์โทร และลิงก์กลุ่ม</p>
       ${rows || '<p style="color:var(--green);margin:0;">ไม่มีคำขอค้าง ✓</p>'}
+      <details id="confirmedList" style="margin-top:12px;">
+        <summary style="cursor:pointer;font-weight:700;color:var(--green);">✅ ยืนยันแล้ว ${confirmed.length} คน (แตะดูรายชื่อ)</summary>
+        ${confirmed.map((p) => `<div style="padding:6px 0;border-bottom:1px solid var(--border);">${getRoomCode(state, p.roomId)} <strong>${esc(p.nickname)}</strong> ${esc(p.maidenName)}</div>`).join('')}
+      </details>
     </div>`;
 }
 
@@ -3955,8 +4034,7 @@ function renderAdmin() {
   }
 
   const myRoom = repRoomId(me);
-  const manageableProfiles = state.profiles.filter((p) => presidentMode || Number(p.roomId) === myRoom);
-  const unverifiedList = manageableProfiles.filter((p) => !p.isVerified && !access.claims.some((c) => c.profileId === p.id));
+  const unverifiedList = unverifiedProfiles();
   const pendingSlips = state.registrations.filter((r) => {
     if (r.eventId !== event.id || r.paymentStatus !== 'pending') return false;
     const p = state.profiles.find((x) => x.id === r.profileId);
@@ -3994,6 +4072,7 @@ function renderAdmin() {
 
       <!-- Pending Queue -->
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px;margin-bottom:18px;">
+        ${renderClaimsCard()}
         ${
           presidentMode
             ? `
@@ -4023,7 +4102,6 @@ function renderAdmin() {
         `
             : ''
         }
-        ${renderClaimsCard()}
         <div class="card" style="margin:0;">
           <h3 style="margin-bottom:10px;">🛡️ เพื่อนใหม่รอยืนยันสิทธิ์ PDPA (${unverifiedList.length})</h3>
           ${
@@ -4484,7 +4562,10 @@ function openOnboardingModal() {
     if (!IS_DEMO) {
       if (!(await pushNow())) return;
       if (isCommittee() || isRoomRep()) await bindOwnProfile(newId);
-      else return render();
+      else {
+        render();
+        return openNotifyModal();
+      }
     }
     selectedRoomFilter = forgotRoom ? 'all' : roomId;
     setTab('yearbook');
@@ -5428,6 +5509,7 @@ function render() {
   renderGlobalBroadcast();
   syncHeaderLogo();
   updateNotificationBadge();
+  renderPendingBar();
   const main = document.getElementById('appMain');
   if (!main) return;
   if (countdownInterval) clearInterval(countdownInterval);
@@ -5513,6 +5595,11 @@ function initApp() {
   connectSync({ getState: () => state, onRemote: adoptRemote, onSyncError: handleSyncError });
   if (access.code) pullStateFromCloud();
   else openGate();
+  // กลับมาที่แอพแล้วดึงข้อมูลล่าสุด ยกเว้นตอนกำลังกรอกอะไรค้างอยู่
+  document.addEventListener('visibilitychange', () => {
+    const busy = document.getElementById('modalRoot').innerHTML || !['home', 'admin'].includes(currentTab);
+    if (!document.hidden && access.code && !busy) pullStateFromCloud();
+  });
 }
 
 document.addEventListener('DOMContentLoaded', initApp);
