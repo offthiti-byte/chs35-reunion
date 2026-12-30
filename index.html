@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="th" data-font-scale="1">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#123370" />
+  <meta name="description" content="ฉ.ส. 35 — บ้านกลางศิษย์เก่าโรงเรียนเฉลิมขวัญสตรี รุ่นปี 2535 ทั้ง 12 ห้อง (ม.6.1–ม.6.12) แดชบอร์ดรุ่น หนังสือรุ่นออนไลน์ เรื่องเล่า-แชทรวม โหวตกำหนดเวลา ลงทะเบียน PromptPay และชมรมเที่ยววัยเก๋า" />
+  <title>ฉ.ส. 35 — เลี้ยงรุ่น แดชบอร์ด 12 ห้อง &amp; หนังสือรุ่นออนไลน์</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="./public/images/chslogo.png" />
+  <link rel="apple-touch-icon" href="./public/images/chslogo.png" />
+
+  <!-- Thai Webfonts optimized for Gen X legibility -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="./css/styles.css" />
+  <!-- Lightweight QR encoder (12KB) for genuine PromptPay & Room LINE Group QR -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
+</head>
+<body>
+  <!-- Sticky Royal Blue / White / Red Highlight Header -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand-lockup" id="brandHomeBtn" role="button" tabindex="0" aria-label="กลับหน้าแรก ฉ.ส. 35">
+        <img src="./public/images/chslogo.png" alt="ตราโรงเรียนเฉลิมขวัญสตรี ฉ.ส. 35" class="brand-crest" id="headerLogoImg" />
+        <div>
+          <div class="brand-title">ฉ.ส. 35</div>
+          <div class="brand-sub">เฉลิมขวัญสตรี รุ่น 2535 • 12 ห้อง</div>
+        </div>
+      </div>
+
+      <!-- Desktop Navigation -->
+      <nav class="desktop-nav" aria-label="เมนูหลัก">
+        <button data-tab="home" class="active">🏠 หน้าแรก &amp; สรุปรุ่น</button>
+        <button data-tab="yearbook">📖 12 ห้อง &amp; หนังสือรุ่น</button>
+        <button data-tab="stories">💬 เรื่องเล่า &amp; แชทรวม</button>
+        <button data-tab="polls">🗳️ โหวต</button>
+        <button data-tab="register">🎟️ ลงทะเบียน &amp; เที่ยว</button>
+        <button data-tab="admin">👑 จัดการรุ่น</button>
+      </nav>
+
+      <!-- Gen X Font Size Scaler + Instant Theme Switcher + Role Switcher -->
+      <div class="header-tools">
+        <button id="themeSwitchBtn" type="button" class="theme-pill-btn" title="เปลี่ยนธีมสีเพจ (น้ำเงิน / ม่วง-ดำ / หรูหรา)">🎨 สีเพจ</button>
+        <div class="font-control" role="group" aria-label="ปรับขนาดตัวอักษร">
+          <button id="fontDownBtn" type="button" title="ลดขนาดตัวอักษร">ก-</button>
+          <button id="fontUpBtn" type="button" title="เพิ่มขนาดตัวอักษร">ก+</button>
+        </div>
+        <button id="roleSwitchBtn" type="button" class="role-pill-btn" title="สลับบทบาททดสอบ">
+          👑 ประธานรุ่น
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Global Breaking Broadcast Banner (Visible on ALL pages & ALL 12 rooms) -->
+  <div id="globalBroadcastBar"></div>
+
+  <!-- Main Dynamic Content -->
+  <main id="appMain" class="app-main" aria-live="polite"></main>
+
+  <!-- Mobile Bottom Navigation (Large Clear Labeled Tabs) -->
+  <nav class="bottom-nav" aria-label="แถบนำทางมือถือ">
+    <button data-tab="home" class="active"><span class="nav-ico">🏠</span><span>สรุปรุ่น</span></button>
+    <button data-tab="yearbook"><span class="nav-ico">📖</span><span>12 ห้อง</span></button>
+    <button data-tab="stories"><span class="nav-ico">💬</span><span>แชทรวม</span></button>
+    <button data-tab="polls"><span class="nav-ico">🗳️</span><span>โหวต</span></button>
+    <button data-tab="register"><span class="nav-ico">🎟️</span><span>งาน/เที่ยว</span></button>
+    <button data-tab="admin"><span class="nav-ico">👑</span><span>จัดการ</span></button>
+  </nav>
+
+  <!-- Modal Root & Toast Root -->
+  <div id="modalRoot"></div>
+  <div id="toastRoot" class="toast-container" aria-live="assertive"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
