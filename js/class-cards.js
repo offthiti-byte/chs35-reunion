@@ -1,6 +1,6 @@
 /**
  * ฉ.ส. 35 — การ์ด "ฉันคือ ฉ.ส. 35" ที่เพื่อนโพสต์ในแอพ (คู่กับ supabase/class_cards.sql)
- * ใบใหม่ขึ้นหน้าแรก 1 วัน และรวมทุกใบของสัปดาห์ไว้ในหน้าอวดภาพ เซิร์ฟเวอร์ลบทิ้งจริงเมื่อขึ้นสัปดาห์ใหม่
+ * รวมทุกใบของสัปดาห์ไว้ในหน้าอวดภาพ เซิร์ฟเวอร์ลบทิ้งจริงเมื่อขึ้นสัปดาห์ใหม่
  * ส่งขึ้นระบบเฉพาะตัวเลือก (แบบ ภาพ คำคม) แต่ละเครื่องวาดเองเมื่อเลื่อนมาเห็น คนละ 1 ใบ โพสต์ใหม่แทนใบเดิม
  * รายการอยู่ในหน่วยความจำเท่านั้น ห้ามเก็บลงเครื่องหรือใส่ใน state เพราะการ์ดต้องหายไปจริงเมื่อถูกลบ
  */
@@ -94,19 +94,6 @@ const strip = (list, ctx) => `<div data-cc-row style="display:flex;gap:12px;over
 const BOX = 'margin:0 0 14px;padding:14px;';
 const HEAD = 'display:flex;align-items:center;gap:10px;flex-wrap:wrap;';
 
-/** หน้าแรก: เฉพาะการ์ดที่โพสต์ใน 1 วัน ไม่มีก็ไม่แสดงอะไร */
-function homeHtml(ctx) {
-  const list = newCards(ctx);
-  if (!list.length) return '';
-  return `<section class="card" aria-label="การ์ดใหม่จากเพื่อน" style="${BOX}">
-      <div style="${HEAD}">
-        <h2 style="flex:1 1 150px;margin:0;font-size:1.2rem;">💌 การ์ดใหม่</h2>
-        <button type="button" class="btn btn-outline btn-sm" data-cc-all style="min-height:44px;">ดูทั้งสัปดาห์ (${collectCards(ctx).length})</button>
-      </div>
-      ${strip(list, ctx)}
-    </section>`;
-}
-
 /** หน้าอวดภาพ: ทุกใบของสัปดาห์นี้ */
 function weekHtml(ctx) {
   if (!ctx.trusted || !cards) return '';
@@ -121,8 +108,6 @@ function weekHtml(ctx) {
     </section>`;
 }
 
-const HTML = { home: homeHtml, week: weekHtml };
-export const renderNewCards = (ctx) => `<div data-cc-slot="home">${homeHtml(ctx)}</div>`;
 export const renderClassCards = (ctx) => `<div data-cc-slot="week">${weekHtml(ctx)}</div>`;
 
 let watcher = null;
@@ -136,7 +121,7 @@ export function bindClassCards(getCtx, make, canMake) {
   if (!slot) return;
   again = () => {
     if (!slot.isConnected) return;
-    slot.innerHTML = HTML[slot.dataset.ccSlot](getCtx());
+    slot.innerHTML = weekHtml(getCtx());
     wire(slot, getCtx, make, canMake);
   };
   wire(slot, getCtx, make, canMake);
@@ -239,7 +224,7 @@ function openCard(getCtx, id) {
   };
 }
 
-/** โพสต์การ์ดให้เพื่อนทั้งรุ่นเห็น แล้วพาไปดูที่หน้าแรก คืน true เมื่อสำเร็จ */
+/** โพสต์การ์ดให้เพื่อนทั้งรุ่นเห็น แล้วพาไปดูที่หน้าอวดภาพ คืน true เมื่อสำเร็จ */
 export async function postCard(getCtx, pick) {
   const ctx = getCtx();
   try {
@@ -248,10 +233,10 @@ export async function postCard(getCtx, pick) {
     ctx.toast(err?.message === 'wait' ? 'โพสต์ได้เมื่อกรรมการยืนยันคุณแล้วค่ะ' : 'ยังโพสต์ไม่ได้ ลองใหม่อีกครั้งค่ะ');
     return false;
   }
-  scrolled.home = 0;
+  scrolled.week = 0;
   ctx.closeModal();
-  ctx.go('home', {});
-  const slot = document.querySelector('[data-cc-slot="home"]');
+  ctx.go('stories', { stories: 'photos' });
+  const slot = document.querySelector('[data-cc-slot]');
   if (slot) {
     slot.style.scrollMarginTop = '130px'; // เว้นแถบหัวแอพที่ลอยอยู่
     slot.scrollIntoView();
