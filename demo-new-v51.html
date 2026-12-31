@@ -3,7 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>ฉ.ส. 35 — คลิปสาธิตฟีเจอร์ใหม่จากแอพจริง (1:25 นาที)</title>
+  <title>ฉ.ส. 35 — คลิปสาธิตฟีเจอร์ใหม่ (1:09 นาที • เสียงพากย์ + เพลงประกอบ)</title>
+  <link rel="preload" as="image" href="./promo-shots/01-hero.png" />
+  <link rel="preload" as="image" href="./promo-shots/02-member-vip.png" />
+  <link rel="preload" as="image" href="./promo-shots/03-unified-chat.png" />
+  <link rel="preload" as="image" href="./promo-shots/04-live-chat.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@500;600;700&family=Mali:wght@600;700&family=Mitr:wght@600;700&family=Space+Grotesk:wght@700&family=Sriracha&display=swap" rel="stylesheet" />
@@ -16,70 +20,114 @@
     .reel {
       position: relative; width: min(100%, 405px); aspect-ratio: 9 / 16; max-height: 94dvh;
       background: #F8F6F0;
-      background-image: radial-gradient(rgba(17,17,17,.1) 1.3px, transparent 1.3px);
+      background-image: radial-gradient(rgba(17,17,17,.09) 1.3px, transparent 1.3px);
       background-size: 18px 18px;
       border: 4px solid #111; border-radius: 30px; overflow: hidden;
       box-shadow: 0 24px 60px rgba(0,0,0,.65);
       display: flex; flex-direction: column;
+      transform: translateZ(0);
     }
-    .bars { display: flex; gap: 4px; padding: 10px 12px 6px; background: #111; }
-    .bar { flex: 1; height: 5px; border-radius: 9px; background: rgba(255,255,255,.25); overflow: hidden; }
-    .bar > i { display: block; height: 100%; width: 0%; background: #C6F135; }
-    .bar.done > i { width: 100%; }
+    .start-ov {
+      position: absolute; inset: 0; z-index: 30;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+      background: linear-gradient(160deg, rgba(17,17,17,.86), rgba(30,20,45,.88));
+      padding: 24px; text-align: center;
+      transition: opacity .35s ease, visibility .35s ease;
+    }
+    .start-ov.hide { opacity: 0; visibility: hidden; pointer-events: none; }
+    .start-btn {
+      border: 3px solid #111; border-radius: 999px; background: #C6F135; color: #111;
+      font-family: 'Mitr', sans-serif; font-weight: 700; font-size: 1.15rem;
+      padding: 14px 28px; cursor: pointer; box-shadow: 5px 5px 0 #FF70A6;
+      animation: btnBeat 1.1s ease-in-out infinite alternate;
+      will-change: transform;
+    }
+    @keyframes btnBeat { from { transform: translate3d(0,0,0) scale(1); } to { transform: translate3d(0,-2px,0) scale(1.04); } }
+    .start-btn:active { transform: translate3d(2px,2px,0) scale(.98); box-shadow: 1px 1px 0 #FF70A6; }
+
+    .bars { display: flex; gap: 4px; padding: 10px 12px 6px; background: #111; z-index: 5; }
+    .bar { flex: 1; height: 5px; border-radius: 9px; background: rgba(255,255,255,.24); overflow: hidden; }
+    .bar > i {
+      display: block; height: 100%; width: 100%; background: #C6F135;
+      transform-origin: left center; transform: scaleX(0); will-change: transform;
+    }
+    .bar.done > i { transform: scaleX(1); }
+
     .mq {
       background: #111; color: #C6F135; white-space: nowrap; overflow: hidden;
       padding: 5px 0; font-family: 'Space Grotesk','Mitr',sans-serif; font-weight: 700; font-size: .78rem;
-      border-bottom: 2px solid #111;
+      border-bottom: 2px solid #111; z-index: 5;
     }
-    .mq span { display: inline-block; padding-left: 100%; animation: mq 12s linear infinite; }
-    @keyframes mq { to { transform: translateX(-100%); } }
+    .mq-track { display: inline-block; will-change: transform; animation: mq 14s linear infinite; }
+    @keyframes mq { from { transform: translate3d(0,0,0); } to { transform: translate3d(-50%,0,0); } }
+
+    /* Stacked GPU-composited stage: zero layout thrash, silky 60fps crossfade */
     .stage {
-      flex: 1; position: relative; padding: 10px 12px; display: flex; flex-direction: column;
-      gap: 8px; overflow: hidden; min-height: 0;
+      flex: 1; position: relative; overflow: hidden; min-height: 0;
     }
-    .slide { display: none; flex: 1; flex-direction: column; align-items: center; gap: 8px; min-height: 0; }
-    .slide.on { display: flex; animation: popIn .4s cubic-bezier(.34,1.56,.64,1) both; }
-    @keyframes popIn { from { opacity: 0; transform: translateY(16px) scale(.96); } to { opacity: 1; transform: none; } }
-    .head {
-      width: 100%; text-align: center;
+    .slide {
+      position: absolute; inset: 0; padding: 12px 14px;
+      display: flex; flex-direction: column; align-items: center; gap: 9px;
+      opacity: 0; visibility: hidden; pointer-events: none;
+      transform: translate3d(0, 14px, 0) scale(0.975);
+      transition: opacity .48s cubic-bezier(.22,1,.36,1), transform .52s cubic-bezier(.22,1,.36,1), visibility .48s;
+      will-change: opacity, transform;
     }
+    .slide.on {
+      opacity: 1; visibility: visible; pointer-events: auto;
+      transform: translate3d(0, 0, 0) scale(1);
+      z-index: 2;
+    }
+    .slide.prev {
+      opacity: 0; transform: translate3d(0, -12px, 0) scale(1.02);
+      z-index: 1;
+    }
+
+    .head { width: 100%; text-align: center; flex: 0 0 auto; }
     .pill {
       display: inline-block; padding: 2px 12px; border-radius: 999px; border: 2px solid #111;
       background: #C6F135; color: #111; font-family: 'Space Grotesk','Mitr',sans-serif;
-      font-weight: 800; font-size: .76rem; box-shadow: 2px 2px 0 #111; transform: rotate(-2deg);
+      font-weight: 800; font-size: .74rem; box-shadow: 2px 2px 0 #111; transform: rotate(-2deg);
     }
     .pill.pink { background: #FF70A6; }
     .pill.sky  { background: #70D6FF; }
     .pill.yel  { background: #FFD670; }
     .title {
       margin: 5px 0 0; font-family: 'Sriracha','Mitr',cursive;
-      font-size: clamp(1.35rem, 5.4vw, 1.7rem); line-height: 1.2; text-shadow: 2px 2px 0 #fff;
+      font-size: clamp(1.38rem, 5.2vw, 1.68rem); line-height: 1.18; text-shadow: 2px 2px 0 #fff;
     }
+
     .phone-frame {
-      flex: 1; min-height: 0; width: 80%; max-width: 265px;
+      flex: 1; min-height: 0; width: 80%; max-width: 266px;
       border: 3px solid #111; border-radius: 22px; overflow: hidden;
       background: #fff; box-shadow: 5px 5px 0 #111; position: relative;
+      transform: translateZ(0);
     }
     .phone-frame img {
       display: block; width: 100%; height: 100%; object-fit: cover; object-position: top center;
-      animation: kb 11s ease-in-out infinite alternate;
+      transform: translate3d(0, 0, 0) scale(1);
+      will-change: transform;
     }
-    @keyframes kb { from { transform: scale(1); } to { transform: scale(1.05); } }
+    .slide.on .phone-frame img { animation: smoothZoom 10.5s ease-out forwards; }
+    @keyframes smoothZoom {
+      from { transform: translate3d(0, 0, 0) scale(1); }
+      to   { transform: translate3d(0, -1.5%, 0) scale(1.055); }
+    }
+
     .cap {
-      width: 100%; background: #fff; border: 2.5px solid #111; border-radius: 16px;
+      flex: 0 0 auto; width: 100%; background: #fff; border: 2.5px solid #111; border-radius: 16px;
       box-shadow: 3px 3px 0 #111; padding: 9px 12px; text-align: center;
-      font-family: 'Mitr',sans-serif; font-size: .9rem; line-height: 1.4;
+      font-family: 'Mitr',sans-serif; font-size: .88rem; line-height: 1.38;
     }
     .cap.lime { background: #C6F135; }
     .cap.pink { background: #FF70A6; }
     .cap.yel  { background: #FFD670; }
     .cap.sky  { background: #70D6FF; }
-    .mock-notes {
-      flex: 1; width: 100%; display: flex; flex-direction: column; justify-content: center; gap: 10px;
-    }
-    .p-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+
+    .mock-notes { flex: 1; width: 100%; display: flex; flex-direction: column; justify-content: center; gap: 11px; }
+    .p-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .postit {
-      border: 2px solid #111; border-radius: 16px; padding: 11px 10px;
+      border: 2.5px solid #111; border-radius: 16px; padding: 12px 10px;
       font-family: 'Mali',sans-serif; font-weight: 700; font-size: .88rem;
       box-shadow: 4px 4px 0 #111; line-height: 1.4;
     }
@@ -87,101 +135,92 @@
     .postit.p { background: #FCE7F3; transform: rotate(2.5deg); }
     .secret {
       background: #fff; border: 2.5px solid #111; border-radius: 18px;
-      box-shadow: 4px 4px 0 #111; padding: 12px; display: flex; align-items: center; gap: 10px;
+      box-shadow: 4px 4px 0 #111; padding: 13px; display: flex; align-items: center; gap: 10px;
     }
     .s-badge {
       flex: 0 0 auto; width: 34px; height: 34px; border-radius: 50%;
       background: #FF2E63; color: #fff; border: 2px solid #111;
       display: grid; place-items: center; font-family: 'Space Grotesk',sans-serif; font-weight: 800;
-      box-shadow: 2px 2px 0 #111; animation: pulse 1s infinite alternate;
+      box-shadow: 2px 2px 0 #111;
     }
-    @keyframes pulse { to { transform: scale(1.12); } }
     .steps { flex: 1; width: 100%; display: flex; flex-direction: column; justify-content: center; gap: 9px; }
     .step {
       display: flex; align-items: center; gap: 10px; background: #fff;
-      border: 2px solid #111; border-radius: 14px; box-shadow: 3px 3px 0 #111;
-      padding: 10px 12px; font-size: .9rem; font-weight: 600; line-height: 1.38;
+      border: 2.5px solid #111; border-radius: 14px; box-shadow: 3px 3px 0 #111;
+      padding: 11px 12px; font-size: .9rem; font-weight: 600; line-height: 1.38;
     }
     .step b {
       flex: 0 0 auto; width: 28px; height: 28px; display: grid; place-items: center;
       border-radius: 10px; background: #C6F135; border: 2px solid #111; font-family: 'Space Grotesk',sans-serif;
     }
+
+    .eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; }
+    .eq i { width: 3px; height: 100%; background: #111; border-radius: 2px; transform-origin: bottom; animation: eqb .7s ease-in-out infinite alternate; }
+    .eq i:nth-child(2) { animation-delay: .2s; }
+    .eq i:nth-child(3) { animation-delay: .4s; }
+    .paused .eq i { animation-play-state: paused; }
+    @keyframes eqb { from { transform: scaleY(.25); } to { transform: scaleY(1); } }
+
     .ctrl {
-      display: flex; gap: 6px; padding: 8px 10px; background: #fff; border-top: 2.5px solid #111;
-      align-items: center; justify-content: space-between;
+      display: flex; gap: 5px; padding: 8px 10px; background: #fff; border-top: 2.5px solid #111;
+      align-items: center; justify-content: space-between; z-index: 5;
     }
     .ctrl button {
       border: 2px solid #111; border-radius: 11px; background: #C6F135; color: #111;
-      font-family: 'Mitr',sans-serif; font-weight: 700; font-size: .84rem; padding: 6px 10px; cursor: pointer;
-      box-shadow: 2px 2px 0 #111;
+      font-family: 'Mitr',sans-serif; font-weight: 700; font-size: .8rem; padding: 6px 9px; cursor: pointer;
+      box-shadow: 2px 2px 0 #111; white-space: nowrap;
     }
     .ctrl button.sec { background: #fff; }
     .ctrl button.on { background: #FF70A6; }
-    .ctrl button:active { transform: translate(2px,2px); box-shadow: 0 0 0 #111; }
-    .start-ov {
-      position: absolute; inset: 0; z-index: 20;
-      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
-      background: rgba(17, 17, 17, 0.72); backdrop-filter: blur(4px); padding: 20px; text-align: center;
-    }
-    .start-ov.hide { display: none; }
-    .start-btn {
-      border: 3px solid #111; border-radius: 999px; background: #C6F135; color: #111;
-      font-family: 'Mitr', sans-serif; font-weight: 700; font-size: 1.15rem;
-      padding: 14px 26px; cursor: pointer; box-shadow: 5px 5px 0 #FF70A6;
-      animation: pulse 1.2s ease-in-out infinite alternate;
-    }
-    .start-btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #FF70A6; }
-    .tm { font-family: 'Space Grotesk',sans-serif; font-weight: 700; font-size: .82rem; }
+    .ctrl button:active { transform: translate3d(2px,2px,0); box-shadow: 0 0 0 #111; }
+    .tm { font-family: 'Space Grotesk',sans-serif; font-weight: 700; font-size: .8rem; display: inline-flex; align-items: center; gap: 5px; }
   </style>
 </head>
 <body>
-  <div class="reel">
+  <div class="reel paused" id="reel">
     <div class="start-ov" id="startOv">
-      <div class="pill" style="font-size:.9rem;padding:4px 14px;">REAL APP DEMO • 1:31 นาที</div>
-      <h1 style="margin:0;font-family:'Sriracha',cursive;color:#fff;font-size:2rem;line-height:1.25;text-shadow:3px 3px 0 #111;">ฉ.ส. 35 โฉมใหม่<br/>มีเสียงพากย์ไทยแล้ว!</h1>
-      <button type="button" class="start-btn" id="startBtn">▶ เล่นคลิปพร้อมเสียงพากย์</button>
-      <small style="color:#E5E7EB;font-weight:600;">แตะครั้งเดียวเพื่อเปิดเสียงพากย์และเล่นอัตโนมัติ</small>
+      <div class="pill" style="font-size:.86rem;padding:4px 14px;transform:rotate(-2deg);">VIDEO DEMO • 1:09 นาที</div>
+      <h1 style="margin:0;font-family:'Sriracha',cursive;color:#fff;font-size:2.05rem;line-height:1.25;text-shadow:3px 3px 0 #111;">ฉ.ส. 35 โฉมใหม่<br/>เสียงพากย์ + เพลงสดใส!</h1>
+      <button type="button" class="start-btn" id="startBtn">▶ เล่นคลิปเลย</button>
+      <small style="color:#E5E7EB;font-weight:600;line-height:1.5;">เสียงพิธีกรสาวไทยยุคใหม่ • ลื่นไหล 60fps<br/>ภาพจากแอพจริง ฉ.ส. 35 เวอร์ชันล่าสุด</small>
     </div>
-    <div class="bars" id="bars"></div>
-    <div class="mq"><span>⚡ สาธิตจากแอพจริง ฉ.ส. 35 V51! 🔥 โฉมใหม่ • แชทสด • โพสต์อิท • โน้ตลับ • ติดตั้ง 1 คลิก!</span></div>
-    <main class="stage">
-      <!-- 1. เปิดตัวโฉมใหม่ -->
-      <section class="slide on" data-sec="11.6" data-audio="./public/audio/v51-1.m4a">
-        <div class="head"><span class="pill">REAL APP • V51</span><h1 class="title">แอพ ฉ.ส. 35 โฉมใหม่ Gen Z!</h1></div>
-        <div class="phone-frame"><img src="./promo-shots/01-hero.png" alt="หน้าแรกจริง ฉ.ส. 35 v51" /></div>
-        <div class="cap lime">สีเขียวมะนาว ชมพู เหลือง ฟ้า ขอบดำคมๆ + แถบวิ่งไฟนีออนด้านบน!</div>
-      </section>
 
-      <!-- 2. หน้าแรกเด่นสะดุดตา -->
-      <section class="slide" data-sec="11.5" data-audio="./public/audio/v51-2.m4a">
+    <div class="bars" id="bars"></div>
+    <div class="mq"><div class="mq-track">⚡ ฉ.ส. 35 REUNION HUB โฉมใหม่! &nbsp;✦&nbsp; แชทสด • โพสต์อิท • โน้ตลับ • ติดตั้ง 1 คลิก! &nbsp;✦&nbsp; ⚡ ฉ.ส. 35 REUNION HUB โฉมใหม่! &nbsp;✦&nbsp; แชทสด • โพสต์อิท • โน้ตลับ • ติดตั้ง 1 คลิก! &nbsp;✦&nbsp;</div></div>
+
+    <main class="stage" id="stage">
+      <!-- 1 -->
+      <section class="slide on" data-sec="8.42" data-audio="./public/audio/v51-1.mp3">
+        <div class="head"><span class="pill">REAL APP • V51</span><h1 class="title">แอพ ฉ.ส. 35 โฉมใหม่ Gen Z!</h1></div>
+        <div class="phone-frame"><img src="./promo-shots/01-hero.png" alt="หน้าแรกจริง ฉ.ส. 35" decoding="sync" /></div>
+        <div class="cap lime">สีเขียวมะนาว ชมพู เหลือง ฟ้า ขอบดำคมๆ + แถบวิ่งไฟนีออน!</div>
+      </section>
+      <!-- 2 -->
+      <section class="slide" data-sec="9.62" data-audio="./public/audio/v51-2.mp3">
         <div class="head"><span class="pill pink">HIGHLIGHT</span><h2 class="title">หน้าแรกเด่น มีการ์ตูน &amp; ยอดสด!</h2></div>
-        <div class="phone-frame"><img src="./promo-shots/01-hero.png" alt="แบนเนอร์เด่นหน้าแรก" /></div>
+        <div class="phone-frame"><img src="./promo-shots/01-hero.png" alt="แบนเนอร์เด่นหน้าแรก" decoding="sync" /></div>
         <div class="cap yel">บอกครบในจอเดียว: เพื่อนมากี่คน • 13 ห้อง • อีกกี่วันเจอกัน!</div>
       </section>
-
-      <!-- 3. บัตร VIP + แจ้งเตือน + โหมดมืด -->
-      <section class="slide" data-sec="12.0" data-audio="./public/audio/v51-3.m4a">
+      <!-- 3 -->
+      <section class="slide" data-sec="10.37" data-audio="./public/audio/v51-3.mp3">
         <div class="head"><span class="pill sky">VIP 35 &amp; BADGES</span><h2 class="title">บัตรสมาชิก + แจ้งเตือนสีแดง</h2></div>
-        <div class="phone-frame"><img src="./promo-shots/02-member-vip.png" alt="บัตรสมาชิกและปุ่มแจ้งเตือน" /></div>
-        <div class="cap sky">แตะพระจันทร์มุมบน = สลับโหมดมืด/สว่าง • แตะชื่อมุมบน = เปิดกล่องจดหมาย!</div>
+        <div class="phone-frame"><img src="./promo-shots/02-member-vip.png" alt="บัตรสมาชิกและปุ่มแจ้งเตือน" decoding="sync" /></div>
+        <div class="cap sky">แตะพระจันทร์ = โหมดมืด/สว่าง • แตะชื่อมุมบน = กล่องจดหมาย!</div>
       </section>
-
-      <!-- 4. การ์ดเดียวจบ ห้องคุย ฉ.ส. 35 -->
-      <section class="slide" data-sec="15.3" data-audio="./public/audio/v51-4.m4a">
+      <!-- 4 -->
+      <section class="slide" data-sec="10.49" data-audio="./public/audio/v51-4.mp3">
         <div class="head"><span class="pill">UNIFIED CHAT HUB</span><h2 class="title">ดูง่ายในใบเดียว: สดหรือฝากไว้!</h2></div>
-        <div class="phone-frame"><img src="./promo-shots/03-unified-chat.png" alt="การ์ดรวมห้องคุย ฉ.ส. 35" /></div>
+        <div class="phone-frame"><img src="./promo-shots/03-unified-chat.png" alt="การ์ดรวมห้องคุย ฉ.ส. 35" decoding="sync" /></div>
         <div class="cap lime">จุดเขียวกะพริบทั้งห้องรวม &amp; ห้องแยก • มีคู่มือสั้น 3 ข้อใต้ปุ่ม!</div>
       </section>
-
-      <!-- 5. แชทสดสไตล์ LINE -->
-      <section class="slide" data-sec="13.7" data-audio="./public/audio/v51-5.m4a">
+      <!-- 5 -->
+      <section class="slide" data-sec="10.56" data-audio="./public/audio/v51-5.mp3">
         <div class="head"><span class="pill yel">LIVE CHAT ★</span><h2 class="title">แชทสดสไตล์ LINE รูปจริงวงกลม!</h2></div>
-        <div class="phone-frame"><img src="./promo-shots/04-live-chat.png" alt="หน้าห้องแชทสดจริง" /></div>
-        <div class="cap pink">บับเบิลเด้งดึ๋ง • อิโมจิลอย • สติกเกอร์ตัวโต • ล้างแชททุก 15 วัน!</div>
+        <div class="phone-frame"><img src="./promo-shots/04-live-chat.png" alt="หน้าห้องแชทสดจริง" decoding="sync" /></div>
+        <div class="cap pink">บับเบิลเด้งดึ๋ง • สติกเกอร์ตัวโต • ล้างแชททุก 15 วัน!</div>
       </section>
-
-      <!-- 6. โพสต์อิท & โน้ตลับข้ามห้อง -->
-      <section class="slide" data-sec="13.6" data-audio="./public/audio/v51-6.m4a">
+      <!-- 6 -->
+      <section class="slide" data-sec="10.25" data-audio="./public/audio/v51-6.mp3">
         <div class="head"><span class="pill pink">NEW • CROSS-ROOM</span><h2 class="title">แปะโพสต์อิท &amp; ส่งโน้ตลับ 2 คน!</h2></div>
         <div class="mock-notes">
           <div class="p-grid">
@@ -198,111 +237,168 @@
           <div class="cap sky">ใช้ได้ทั้งเพื่อนห้องเดียวกัน &amp; ข้ามห้องทั้ง 12 ห้อง!</div>
         </div>
       </section>
-
-      <!-- 7. ติดตั้ง 1 คลิก & CTA -->
-      <section class="slide" data-sec="14.8" data-audio="./public/audio/v51-7.m4a">
+      <!-- 7 -->
+      <section class="slide" data-sec="9.62" data-audio="./public/audio/v51-7.mp3">
         <div class="head"><span class="pill">INSTALL • 0 MB</span><h2 class="title">ติดตั้งหน้าจอ + รหัสเดิมใช้ได้!</h2></div>
         <div class="steps">
           <div class="step"><b>1</b><span>เปิดจาก LINE → แตะ <strong>⋮ → เปิดในเบราว์เซอร์อื่น</strong></span></div>
           <div class="step"><b>2</b><span><strong>Android / Windows / Mac:</strong> กดการ์ดสีฟ้า <strong>“ติดตั้งเลย (1 คลิก)”</strong></span></div>
           <div class="step"><b>3</b><span><strong>iPhone (Safari):</strong> แตะ <strong>แชร์ → เพิ่มไปยังหน้าจอโฮม</strong></span></div>
         </div>
-        <div class="cap lime">🔑 ใช้รหัสรุ่นเดิม • ข้อมูลเพื่อน 66 คนอยู่ครบ 100%!</div>
+        <div class="cap lime">🔑 ใช้รหัสรุ่นเดิม • ข้อมูลเพื่อนอยู่ครบ 100%!</div>
       </section>
     </main>
+
     <footer class="ctrl">
-      <button type="button" id="prevBtn" class="sec">‹</button>
-      <button type="button" id="playBtn">▶</button>
-      <button type="button" id="voiceBtn" class="on" title="เปิด/ปิดเสียงพากย์ไทย">🔊 เสียง</button>
-      <span class="tm" id="tm">0:00 / 1:32</span>
-      <button type="button" id="nextBtn" class="sec">›</button>
+      <button type="button" id="prevBtn" class="sec" aria-label="ก่อนหน้า">‹</button>
+      <button type="button" id="playBtn" aria-label="เล่นหรือหยุด">▶</button>
+      <button type="button" id="voiceBtn" class="on" aria-label="เสียงพากย์">พากย์</button>
+      <button type="button" id="bgmBtn" class="on" aria-label="เพลงประกอบ">♪ เพลง</button>
+      <span class="tm"><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span><span id="tm">0:00</span></span>
+      <button type="button" id="nextBtn" class="sec" aria-label="ถัดไป">›</button>
     </footer>
+
     <audio id="vo" preload="auto" playsinline></audio>
+    <audio id="bgm" src="./public/audio/bgm-pop.m4a" preload="auto" loop playsinline></audio>
   </div>
 
   <script>
+    const reel = document.getElementById('reel');
     const slides = [...document.querySelectorAll('.slide')];
     const barsEl = document.getElementById('bars');
     const vo = document.getElementById('vo');
+    const bgm = document.getElementById('bgm');
     const startOv = document.getElementById('startOv');
-    const total = slides.reduce((s, el) => s + Number(el.dataset.sec), 0);
-    barsEl.innerHTML = slides.map(() => '<div class="bar"><i></i></div>').join('');
-    const fills = [...barsEl.querySelectorAll('i')];
-    let idx = 0, elapsed = 0, playing = false, voiceOn = true, started = false, last = performance.now();
+    const playBtn = document.getElementById('playBtn');
+    const tm = document.getElementById('tm');
 
-    function playAudioFor(i, fromStart = true) {
-      const src = slides[i].dataset.audio;
-      if (!src) return;
-      if (!vo.getAttribute('src') || vo.getAttribute('src') !== src) {
-        vo.src = src;
-      } else if (fromStart) {
-        vo.currentTime = 0;
-      }
+    barsEl.innerHTML = slides.map(() => '<div class="bar"><i></i></div>').join('');
+    const barDivs = [...barsEl.querySelectorAll('.bar')];
+    const fills = [...barsEl.querySelectorAll('i')];
+
+    // Preload all 7 voice MP3s so scene switching has ZERO audio lag
+    const audioPool = slides.map((s) => {
+      const a = new Audio();
+      a.preload = 'auto';
+      a.src = s.dataset.audio;
+      return a;
+    });
+    const durs = slides.map((s) => Number(s.dataset.sec));
+    const total = durs.reduce((a, b) => a + b, 0);
+
+    let idx = 0, elapsed = 0, playing = false, voiceOn = true, bgmOn = true, started = false, last = performance.now();
+    bgm.volume = 0.16;
+
+    function syncBgm() {
+      bgm.muted = !bgmOn;
+      bgm.volume = voiceOn ? 0.15 : 0.34;
+      if (playing && bgmOn) bgm.play().catch(() => {});
+      else bgm.pause();
+    }
+
+    function playVoice(i) {
+      vo.src = slides[i].dataset.audio;
+      vo.currentTime = 0;
       vo.muted = !voiceOn;
+      vo.volume = 1.0;
       if (playing && voiceOn) vo.play().catch(() => {});
     }
+
     function show(n) {
+      const old = idx;
       idx = (n + slides.length) % slides.length;
       elapsed = 0;
-      slides.forEach((s, i) => s.classList.toggle('on', i === idx));
-      barsEl.querySelectorAll('.bar').forEach((b, i) => {
-        b.classList.toggle('done', i < idx);
-        fills[i].style.width = i < idx ? '100%' : '0%';
+      slides.forEach((s, i) => {
+        s.classList.toggle('on', i === idx);
+        s.classList.toggle('prev', i === old && old !== idx);
       });
-      if (started) playAudioFor(idx, true);
+      barDivs.forEach((b, i) => {
+        b.classList.toggle('done', i < idx);
+        if (i !== idx) fills[i].style.transform = i < idx ? 'scaleX(1)' : 'scaleX(0)';
+      });
+      if (started) {
+        playVoice(idx);
+        syncBgm();
+      }
     }
+
     vo.addEventListener('ended', () => {
       if (!playing) return;
       if (idx < slides.length - 1) show(idx + 1);
-      else { playing = false; document.getElementById('playBtn').textContent = '▶'; }
+      else finish();
     });
-    const fmt = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+
+    function finish() {
+      playing = false;
+      reel.classList.add('paused');
+      playBtn.textContent = '▶';
+      fills[idx].style.transform = 'scaleX(1)';
+      bgm.volume = 0.25;
+      setTimeout(() => bgm.pause(), 1800);
+    }
+
+    const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
     function loop(now) {
-      const dt = (now - last) / 1000;
+      const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
       if (playing) {
-        const dur = (vo.duration && isFinite(vo.duration) && vo.duration > 1) ? vo.duration : Number(slides[idx].dataset.sec);
+        const dur = (vo.duration && isFinite(vo.duration) && vo.duration > 1) ? vo.duration : durs[idx];
         elapsed = (!vo.paused && !vo.ended && vo.currentTime > 0) ? vo.currentTime : elapsed + dt;
-        fills[idx].style.width = `${Math.min(100, (elapsed / dur) * 100)}%`;
-        const before = slides.slice(0, idx).reduce((s, el) => s + Number(el.dataset.sec), 0);
-        document.getElementById('tm').textContent = `${fmt(Math.min(total, before + elapsed))} / ${fmt(total)}`;
+        const p = Math.min(1, elapsed / dur);
+        fills[idx].style.transform = `scaleX(${p.toFixed(4)})`;
+        const before = durs.slice(0, idx).reduce((a, b) => a + b, 0);
+        tm.textContent = fmt(Math.min(total, before + elapsed));
         if (elapsed >= dur + 0.35 && (vo.paused || vo.ended)) {
           if (idx < slides.length - 1) show(idx + 1);
-          else { playing = false; document.getElementById('playBtn').textContent = '▶'; }
+          else finish();
         }
       }
       requestAnimationFrame(loop);
     }
+
     function startClip() {
       started = true;
       startOv.classList.add('hide');
       playing = true;
-      document.getElementById('playBtn').textContent = '❚❚';
+      reel.classList.remove('paused');
+      playBtn.textContent = '❚❚';
       show(0);
     }
+
     document.getElementById('startBtn').onclick = startClip;
-    document.getElementById('playBtn').onclick = () => {
+    playBtn.onclick = () => {
       if (!started) return startClip();
-      if (!playing && idx === slides.length - 1 && elapsed >= Number(slides[idx].dataset.sec) - 0.5) {
+      if (!playing && idx === slides.length - 1 && elapsed >= durs[idx] - 0.5) {
         playing = true;
-        document.getElementById('playBtn').textContent = '❚❚';
+        reel.classList.remove('paused');
+        playBtn.textContent = '❚❚';
         return show(0);
       }
       playing = !playing;
-      document.getElementById('playBtn').textContent = playing ? '❚❚' : '▶';
+      reel.classList.toggle('paused', !playing);
+      playBtn.textContent = playing ? '❚❚' : '▶';
       if (playing) { if (voiceOn) vo.play().catch(() => {}); }
       else vo.pause();
+      syncBgm();
     };
     document.getElementById('voiceBtn').onclick = (e) => {
       voiceOn = !voiceOn;
       vo.muted = !voiceOn;
-      e.target.classList.toggle('on', voiceOn);
-      e.target.classList.toggle('sec', !voiceOn);
-      e.target.textContent = voiceOn ? '🔊 เสียง' : '🔇 เสียง';
+      e.currentTarget.classList.toggle('on', voiceOn);
+      e.currentTarget.classList.toggle('sec', !voiceOn);
       if (voiceOn && playing && started) vo.play().catch(() => {});
+      syncBgm();
+    };
+    document.getElementById('bgmBtn').onclick = (e) => {
+      bgmOn = !bgmOn;
+      e.currentTarget.classList.toggle('on', bgmOn);
+      e.currentTarget.classList.toggle('sec', !bgmOn);
+      syncBgm();
     };
     document.getElementById('prevBtn').onclick = () => { if (!started) return startClip(); show(idx - 1); };
     document.getElementById('nextBtn').onclick = () => { if (!started) return startClip(); show(idx + 1); };
+
     requestAnimationFrame(loop);
   </script>
 </body>
