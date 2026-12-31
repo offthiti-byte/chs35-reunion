@@ -56,7 +56,7 @@ language sql stable security definer set search_path = public, extensions as $$
   select * from chs35_chat_on where token_hash = encode(digest(coalesce(p_token, ''), 'sha256'), 'hex') and made_at > now() - interval '12 minutes'
 $$;
 
--- ฉายาข้างชื่อ 30 วันล่าสุด: c1/c2 = คุยเก่งอันดับ 1 / 2-3, v1/v2 = เข้าแอพบ่อยอันดับ 1 / 2-3
+-- ฉายาข้างชื่อ: c1/c2 = คุยเก่งอันดับ 1 / 2-3 (ใน 15 วันที่เก็บแชท), v1/v2 = เข้าแอพบ่อยอันดับ 1 / 2-3 (30 วันล่าสุด)
 -- กติกาเดียวกับ 6 อันดับขาประจำ: ไม่นับประธาน กรรมการ ตัวแทน และคนที่ขอไม่ขึ้นอันดับ
 create or replace function public.chs35_chat_titles(s jsonb) returns jsonb
 language sql stable security definer set search_path = public as $$
@@ -66,7 +66,7 @@ language sql stable security definer set search_path = public as $$
       and not exists(select 1 from chs35_visit_hidden h where h.profile_id = p->>'id')
       and not exists(select 1 from chs35_devices x join chs35_visit_staff using (device_hash) where x.profile_id = p->>'id' and x.approved)),
   c as (select author_id id, row_number() over (order by count(*) desc, max(id)) k from chs35_chat
-    where not gone and created_at > now() - interval '30 days' and author_id in (select id from ok) group by author_id having count(*) >= 10 order by k limit 3),
+    where not gone and created_at > now() - interval '15 days' and author_id in (select id from ok) group by author_id having count(*) >= 10 order by k limit 3),
   v as (select profile_id id, row_number() over (order by sum(n) desc, max(last_at)) k from chs35_visits
     where profile_id in (select id from ok) group by profile_id having sum(n) >= 3 order by k limit 3)
   select coalesce(jsonb_object_agg(id, t), '{}') from (select distinct on (id) id, t from (
@@ -93,7 +93,8 @@ begin
   if p_hide then insert into chs35_chat_hidden values (me->>'id') on conflict do nothing;
   elsif p_hide = false then delete from chs35_chat_hidden where who = me->>'id'; end if;
 
-  keep := least(greatest(case when s->>'chatRetentionDays' ~ '^\d{1,3}$' then (s->>'chatRetentionDays')::int else 90 end, 7), 365);
+  -- ล้างข้อความแชทสดที่เก่าเกิน 15 วันอัตโนมัติ เพื่อประหยัดพื้นที่ฐานข้อมูล
+  keep := 15;
   delete from chs35_chat where created_at < now() - make_interval(days => keep);
   delete from chs35_chat_on where device_hash = d or made_at < now() - interval '15 minutes';
   insert into chs35_chat_on(token_hash, device_hash, who, name, rooms, admin, shown)
