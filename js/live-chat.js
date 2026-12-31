@@ -6,6 +6,7 @@
  * บอกเฉพาะว่าใครออนไลน์ตอนนี้ ห้ามแสดงว่าใครเข้าล่าสุดเมื่อไรหรือใครอ่านแล้ว
  */
 import { IS_DEMO, access, callServer, callPlain } from './store.js';
+import { renderLiveVideoBanner, bindLiveVideoButtons } from './live-video.js';
 import { icon } from './icons.js';
 import { avatarUrl } from './avatars.js';
 import { postedAt } from './news.js';
@@ -725,10 +726,12 @@ function paintHead() {
   if (set('lcTabs', tabs.map((r) => `<button type="button" data-lc-tab="${r}" aria-pressed="${r === room}">${r ? ctx.esc(roomName(r)) : 'ห้องรวม'} ${onlinePill(r, ctx)} ${r === room ? '' : badge(r)}</button>`).join('')))
     document.querySelectorAll('[data-lc-tab]').forEach((b) => (b.onclick = () => Number(b.dataset.lcTab) !== room && switchRoom(b.dataset.lcTab)));
   const x = el('lcNow').querySelector('.lc-strip')?.scrollLeft;
-  el('lcNow').parentElement.hidden = !here.length;
-  if (set('lcNow', strip(here, ctx, 40))) {
-    if (x) el('lcNow').firstElementChild.scrollLeft = x;
+  el('lcNow').parentElement.hidden = !here.length && !renderLiveVideoBanner(ctx, { insideChat: true });
+  const nowHtml = `${renderLiveVideoBanner(ctx, { insideChat: true })}${here.length ? strip(here, ctx, 40) : ''}`;
+  if (set('lcNow', nowHtml)) {
+    if (x && el('lcNow').querySelector('.lc-strip')) el('lcNow').querySelector('.lc-strip').scrollLeft = x;
     wireLinks(el('lcNow'));
+    bindLiveVideoButtons(getCtx, () => paintHead());
   }
   el('lcBell').hidden = !pass?.pushKey;
 }

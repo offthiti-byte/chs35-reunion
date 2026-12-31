@@ -84,6 +84,7 @@ import { renderRegulars, bindRegulars } from './regulars.js';
 import { renderRoomRace, bindRoomRace, raceOf, leaderLabel } from './room-race.js';
 import { renderLineGroup, inviteLink, LINK_HELP } from './line-group.js';
 import { bindFriendProfileClicks, openFriendModal, openInboxModal, refreshNoteBadge, getUnreadNoteCount, onUnreadChange } from './friend-notes.js';
+import { renderLiveVideoBanner, bindLiveVideoButtons, liveMarqueeText } from './live-video.js';
 import { openPollEditor, askDeletePoll, openAnnouncementEditor, askDeleteAnnouncement, confirmDelete, canEditPost } from './editors.js';
 import { initChat, refreshChat, chatUserChanged, renderOnlineBar, renderChatTile, renderChatList, renderRoomTile, openChat, sentCount, lastShared, chatPurge } from './live-chat.js';
 import { renderBadgeRow, bindBadgeRow, badgeButton, openBadges, watchBadges, awardBadge, forgetBadges } from './badges.js';
@@ -658,7 +659,9 @@ function renderGlobalBroadcast() {
   const mqTrack = document.getElementById('neoMarqueeTrack');
   const bc = state.globalBroadcast;
   if (mqTrack) {
+    const liveMq = liveMarqueeText(newsContext());
     const items = [
+      ...(liveMq ? [liveMq] : []),
       bc?.isActive && bc.headline ? `📢 ${bc.headline}` : '⚡ ยินดีต้อนรับสู่ ฉ.ส. 35 REUNION HUB',
       '🔥 แตะชื่อเพื่อนเพื่อฝากโพสต์อิท หรือส่งโน้ตลับหากันได้เลย!',
       '💖 คิดถึงเพื่อนทั้ง 12 ห้อง แวะมาคุยสดกันนะ',
@@ -2043,7 +2046,7 @@ function renderHome() {
       ${renderHello({ me, status: myStatus(), room: getRoomCode(state, me.roomId), esc, extra: renderBadgeRow(badgeContext()) })}
       ${installCardFront}
       ${myStatus() === 'guest' ? folded.first : ''}
-      <div data-slot="chat">${renderChatTile()}</div>
+      <div data-slot="chat">${renderLiveVideoBanner(newsContext())}${renderChatTile()}</div>
       ${tiles.yearbook}
       ${tiles.photos}
       ${renderStories(newsContext())}
@@ -2434,6 +2437,7 @@ function bindHomeEvents() {
   const homePostAnn = document.getElementById('homePostAnnBtn');
   if (homePostAnn) homePostAnn.onclick = () => openNewAnnouncementModal();
 
+  bindLiveVideoButtons(newsContext, () => { renderGlobalBroadcast(); render(); });
   // Google Meet Hub Handlers
   const createMeetBtn = document.getElementById('homeCreateMeetBtn');
   if (createMeetBtn) createMeetBtn.onclick = () => openMeetEditorModal(null);
@@ -4741,6 +4745,7 @@ function bindTravelBodyEvents() {
   const homePostAnn = document.getElementById('homePostAnnBtn');
   if (homePostAnn) homePostAnn.onclick = () => openNewAnnouncementModal();
 
+  bindLiveVideoButtons(newsContext, () => { renderGlobalBroadcast(); render(); });
   // Google Meet Hub Handlers
   const createMeetBtn = document.getElementById('homeCreateMeetBtn');
   if (createMeetBtn) createMeetBtn.onclick = () => openMeetEditorModal(null);
