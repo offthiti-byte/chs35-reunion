@@ -8,7 +8,7 @@
  */
 import { isShop, visibleShops } from './shops.js';
 
-import { avatarOf, avatarStageSvg, realPhoto } from './avatars.js';
+import { STAGE_FRIENDS as FRIENDS, avatarOf, avatarStageSvg, realPhoto } from './avatars.js';
 import { newCards } from './class-cards.js';
 import { REACTIONS, countOf, loadReactions, react, scatter } from './reactions.js';
 import { collectWishes, fireworks, openWall, wishButton, wishSeason, wishSky, wishTitle } from './newyear.js';
@@ -333,8 +333,7 @@ const ROUND = 'flex:0 0 46px;width:46px;height:46px;border-radius:50%;border:0;b
 const STAGE_CSS = `
 #newsStrip .hs-friend{transform-origin:50% 100%;animation:hsIdle 3.4s ease-in-out infinite;}
 #newsStrip .hs-run:nth-child(2) .hs-friend{animation-delay:-1.1s}#newsStrip .hs-run:nth-child(3) .hs-friend{animation-delay:-2.2s}
-#newsStrip .hs-friend svg{display:block;height:min(118px,29vw);width:auto;overflow:visible;transform-origin:50% 100%;transition:transform .4s}
-#newsStrip .hs-friend svg[viewBox="0 -22 120 174"]{height:min(135px,33vw)}
+#newsStrip .hs-friend svg{display:block;height:min(142px,35vw);width:auto;overflow:visible;transform-origin:50% 100%;transition:transform .4s}
 #newsStrip .hs-friend.on{animation:hsHop .9s ease-in-out infinite}
 #newsStrip .hs-friend.on svg{transform:scale(1.16)}
 #newsStrip .hs-arm,#newsStrip .hs-eyes,#newsStrip .hs-talk{transform-box:fill-box}
@@ -359,15 +358,6 @@ const STAGE_CSS = `
 @keyframes hsIn{from{transform:translateX(60px) scale(.92);opacity:0}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){#newsStrip *{animation:none!important;transition:none!important}}`;
 
-// การ์ตูนชุดเดียวกับภาพเดิมของหน้าแรก (public/images/happy-genx-animated.svg)
-const smile = (x) => `<path class="hs-smile" d="M${x - 9} 121 Q${x} 131 ${x + 9} 121" fill="none" stroke="#E11D48" stroke-width="3" stroke-linecap="round"/><ellipse class="hs-talk" cx="${x}" cy="124" rx="6.5" ry="6" fill="#B91C1C"/>`;
-const eyes = (x) => `<g class="hs-eyes"><circle cx="${x - 9}" cy="108" r="3.4" fill="#1E1B4B"/><circle cx="${x + 9}" cy="108" r="3.4" fill="#1E1B4B"/></g>`;
-const legs = (x) => [['', x - 11], [' b', x + 11]].map(([c, lx]) => `<g class="hs-leg${c}"><path d="M${lx} 200V217" stroke="#1E293B" stroke-width="9" stroke-linecap="round"/><path d="M${lx - 1} 219h8" stroke="#FDE047" stroke-width="8" stroke-linecap="round"/></g>`).join('');
-const FRIENDS = [
-  `<svg viewBox="100 72 142 152" aria-hidden="true">${legs(178)}<rect x="150" y="138" width="56" height="70" rx="22" fill="#2563EB" stroke="#FFF" stroke-width="2.5"/><path d="M156 146 Q178 162 200 146" fill="none" stroke="#FDE047" stroke-width="8" stroke-linecap="round"/><path class="hs-arm" d="M204 156 L236 124" stroke="#FBD0AE" stroke-width="11" stroke-linecap="round"/><circle cx="178" cy="110" r="27" fill="#FBD0AE"/><path d="M150 107 Q154 75 178 78 Q204 75 206 107 Q194 92 178 93 Q162 92 150 107 Z" fill="#1E1B4B"/><rect x="161" y="104" width="14" height="9" rx="4" fill="#EC4899"/><rect x="181" y="104" width="14" height="9" rx="4" fill="#EC4899"/><path d="M175 108H181" stroke="#FFF" stroke-width="2"/>${smile(178)}<rect x="104" y="162" width="34" height="46" rx="8" fill="#F43F5E" stroke="#FFF" stroke-width="2"/><path d="M114 162V146H128V162" fill="none" stroke="#FFF" stroke-width="3"/><circle cx="112" cy="211" r="4.5" fill="#1E1B4B"/><circle cx="130" cy="211" r="4.5" fill="#1E1B4B"/></svg>`,
-  `<svg viewBox="372 72 104 152" aria-hidden="true">${legs(410)}<rect x="379" y="136" width="62" height="72" rx="22" fill="#FFF" stroke="#10B981" stroke-width="3.5"/><path d="M401 138 L410 170 L419 138 Z" fill="#7C3AED"/><path d="M393 142 Q389 174 410 174 Q431 174 427 142" fill="none" stroke="#E11D48" stroke-width="4"/><circle cx="410" cy="178" r="6.5" fill="#E11D48"/><path class="hs-arm" d="M438 156 L468 126" stroke="#FCD5B5" stroke-width="11" stroke-linecap="round"/><circle cx="410" cy="109" r="27" fill="#FCD5B5"/><path d="M383 105 Q387 76 410 76 Q433 76 437 105 Q424 91 410 92 Q396 91 383 105 Z" fill="#312E81"/>${eyes(410)}${smile(410)}</svg>`,
-  `<svg viewBox="573 72 98 152" aria-hidden="true">${legs(638)}<rect x="610" y="138" width="56" height="70" rx="22" fill="#F43F5E" stroke="#FFF" stroke-width="2.5"/><path d="M625 138 L638 154 L651 138 Z" fill="#FDE047"/><path class="hs-arm r" d="M612 156 L580 126" stroke="#FBD0AE" stroke-width="11" stroke-linecap="round"/><circle cx="638" cy="110" r="27" fill="#FBD0AE"/><path d="M611 106 Q615 76 638 78 Q662 76 665 106 Q652 92 638 93 Q623 92 611 106 Z" fill="#4C1D95"/>${eyes(638)}${smile(638)}</svg>`
-];
 const TAIL = ['18%', '50%', '82%'];
 const clamp = (lines) => `display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:${lines};overflow:hidden;overflow-wrap:anywhere;`;
 

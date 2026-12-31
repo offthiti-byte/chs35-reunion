@@ -1,3 +1,5 @@
+import { paint, face as F } from './avatars.js';
+
 /**
  * ฉ.ส. 35 — 12 Adorable Thai High School Student Avatars (ม.6/1 – ม.6/12)
  * Distinct hairstyles, accessories, expressions & pastel-vivid backdrops in CHS white-navy uniform!
@@ -20,80 +22,49 @@ const ROOM_PERSONAS = {
   13: { bg: '#FEF9C3', hair: '#1F2937', skin: '#FCD5B5', style: 'pigtails', glasses: false, acc: 'ribbon-white', smile: 'big' } // เพื่อนเก่า ม.ต้น
 };
 
+const flat = (art) => art.replace(/<ellipse class="hs-talk"[^>]*\/>/g, '').replace(/ class="hs-[a-z]*"/g, '');
+
+/** วาดในกรอบเดียวกับการ์ตูนแทนตัว (หัวอยู่กลางที่ x = 60) แล้วย่อลงในวงกลม */
+function portrait(p, delay) {
+  const hair = (d, extra = '') => `<path d="${d}" fill="${F.G(p.hair)}" ${extra}/>`;
+  const ball = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${F.G(p.hair)}"/>`;
+  const back = {
+    pigtails: () => hair(F.BOB, 'transform="translate(6 4) scale(.9)"') + ball(14, 58, 15) + ball(106, 58, 15),
+    ponytail: () => hair('M82 6C102 -16 124 4 114 34C110 48 98 48 94 34Z') + hair(F.BOB, 'transform="translate(8 5) scale(.87)"'),
+    bun: () => ball(60, -3, 15),
+    medium: () => hair(F.LONG), halfup: () => ball(60, -1, 10) + hair(F.LONG), wavy: () => hair(F.LONG) + ball(20, 72, 11) + ball(100, 72, 11),
+    sidebraid: () => hair(F.BOB, 'transform="translate(8 5) scale(.87)"') + ball(96, 66, 11) + ball(100, 80, 9.5) + ball(99, 92, 8),
+    short90s: () => hair(F.BOB, 'transform="translate(5 2) scale(.92)"'),
+    bob: () => hair(F.BOB)
+  }[p.style]();
+  const band = (c) => `<path d="M27 30Q60 8 93 30" fill="none" stroke="${c}" stroke-width="7" stroke-linecap="round"/><path d="M34 24Q60 9 82 21" fill="none" stroke="#FFF" stroke-width="1.6" stroke-linecap="round" opacity=".6"/>`;
+  const bow = (x, y, c) => `<path d="M${x} ${y}L${x - 11} ${y - 6}V${y + 6}ZM${x} ${y}L${x + 11} ${y - 6}V${y + 6}Z" fill="${c}" stroke="${c}" stroke-width="2.5" stroke-linejoin="round"/><circle cx="${x}" cy="${y}" r="3.4" fill="#FFF"/>`;
+  const clip = (x, c, r) => `<rect x="${x - 8}" y="19" width="16" height="6" rx="3" fill="${c}" transform="rotate(${r} ${x} 22)"/>`;
+  const acc = {
+    'clip-red': () => clip(82, '#F43F5E', 32), 'clip-blue': () => clip(38, '#3B82F6', -30),
+    'clip-gold': () => '<circle cx="82" cy="21" r="6" fill="#FFC93C"/><circle cx="80" cy="19" r="2" fill="#FFF" opacity=".8"/>',
+    'star-clip': () => '<path d="M82 11l3.2 6.6 7.2 1-5.2 5.1 1.2 7.2-6.4-3.4-6.4 3.4 1.2-7.2-5.2-5.1 7.2-1Z" fill="#FFC93C"/>',
+    'bow-blue': () => bow(20, 44, '#2747A6') + bow(100, 44, '#2747A6'), 'bow-red': () => bow(60, 9, '#F43F5E'),
+    'headband-red': () => band('#F43F5E'), 'headband-blue': () => band('#3B82F6'), 'sport-band': () => band('#10B981'), 'ribbon-white': () => band('#FFFFFF'),
+    'flower-white': () => F.flower(84, 20, '#FFFFFF', 6), 'flower-sattaban': () => F.flower(84, 20, '#FFFFFF', 6)
+  }[p.acc]();
+  const wink = `${F.eye(46, 43)}<path d="M67 45Q74 38 81 45" fill="none" stroke="${F.INK}" stroke-width="3.4" stroke-linecap="round"/>`;
+  const smile = p.smile === 'sweet' ? '<path d="M52 57Q60 65 68 57" fill="none" stroke="#BE123C" stroke-width="3.4" stroke-linecap="round"/>' : F.mouth(54);
+  const glasses = p.glasses ? '<g fill="#FFF" fill-opacity=".18" stroke="#24305E" stroke-width="3"><circle cx="46" cy="43" r="12.5"/><circle cx="74" cy="43" r="12.5"/><path d="M58.5 42Q60 40 61.5 42" fill="none"/></g>' : '';
+  return flat(`<g class="student-head-bob" style="animation-delay:${delay}s"><g transform="translate(11.6 15) scale(.64)">${back}${F.head(p.skin)}${F.cheeks()}${hair(p.style === 'medium' || p.style === 'wavy' ? F.PART : F.BANGS)}${F.shine('M37 18Q46 10 58 10')}${F.brows(p.hair)}<g class="student-eyes-blink" style="animation-delay:${delay}s">${p.smile === 'wink' ? wink : F.eyes(43, true)}</g>${glasses}${smile}${acc}</g></g>`);
+}
+
 export function renderRoomStudentAvatarSvg(roomId, size = 62) {
   const id = Math.min(13, Math.max(1, Number(roomId) || 1));
   const p = ROOM_PERSONAS[id];
-
-  // Back hair layer
-  let backHair = '';
-  if (p.style === 'pigtails') {
-    backHair = `<circle cx="22" cy="54" r="11" fill="${p.hair}"/><circle cx="78" cy="54" r="11" fill="${p.hair}"/>`;
-  } else if (p.style === 'ponytail') {
-    backHair = `<ellipse cx="78" cy="36" rx="12" ry="18" transform="rotate(24 78 36)" fill="${p.hair}"/>`;
-  } else if (p.style === 'bun') {
-    backHair = `<circle cx="50" cy="14" r="12" fill="${p.hair}"/>`;
-  } else if (p.style === 'medium' || p.style === 'halfup' || p.style === 'wavy') {
-    backHair = `<path d="M24 44 Q20 72 30 80 L70 80 Q80 72 76 44 Z" fill="${p.hair}"/>`;
-  } else if (p.style === 'sidebraid') {
-    backHair = `<circle cx="73" cy="60" r="8" fill="${p.hair}"/><circle cx="75" cy="70" r="7" fill="${p.hair}"/><circle cx="74" cy="79" r="5" fill="${p.hair}"/>`;
-  }
-
-  // Eyes & smile
-  const eyes =
-    p.smile === 'wink'
-      ? `<circle cx="41" cy="49" r="3" fill="#1E1B4B"/><path d="M55 49 Q59 45 63 49" fill="none" stroke="#1E1B4B" stroke-width="2.6" stroke-linecap="round"/>`
-      : `<circle cx="41" cy="49" r="3" fill="#1E1B4B"/><circle cx="59" cy="49" r="3" fill="#1E1B4B"/><circle cx="42" cy="48" r="1" fill="#FFF"/><circle cx="60" cy="48" r="1" fill="#FFF"/>`;
-
-  const mouth =
-    p.smile === 'big'
-      ? `<path d="M43 58 Q50 67 57 58 Z" fill="#E11D48"/>`
-      : p.smile === 'happy'
-      ? `<path d="M43 58 Q50 65 57 58" fill="none" stroke="#E11D48" stroke-width="2.8" stroke-linecap="round"/>`
-      : `<path d="M45 59 Q50 63 55 59" fill="none" stroke="#D62828" stroke-width="2.4" stroke-linecap="round"/>`;
-
-  const glasses = p.glasses
-    ? `<circle cx="41" cy="49" r="7" fill="none" stroke="#123370" stroke-width="2"/><circle cx="59" cy="49" r="7" fill="none" stroke="#123370" stroke-width="2"/><line x1="48" y1="49" x2="52" y2="49" stroke="#123370" stroke-width="2"/>`
-    : '';
-
-  // Accessories
-  let acc = '';
-  if (p.acc === 'clip-red') acc = `<rect x="61" y="31" width="9" height="4" rx="2" fill="#E11D48" transform="rotate(15 65 33)"/>`;
-  else if (p.acc === 'clip-gold') acc = `<circle cx="64" cy="33" r="4.5" fill="#FACC15" stroke="#B45309" stroke-width="1"/>`;
-  else if (p.acc === 'clip-blue') acc = `<rect x="30" y="31" width="9" height="4" rx="2" fill="#2563EB" transform="rotate(-15 34 33)"/>`;
-  else if (p.acc === 'star-clip') acc = `<text x="61" y="38" font-size="11" fill="#FACC15">★</text>`;
-  else if (p.acc === 'bow-blue') acc = `<circle cx="24" cy="44" r="4.5" fill="#123370"/><circle cx="76" cy="44" r="4.5" fill="#123370"/>`;
-  else if (p.acc === 'bow-red') acc = `<ellipse cx="44" cy="21" rx="6" ry="3.5" fill="#E11D48"/><ellipse cx="56" cy="21" rx="6" ry="3.5" fill="#E11D48"/><circle cx="50" cy="21" r="2.5" fill="#FFF"/>`;
-  else if (p.acc === 'headband-red' || p.acc === 'sport-band') acc = `<path d="M27 38 Q50 20 73 38" fill="none" stroke="${p.acc === 'sport-band' ? '#10B981' : '#E11D48'}" stroke-width="4.5" stroke-linecap="round"/>`;
-  else if (p.acc === 'headband-blue') acc = `<path d="M27 38 Q50 20 73 38" fill="none" stroke="#2563EB" stroke-width="4.5" stroke-linecap="round"/>`;
-  else if (p.acc === 'ribbon-white') acc = `<path d="M36 25 Q50 18 64 25" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"/>`;
-  else if (p.acc === 'flower-white' || p.acc === 'flower-sattaban') acc = `<circle cx="66" cy="34" r="5.5" fill="#FFFFFF" stroke="#10B981" stroke-width="1.2"/><circle cx="66" cy="34" r="2" fill="#FACC15"/>`;
-
-  const delaySec = ((id - 1) * 0.22).toFixed(2);
+  const delay = ((id - 1) * 0.22).toFixed(2);
+  const art = paint(`rm${id}`, () => `<circle cx="50" cy="50" r="50" fill="${F.G(p.bg)}"/><path d="M14 104C16 72 32 62 50 62S84 72 86 104Z" fill="${F.G('#FFFFFF')}"/><path d="M36 64L50 80L64 64Z" fill="#2747A6"/>${portrait(p, delay)}`);
   return `
-    <svg class="student-avatar-anim" style="animation-delay:${delaySec}s" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="${size}" height="${size}" role="img" aria-label="นักเรียนสาว ม.6/${id}">
-      <rect width="100" height="100" rx="50" fill="${p.bg}"/>
-      ${backHair}
-      <!-- Thai High School White Blouse + Navy Uniform Collar & Red Bow -->
-      <path d="M20 98 C22 76 34 70 50 70 C66 70 78 76 80 98 Z" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
-      <path d="M36 71 L50 86 L64 71 Z" fill="#123370"/>
-      <path d="M44 82 L50 87 L56 82 L54 91 L50 88 L46 91 Z" fill="#E11D48"/>
-      <!-- Animated Head Group (gentle cute tilt + sparkle) -->
-      <g class="student-head-bob" style="animation-delay:${delaySec}s">
-        <rect x="44" y="62" width="12" height="12" rx="5" fill="${p.skin}"/>
-        <circle cx="50" cy="48" r="22" fill="${p.skin}"/>
-        <!-- Rosy Cheeks -->
-        <ellipse cx="36" cy="54" rx="4.2" ry="2.5" fill="#FB7185" opacity="0.52"/>
-        <ellipse cx="64" cy="54" rx="4.2" ry="2.5" fill="#FB7185" opacity="0.52"/>
-        <!-- Top Hair & Bangs -->
-        <path d="M26 46 Q27 22 50 22 Q73 22 74 46 Q64 33 50 35 Q36 33 26 46 Z" fill="${p.hair}"/>
-        <g class="student-eyes-blink" style="animation-delay:${delaySec}s">${eyes}</g>
-        ${glasses}
-        ${mouth}
-        ${acc}
-      </g>
-      <!-- Crisp Room Badge 6/x -->
-      <rect x="26" y="79" width="48" height="17" rx="8.5" fill="#123370" stroke="#FFFFFF" stroke-width="1.8"/>
-      <text x="50" y="91" text-anchor="middle" fill="#FFFFFF" font-family="'Prompt', sans-serif" font-weight="700" font-size="11">${id === 13 ? 'ม.ต้น' : `6/${id}`}</text>
+    <svg class="student-avatar-anim" style="animation-delay:${delay}s" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="${size}" height="${size}" role="img" aria-label="นักเรียนสาว ม.6/${id}">
+      <clipPath id="rmc${id}"><circle cx="50" cy="50" r="50"/></clipPath>
+      <g clip-path="url(#rmc${id})">${art}</g>
+      <rect x="25" y="78" width="50" height="19" rx="9.5" fill="#14285A" stroke="#FFFFFF" stroke-width="2"/>
+      <text x="50" y="91.6" text-anchor="middle" fill="#FFFFFF" font-family="'Prompt', sans-serif" font-weight="700" font-size="12">${id === 13 ? 'ม.ต้น' : `6/${id}`}</text>
     </svg>
   `;
 }

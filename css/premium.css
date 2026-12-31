@@ -140,7 +140,7 @@ html[data-theme="aurora"] {
   background-clip: text;
   -webkit-text-fill-color: transparent;
 }
-.member-card [aria-hidden="true"], .member-card img { box-shadow: 0 0 0 2px var(--champagne); }
+.member-card [aria-hidden="true"]:not(svg), .member-card img { box-shadow: 0 0 0 2px var(--champagne); }
 .member-card-btn { background: rgba(255, 255, 255, 0.12) !important; color: #FFFFFF !important; border: 1px solid rgba(246, 231, 193, 0.6); }
 
 /* ---------- ทางลัด ---------- */
@@ -459,3 +459,69 @@ html[data-theme="midnight"] .swipe-dot.active { background: var(--champagne); }
   .petals { display: none; }
   .fold[open] > .fold-body { animation: none; }
 }
+
+/* ==========================================================================
+   ภาพและพื้นผิวชุดใหม่: พื้นไล่สีนุ่ม ไอคอนชุดเดียว เครื่องมือเป็นช่องเท่ากัน
+   ========================================================================== */
+html[data-theme="aurora"] body {
+  background:
+    radial-gradient(60vmax 50vmax at 105% -5%, rgba(196, 181, 253, 0.42), transparent 70%),
+    radial-gradient(55vmax 45vmax at -15% 32%, rgba(186, 220, 255, 0.55), transparent 70%),
+    radial-gradient(55vmax 45vmax at 110% 85%, rgba(255, 205, 216, 0.5), transparent 70%),
+    #F5F6FC;
+}
+h2 .emo, h3 .emo, h4 .emo, .toggle-row strong .emo, .yb-meta-list .emo { color: var(--coral); }
+.card-navy .emo, .room-hub-banner .emo, .badge-navy .emo, .broadcast-text .emo { color: inherit; }
+.btn .emo { margin-right: 0 !important; }
+.section-sub .emo { color: #B45309; }
+
+.btn { border-radius: 999px; }
+.btn-ghost { background: transparent; color: var(--navy); border-color: transparent; padding-inline: 10px; }
+.tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(136px, 1fr)); gap: 10px; }
+.tools > .btn {
+  flex-direction: column;
+  gap: 6px;
+  min-height: 84px;
+  padding: 12px 8px;
+  border-radius: 20px;
+  text-align: center;
+  line-height: 1.35;
+  background: var(--surface) !important;
+  color: var(--navy);
+  border: 1px solid var(--border);
+}
+.tools > .btn .emo { color: var(--coral); }
+.tools > span { grid-column: 1 / -1; }
+.room-hub-banner .more { margin: 12px 0 0; }
+.room-hub-banner .more > summary { color: var(--champagne-light); }
+
+.tick {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-right: 8px;
+  border-radius: 50%;
+  border: 2px solid #B8C2D8;
+  color: #FFFFFF;
+  font-size: 0.9rem;
+  line-height: 1;
+  vertical-align: -5px;
+}
+.tick.on { background: var(--coral); border-color: var(--coral); animation: pop 0.4s var(--spring); }
+.poll-option { padding: 14px; background: var(--surface); }
+
+/* ช่องที่ยังไม่มีรูป: ไล่สีบนสีประจำตัว แทนพื้นทึบ */
+.member-thumb > span:only-child { text-shadow: 0 2px 8px rgba(11, 26, 62, 0.35); }
+.member-thumb { background-image: radial-gradient(120% 90% at 20% 0%, rgba(255, 255, 255, 0.5), transparent 60%), linear-gradient(200deg, transparent 40%, rgba(124, 58, 237, 0.45)); border-radius: 20px; }
+.yb-avatar-circle { background-image: radial-gradient(120% 90% at 20% 0%, rgba(255, 255, 255, 0.5), transparent 60%), linear-gradient(200deg, transparent 40%, rgba(124, 58, 237, 0.45)); }
+.yb-photo-stage:not(.has-photo) .yb-photo-flipper { height: 196px; }
+
+/* ช่องแชทและหัวข้อเลือกให้เป็นฟองข้อความ */
+.lounge-msg { border-radius: 20px 20px 20px 6px; }
+#yearbookSearchInput { border-radius: 999px; padding-left: 18px; }
+.member-thumb { background-image: radial-gradient(120% 90% at 20% 0%, rgba(255, 255, 255, 0.5), transparent 60%), linear-gradient(200deg, transparent 40%, rgba(124, 58, 237, 0.45)) !important; }
+.yb-avatar-circle { flex: 0 0 auto; background-image: radial-gradient(120% 90% at 20% 0%, rgba(255, 255, 255, 0.5), transparent 60%), linear-gradient(200deg, transparent 40%, rgba(124, 58, 237, 0.45)) !important; }
+h3[style*="#FFF"] .emo { color: var(--champagne-light); }
+#musicBtn .emo { color: #3C2E0D; }
+.badge .emo, .btn .emo { margin-right: 0 !important; }
