@@ -42,20 +42,32 @@ function shareText(race, mine, url) {
   ].filter(Boolean).join('\n');
 }
 
+let invite = '';
+
+/** ปุ่มคัดลอก สำหรับคนที่เปิดบนคอม หรืออยากวางข้อความเองในกลุ่ม */
+export function bindRoomRace(copyText) {
+  const b = document.querySelector('[data-race-copy]');
+  if (b) b.onclick = () => copyText(invite, 'คัดลอกข้อความชวนแล้ว นำไปวางในกลุ่ม LINE ได้เลยค่ะ');
+}
+
 /** ctx: { rows, me, esc, unlocked(roomId), url } */
 export function renderRoomRace({ rows, me, esc, unlocked, url }) {
   const race = raceOf(rows);
   const mine = me.id === 'guest' ? null : rows.find((r) => Number(r.room.id) === Number(me.roomId));
+  invite = shareText(race, mine, url);
   // ห้องนำ แล้วห้องของเจ้าของเครื่อง จึงเห็นได้โดยไม่ต้องปัด
   const ordered = [...race.leaders, ...(mine && !race.leaders.includes(mine) ? [mine] : []), ...rows.filter((r) => r !== mine && !race.leaders.includes(r))];
   return `
     <section id="sec-race" aria-label="แข่งรวมพล 13 ห้อง" style="scroll-margin-top:130px;">
-      <div style="display:flex;align-items:center;gap:10px;">
-        <div style="flex:1;min-width:0;">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
+        <div style="flex:1 1 260px;min-width:0;">
           <h2 style="margin:0;font-size:1.2rem;line-height:1.35;color:var(--navy);">🏆 แข่งรวมพล ${rows.length} ห้อง</h2>
           <p data-race-line style="margin:0;font-size:0.95rem;line-height:1.45;color:var(--ink);">${esc(myLine(race, mine, me))}</p>
         </div>
-        <a class="btn btn-line btn-sm" style="flex:0 0 auto;" href="https://line.me/R/share?text=${encodeURIComponent(shareText(race, mine, url))}" target="_blank" rel="noopener">💬 ชวนเพื่อน</a>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+          <a class="btn btn-line btn-sm" style="flex:0 0 auto;min-height:44px;" href="https://line.me/R/share?text=${encodeURIComponent(invite)}" target="_blank" rel="noopener">💬 ชวนเพื่อน</a>
+          <button type="button" class="btn btn-outline btn-sm" data-race-copy style="flex:0 0 auto;min-height:44px;">📋 คัดลอกข้อความ</button>
+        </div>
       </div>
       <div class="story-rings-strip" style="padding-top:22px;">
         ${ordered

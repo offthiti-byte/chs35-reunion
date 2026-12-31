@@ -36,6 +36,7 @@ const STATIC_ASSETS = [
   './js/photos.js',
   './js/lost-room.js',
   './js/room-race.js',
+  './js/line-group.js',
   './js/birthday.js',
   './js/regulars.js',
   './js/pics.js',

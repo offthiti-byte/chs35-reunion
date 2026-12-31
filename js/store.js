@@ -213,6 +213,8 @@ const hasJuniorRoom = (rooms) => (rooms || []).some((r) => Number(r.id) === JUNI
 function tidy(raw) {
   const s = sanitize(raw);
   if (s.rooms?.length && !hasJuniorRoom(s.rooms)) s.rooms.push({ ...JUNIOR_ROOM });
+  // ลิงก์กลุ่ม LINE ตัวอย่างที่ติดมากับโค้ด กดแล้วไม่เจอกลุ่มจริง จึงถือว่ายังไม่ได้ใส่
+  if (!IS_DEMO) for (const r of s.rooms || []) if (/\/ti\/g\/chs35-room\d+$/.test(r.lineGroupUrl)) r.lineGroupUrl = '';
   for (const ev of s.events || []) {
     if (isSample(ev.promptpayId)) ev.promptpayId = '';
     if (isSample(ev.bankAccountNo)) ev.bankAccountNo = '';

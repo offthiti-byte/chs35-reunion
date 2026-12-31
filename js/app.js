@@ -78,7 +78,8 @@ import { avatarOf, avatarPicker, bindAvatarPicker, realPhoto } from './avatars.j
 import { renderPhotoCorner, bindPhotoCorner, removePhotosOf, shrinkPhoto } from './photos.js';
 import { isLost, renderLostRoom, bindLostRoom } from './lost-room.js';
 import { renderRegulars, bindRegulars } from './regulars.js';
-import { renderRoomRace, raceOf, leaderLabel } from './room-race.js';
+import { renderRoomRace, bindRoomRace, raceOf, leaderLabel } from './room-race.js';
+import { renderLineGroup, inviteLink, LINK_HELP } from './line-group.js';
 import { openPollEditor, askDeletePoll, openAnnouncementEditor, askDeleteAnnouncement, confirmDelete, canEditPost } from './editors.js';
 import { renderBadgeRow, bindBadgeRow, badgeButton, openBadges, watchBadges, awardBadge, forgetBadges } from './badges.js';
 import { loadPics, picTag, hasPic, shrinkPic, savePic, picError } from './pics.js';
@@ -1976,6 +1977,7 @@ function renderHome() {
 
       <!-- แข่งรวมพล 13 ห้อง และทางลัดเข้าห้อง (js/room-race.js) -->
       ${renderRoomRace({ rows: dash.roomRows, me, esc, unlocked: (id) => canAccessRoom(state, me, id), url: `${location.origin}${location.pathname}` })}
+      ${me.id === 'guest' ? '' : renderLineGroup({ room: state.rooms.find((r) => Number(r.id) === Number(me.roomId)), canEdit: canManageRoom(me, me.roomId), esc })}
       ${renderRegulars(newsContext())}
 
       <div style="margin-bottom:18px;">
@@ -2138,6 +2140,9 @@ function bindHomeEvents() {
   bindNews(newsContext);
   bindStories(newsContext);
   bindBirthday(newsContext);
+  bindRoomRace(copyText);
+  const lineEdit = document.querySelector('[data-line-edit]');
+  if (lineEdit) lineEdit.onclick = () => openRoomLineEditorModal(state.rooms.find((r) => Number(r.id) === Number(lineEdit.dataset.lineEdit)));
   bindRegulars(newsContext);
   bindClassCards(newsContext, () => openShareCard(newsContext), myStatus() === 'confirmed');
   const helloBtn = document.getElementById('helloAccount');
@@ -5857,7 +5862,10 @@ function openRoomLineEditorModal(room) {
     <h3>💬 ตั้งค่ากลุ่ม LINE ประจำห้อง ${room.code}</h3>
     <form id="roomLineForm" class="form-grid" style="margin-top:12px;">
       <div class="form-group"><label>ชื่อกลุ่ม LINE ห้อง ${room.code}</label><input class="input" id="rlName" value="${esc(room.lineGroupName)}" /></div>
-      <div class="form-group"><label>ลิงก์เชิญเข้ากลุ่ม LINE</label><input class="input" id="rlUrl" type="url" value="${esc(room.lineGroupUrl)}" placeholder="https://line.me/R/ti/g/..." /></div>
+      <div class="form-group"><label for="rlUrl">ลิงก์เชิญเข้ากลุ่ม LINE</label><input class="input" id="rlUrl" inputmode="url" autocomplete="off" value="${esc(room.lineGroupUrl)}" placeholder="https://line.me/R/ti/g/..." />
+        <div id="rlNote" role="alert" style="color:#B3261E;font-weight:600;"></div>
+        <p style="font-size:0.9rem;margin:6px 0 0;">วิธีหาลิงก์: เปิดกลุ่มห้องใน LINE เลือกเมนู แล้วเลือกเชิญเพื่อน จากนั้นคัดลอกลิงก์มาวางที่นี่ ถ้าไม่ต้องการแล้วให้ลบลิงก์ในช่องนี้แล้วกดบันทึก</p>
+        <p style="font-size:0.9rem;margin:6px 0 0;">ถ้าลิงก์หลุดไปถึงคนนอก ให้สร้างลิงก์ใหม่ใน LINE ด้วย เปลี่ยนในแอพอย่างเดียว ลิงก์เก่ายังใช้ได้อยู่</p></div>
       <div class="form-group"><label>คำขวัญ / คำแนะนำห้อง</label><input class="input" id="rlMotto" value="${esc(room.motto)}" /></div>
       <div class="btn-row" style="justify-content:flex-end;">
         <button type="button" class="btn btn-outline btn-sm" id="cancelRlBtn">ยกเลิก</button>
@@ -5868,8 +5876,12 @@ function openRoomLineEditorModal(room) {
   document.getElementById('cancelRlBtn').onclick = closeModal;
   document.getElementById('roomLineForm').onsubmit = (e) => {
     e.preventDefault();
+    const typed = document.getElementById('rlUrl').value.trim();
+    const link = inviteLink(typed);
+    if (typed && !link) return (document.getElementById('rlNote').textContent = LINK_HELP);
+    room = state.rooms.find((r) => r.id === room.id) || room; // ข้อมูลอาจถูกโหลดใหม่ระหว่างเปิดหน้าต่างนี้
     room.lineGroupName = document.getElementById('rlName').value.trim();
-    room.lineGroupUrl = document.getElementById('rlUrl').value.trim();
+    room.lineGroupUrl = link;
     room.motto = document.getElementById('rlMotto').value.trim() || room.motto;
     persist();
     closeModal();
