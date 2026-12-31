@@ -66,6 +66,7 @@ const CSS = `
 .lc-warn{display:block;margin:4px 4px 0;padding:5px 10px;border-radius:10px;background:#FFF1D6;font-size:.84rem;color:#7A3300;line-height:1.4}
 .lc-tools{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 4px}.me .lc-tools{justify-content:flex-end}.lc-tools button{min-height:44px;padding:4px 14px;border-radius:22px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font:inherit;font-size:.96rem;font-weight:600;cursor:pointer}
 .lc-tile h2{display:flex;align-items:center;gap:9px;margin:0 0 10px}.lc-tile p{margin:0}.lc-tile .lc-peek{color:#fff;font:inherit;border-radius:18px}.lc-tile .lc-peek strong,.lc-tile .lc-peek small{color:#fff}.lc-tile .lc-num{background:#D62828;color:#fff}.lc-glass{background:rgba(255,255,255,.16)!important;color:#fff!important;border:1px solid rgba(255,255,255,.45)!important}
+#lcPop.low{top:auto;bottom:calc(104px + env(safe-area-inset-bottom));animation-name:lcUp}#lcPop.low::after{content:'';position:absolute;left:calc(41.6% - 8px);bottom:-9px;width:16px;height:16px;transform:rotate(45deg);background:var(--surface);border:solid #D9B871;border-width:0 1px 1px 0}@media(min-width:900px){#lcPop.low{bottom:24px}#lcPop.low::after{display:none}}
 #liveChat [hidden]{display:none!important}
 .lc-new{animation:lcPop .3s cubic-bezier(.34,1.5,.64,1)}
 .lc-typing{min-height:30px;padding:2px 14px 4px;font-size:.92rem;color:var(--ink-muted)}.lc-typing i{display:inline-block;width:6px;height:6px;margin-left:3px;border-radius:50%;background:currentColor;animation:lcDot 1s infinite}.lc-typing i:nth-of-type(2){animation-delay:.18s}.lc-typing i:nth-of-type(3){animation-delay:.36s}
@@ -289,7 +290,7 @@ const HTML = {
           ? `${faceOf(last.by, last.name, ctx, 42)}<span style="flex:1;min-width:0;"><strong class="lc-cut">${ctx.esc(last.name)}</strong><span class="lc-cut">${ctx.esc(sayOf(last))}</span></span><small style="align-self:flex-start;">${soft(last.at)}</small>`
           : '<span>ห้องเพิ่งเปิด มาทักเพื่อนเป็นคนแรกกันค่ะ</span>'
       }</button>
-      <div class="lc-go">${homeRooms().map((r) => `<button type="button" class="btn ${r ? 'lc-glass' : 'btn-gold'}" data-lc-open="${r}">${r ? `ห้อง ${ctx.esc(roomName(r).replace(/^ห้อง\s*/, ''))}` : 'คุยห้องรวม'} ${badge(r)}</button>`).join('')}</div>
+      <div class="lc-go">${homeRooms().map((r) => `<button type="button" class="btn ${r ? 'lc-glass' : 'btn-gold'}" data-lc-open="${r}">${r ? `ห้อง ${ctx.esc(roomName(r).replace(/^ห้อง\s*/, ''))}` : 'ห้องรวม'} ${badge(r)}</button>`).join('')}</div>
     </section>`;
   },
   list(ctx) {
@@ -331,7 +332,8 @@ function guideOnce() {
   if (visited() || room !== null || linked >= 0 || sessionStorage.getItem(SEEN_KEY) || document.querySelector('#modalRoot > *, #storyView, #gateRoot > *')) return;
   sessionStorage.setItem(SEEN_KEY, '1');
   const n = info.on.length;
-  drop(`<span class="lc-ico">${icon('chat', 27)}</span><span style="min-width:0;flex:1;"><strong>คุยสดกับเพื่อนได้แล้วค่ะ</strong><span class="lc-cut">${n > 1 ? `ออนไลน์อยู่ ${n} คน ` : ''}แตะตรงนี้เข้าห้องรวม</span></span>`, 0, 9000);
+  drop(`<span class="lc-ico">${icon('chat', 27)}</span><span style="min-width:0;flex:1;"><strong>คุยสดกับเพื่อนได้แล้วค่ะ</strong><span class="lc-cut">${n > 1 ? `ออนไลน์อยู่ ${n} คน ` : ''}แตะเพื่อเข้าคุย</span></span>`, 0, 9000);
+  el('lcPop').classList.add('low'); // อยู่เหนือปุ่มแชทสดที่เมนูล่าง ชี้ให้เห็นทางเข้าครั้งต่อไป
 }
 function drop(html, r, ms) {
   el('lcPop')?.remove();
