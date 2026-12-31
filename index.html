@@ -19,9 +19,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Thai:wght@600&family=Prompt:wght@500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./css/styles.css?v=44" />
+  <link rel="stylesheet" href="./css/styles.css?v=46" />
   <!-- หน้าตาชุดพรีเมียม วางทับ styles.css เดิม -->
-  <link rel="stylesheet" href="./css/premium.css?v=44" />
+  <link rel="stylesheet" href="./css/premium.css?v=46" />
+  <link rel="stylesheet" href="./css/bento.css?v=46" />
   <!-- Lightweight QR encoder (12KB) for genuine PromptPay & Room LINE Group QR -->
   <script src="./js/vendor/qrcode.js" defer></script>
 </head>
@@ -63,7 +64,7 @@
       <div class="header-tools">
         <button id="globalSearchBtn" type="button" class="hdr-ico-btn" aria-label="ค้นหาด่วนทั่วทั้งแอพ" title="ค้นหาด่วนทั่วทั้งแอพ"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button>
         <button id="notifBellBtn" type="button" class="hdr-ico-btn" aria-label="ศูนย์แจ้งเตือน" title="ศูนย์แจ้งเตือน"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 10a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4S6 15 6 10ZM10 19.5a2.2 2.2 0 0 0 4 0"/></svg><span id="notifBadge" class="notif-badge" style="display:none;">0</span></button>
-        <button id="themeSwitchBtn" type="button" class="theme-pill-btn" title="เปลี่ยนธีมสีเพจ">🎨 สี</button>
+        <button id="darkBtn" type="button" class="theme-pill-btn" aria-label="สลับโหมดมืด/สว่าง" style="min-width:46px;">🌙</button>
         <div class="font-control" role="group" aria-label="ปรับขนาดตัวอักษร">
           <button id="fontDownBtn" type="button" title="ลดขนาดตัวอักษร">ก-</button>
           <button id="fontUpBtn" type="button" title="เพิ่มขนาดตัวอักษร">ก+</button>
@@ -81,7 +82,16 @@
   <div id="globalBroadcastBar"></div>
 
   <!-- Main Dynamic Content -->
-  <main id="appMain" class="app-main" aria-live="polite"></main>
+  <main id="appMain" class="app-main" aria-live="polite">
+    <!-- โครงร่างระหว่างรอโหลด ถูกแทนที่เมื่อแอพพร้อม -->
+    <div class="bento" role="status" aria-label="กำลังโหลด">
+      <div class="sk" style="height:190px;"></div>
+      <div class="sk" style="height:170px;"></div>
+      <div class="sk" style="height:300px;"></div>
+      <div class="sk tile-s" style="height:148px;"></div>
+      <div class="sk tile-s" style="height:148px;"></div>
+    </div>
+  </main>
 
   <!-- Mobile Bottom Navigation (Large Clear Labeled Tabs) -->
   <nav class="bottom-nav" aria-label="แถบนำทางมือถือ">
@@ -98,6 +108,6 @@
   <div id="gateRoot"></div>
   <div id="toastRoot" class="toast-container" aria-live="assertive"></div>
 
-  <script type="module" src="./js/app.js?v=44"></script>
+  <script type="module" src="./js/app.js?v=46"></script>
 </body>
 </html>

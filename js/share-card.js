@@ -88,7 +88,7 @@ export function openShareCard(getCtx) {
         ${real && real !== me.nickname ? '<button type="button" data-sc="real"></button>' : ''}
         ${room ? '<button type="button" data-sc="room"></button>' : ''}
       </div>
-      <p style="margin:0;font-size:0.9rem;line-height:1.4;">ในแอพ: โชว์หน้าแรก 1 วัน ลบออกจากระบบต้นสัปดาห์ใหม่<br/>LINE / Facebook: คนนอกรุ่นก็เห็นได้</p>
+      <p style="margin:0;font-size:0.9rem;line-height:1.4;">ในแอพ: โชว์ในหน้าอวดภาพ ลบออกจากระบบต้นสัปดาห์ใหม่<br/>LINE / Facebook: คนนอกรุ่นก็เห็นได้</p>
       <div style="position:sticky;bottom:0;padding:10px 0 12px;background:var(--surface,#FFFFFF);display:flex;gap:8px;">
         <button type="button" class="btn btn-primary" id="scPost" style="${MAIN}">📣 ${posted ? 'เปลี่ยนการ์ดในแอพ' : 'โพสต์ในแอพ'}</button>
         <button type="button" class="btn btn-navy" id="scShare" disabled style="${MAIN}">📤 LINE / Facebook</button>
