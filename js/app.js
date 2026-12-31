@@ -61,7 +61,7 @@ import {
 } from './image-utils.js';
 import { renderBirthdayStage, renderBirthdayInvite, bindBirthday, openMyBirthday, forgetBirthdays } from './birthday.js';
 import { callName, shortName, usesRealName, setNameChoice, STATUS_BADGE, facePic, renderHello, nameChoice, paintOwner, myPosts, renderMyPosts, findByName, findSamePerson } from './account.js';
-import { renderClassCards, renderNewCards, bindClassCards } from './class-cards.js';
+import { renderClassCards, bindClassCards } from './class-cards.js';
 import { openShareCard } from './share-card.js';
 import { renderShops, bindShops, hasShop, isShop } from './shops.js';
 import { renderNews, bindNews, postedAt } from './news.js';
@@ -72,6 +72,9 @@ import { initMusic, holdMusic } from './music.js';
 import { openWall, wishSeason } from './newyear.js';
 import { icon, titleIcon } from './icons.js';
 import { initEmojiIcons } from './emoji-icons.js';
+import { tile, stack, ART } from './bento.js';
+import { countVotes, renderChoices } from './daily-poll.js';
+import { confetti } from './confetti.js';
 import { fold, more, bindFolds, keepOpen } from './home-parts.js';
 import { enterPage, moveNavGlow, setDigits, initMotion } from './motion.js';
 import { avatarOf, avatarPicker, bindAvatarPicker, realPhoto } from './avatars.js';
@@ -302,19 +305,7 @@ function showToast(msg) {
   }, 3200);
 }
 
-function celebrateBlossoms() {
-  const icons = ['🌸', '❤️', '✨', '🤍'];
-  for (let i = 0; i < 16; i++) {
-    const p = document.createElement('span');
-    p.className = 'petal';
-    p.textContent = icons[i % icons.length];
-    p.style.left = `${Math.random() * 96 + 2}%`;
-    p.style.animationDelay = `${Math.random() * 0.7}s`;
-    p.style.animationDuration = `${2.4 + Math.random() * 1.4}s`;
-    document.body.appendChild(p);
-    setTimeout(() => p.remove(), 4000);
-  }
-}
+const celebrateBlossoms = () => confetti();
 
 async function copyText(text, successMsg = 'คัดลอกเรียบร้อยแล้ว!') {
   try {
@@ -351,6 +342,14 @@ function applyFontScale() {
 function applyTheme() {
   const theme = state.theme || 'aurora';
   document.documentElement.setAttribute('data-theme', theme);
+  const dark = theme === 'midnight';
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0A0D18' : '#0B1A3E');
+  const darkBtn = document.getElementById('darkBtn');
+  if (darkBtn) {
+    darkBtn.innerHTML = icon(dark ? 'sun' : 'moon', 21);
+    darkBtn.title = dark ? 'สลับเป็นโหมดสว่าง' : 'สลับเป็นโหมดมืด';
+    darkBtn.setAttribute('aria-label', darkBtn.title);
+  }
   if (state.customAccent) {
     document.documentElement.style.setProperty('--coral', state.customAccent);
     document.documentElement.style.setProperty('--gold', state.customAccent);
@@ -361,6 +360,21 @@ function applyTheme() {
     document.documentElement.style.removeProperty('--gold');
     document.documentElement.style.removeProperty('--on-coral');
   }
+}
+
+const LIGHT_KEY = 'chs35_light_theme_v1'; // สีเดิมก่อนเข้าโหมดมืด ไว้กลับมาใช้
+function toggleDark() {
+  const theme = state.theme || 'aurora';
+  let back = 'aurora';
+  try {
+    if (theme === 'midnight') back = localStorage.getItem(LIGHT_KEY) || 'aurora';
+    else localStorage.setItem(LIGHT_KEY, theme);
+  } catch {}
+  state.theme = theme === 'midnight' ? back : 'midnight';
+  persist();
+  hapticTap(10);
+  if (document.startViewTransition && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(applyTheme);
+  else applyTheme();
 }
 
 function spawnHeartBurst(ev, emoji = '❤️') {
@@ -955,7 +969,7 @@ function openGate(kind = '', note = '') {
         <p style="font-size:1.02rem;">${committee ? 'ใส่รหัสกรรมการหรือรหัสตัวแทนห้อง ห้ามส่งต่อให้ใคร' : 'ใส่รหัสรุ่นที่ส่งไว้ในกลุ่ม LINE ห้องของคุณ'}</p>
         <label for="gateCode" style="font-weight:700;">${committee ? 'รหัสของคุณ' : 'รหัสรุ่น'}</label>
         <input id="gateCode" class="input" type="${committee ? 'password' : 'text'}" autocomplete="off" autocapitalize="none" spellcheck="false" required style="text-align:center;font-size:1.3rem;margin:6px 0 10px;" />
-        <div id="gateMsg" role="alert" style="color:#B3261E;font-weight:600;min-height:1.6em;">${esc(note)}</div>
+        <div id="gateMsg" role="alert" style="color:var(--coral-hover);font-weight:600;min-height:1.6em;">${esc(note)}</div>
         <button class="btn btn-primary" style="width:100%;">เข้าแอพ</button>
         ${committee ? '<button type="button" id="gateCancel" class="btn btn-outline" style="width:100%;margin-top:8px;">ยกเลิก</button>' : ''}
         <p style="font-size:0.9rem;color:var(--ink-muted);margin:14px 0 0;">🛡️ แอพนี้ไม่เคยขอรหัส OTP รหัสธนาคาร หรือเลขบัตรประชาชน</p>
@@ -1075,7 +1089,7 @@ function openAvatarModal() {
     <h3>🎭 เลือกการ์ตูนแทนตัวคุณ</h3>
     <p>การ์ตูนตัวนี้จะพูดแทนคุณบนเวทีทักทาย และขึ้นแทนรูปโปรไฟล์ เปลี่ยนได้ตลอด${oldPhoto ? ' <strong>ตอนนี้คุณใช้รูปจริงอยู่ ถ้าบันทึกการ์ตูน รูปจริงจะถูกแทนที่</strong>' : ''}</p>
     ${avatarPicker(pick)}
-    <div class="btn-row" style="justify-content:flex-end;position:sticky;bottom:-24px;background:#FFF;padding:12px 0 24px;margin:8px 0 -24px;">
+    <div class="btn-row" style="justify-content:flex-end;position:sticky;bottom:-24px;background:var(--surface);padding:12px 0 24px;margin:8px 0 -24px;">
       <button type="button" class="btn btn-outline" id="avCancel">ยกเลิก</button>
       <button type="button" class="btn btn-primary" id="avSave">ใช้ตัวนี้</button>
     </div>
@@ -1148,6 +1162,7 @@ function openAccountModal() {
         <summary style="cursor:pointer;font-weight:700;">📱 เปลี่ยนมือถือ ต้องทำอย่างไร</summary>
         <p style="margin:8px 0 0;">เปิดแอพบนเครื่องใหม่ ใส่รหัสรุ่น แล้วค้นหาและแตะชื่อเดิม กรรมการจะโทรถามคุณก่อนยืนยันให้ ข้อมูลและโพสต์เดิมอยู่ครบ ไม่ต้องลงทะเบียนใหม่ค่ะ</p>
       </details>`}
+      <button type="button" class="btn btn-outline" id="acTheme">🎨 เปลี่ยนสีแอพ</button>
       ${IS_DEMO ? '' : '<button type="button" class="btn btn-outline" id="acOut">🚪 ออกจากบัญชีบนเครื่องนี้</button>'}
       <button type="button" class="btn btn-outline" id="acClose">ปิด</button>
     </div>
@@ -1164,6 +1179,7 @@ function openAccountModal() {
       openAccountModal();
     };
   });
+  on('acTheme', openThemeSwitcherModal);
   on('acWho', openIdentityModal);
   on('acNotMe', openIdentityModal);
   on('acNotify', () => openNotifyModal());
@@ -1233,7 +1249,7 @@ function openSignOutModal() {
     <h3>🚪 ออกจากบัญชีบนเครื่องนี้?</h3>
     <p>${guest ? 'ครั้งหน้าต้องใส่รหัสเข้าแอพใหม่ค่ะ' : 'ข้อมูลและโพสต์ของคุณยังอยู่ครบ แต่ครั้งหน้าต้องใส่รหัสรุ่น เลือกชื่อเดิม และ<strong>รอกรรมการยืนยันใหม่</strong>'}</p>
     <p>ถ้าเป็นมือถือของคุณเอง แค่ปิดแอพก็พอ ไม่ต้องกดออกค่ะ</p>
-    <p id="soMsg" role="alert" style="color:#B3261E;font-weight:600;"></p>
+    <p id="soMsg" role="alert" style="color:var(--coral-hover);font-weight:600;"></p>
     <div style="display:flex;flex-direction:column;gap:10px;">
       <button type="button" class="btn btn-primary" id="soStay">ไม่ออก ใช้ต่อ</button>
       <button type="button" class="btn btn-outline" id="soGo">ออกจากบัญชี</button>
@@ -1317,14 +1333,15 @@ function renderActivities() {
   const answers = answersOf(state.stories, day);
   const me = getActiveProfile(state);
   const canDelete = (a) => a.authorId === me.id || isPresident(me);
-  const shown = showAllAnswers ? answers : answers.slice(0, 3);
-  const scores = topScores(state.globalChat);
+  const vote = countVotes(answers, quick, me.id);
+  const talk = vote.comments;
+  const shown = showAllAnswers ? talk : talk.slice(0, 2);
   const joined = canJoinActivities();
   const when = questionBack === 0 ? 'วันนี้' : questionBack === 1 ? 'เมื่อวาน' : `${questionBack} วันก่อน`;
   return `
-    <div class="card" id="sec-play" style="margin-bottom:18px;border:2px solid var(--coral);">
+    <div class="card" id="sec-play" style="margin-bottom:18px;scroll-margin-top:130px;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-        <span class="badge-soft badge-coral">💭 คำถามชวนคุย • ${when}</span>
+        <span class="badge-soft badge-coral">💭 โหวตประจำวัน • ${when}</span>
         <div style="display:flex;gap:6px;">
           ${questionBack < 6 && day > FIRST_DAY ? '<button type="button" class="btn btn-outline btn-sm" id="olderQuestionBtn">‹ วันก่อนหน้า</button>' : ''}
           ${questionBack > 0 ? '<button type="button" class="btn btn-outline btn-sm" id="todayQuestionBtn">คำถามวันนี้</button>' : ''}
@@ -1333,10 +1350,11 @@ function renderActivities() {
       <h2 style="font-size:1.3rem;line-height:1.5;margin:10px 0 12px;">${esc(question)}</h2>
       ${
         joined
-          ? `${quick.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">${quick.map((c) => `<button type="button" class="react-chip" data-quick-answer="${esc(c)}" style="min-height:44px;">${esc(c)}</button>`).join('')}</div>` : ''}
+          ? `${quick.length ? renderChoices(vote, esc) : ''}
+             <h3 style="font-size:1.02rem;margin:16px 0 8px;">💬 คอมเมนต์${talk.length ? ` (${talk.length})` : ''}</h3>
              <form id="dailyAnswerForm" style="display:flex;gap:8px;flex-wrap:wrap;">
-               <input type="text" class="input" id="dailyAnswerInput" maxlength="500" required aria-label="คำตอบของคุณ" value="${esc(answerDraft)}" placeholder="พิมพ์คำตอบ หรือคุยต่อจากเพื่อน..." style="flex:1 1 220px;min-width:0;min-height:48px;" />
-               <button type="submit" class="btn btn-primary">ส่งคำตอบ</button>
+               <input type="text" class="input" id="dailyAnswerInput" maxlength="500" required aria-label="คอมเมนต์ของคุณ" value="${esc(answerDraft)}" placeholder="ตอบเพิ่ม หรือแซวเพื่อน..." style="flex:1 1 220px;min-width:0;min-height:48px;" />
+               <button type="submit" class="btn btn-primary">ส่ง</button>
              </form>
              <p style="margin:6px 0 0;font-size:0.84rem;color:var(--ink-muted);">เห็นเฉพาะเพื่อนที่กรรมการยืนยันแล้ว</p>`
           : '<p style="margin:0;color:var(--ink-muted);">🔒 ลงทะเบียนและรอกรรมการยืนยันก่อน จึงจะอ่านคำตอบ ร่วมตอบ และเล่นเกมได้ค่ะ</p>'
@@ -1356,31 +1374,16 @@ function renderActivities() {
                        </div>
                      </div>`
                    )
-                   .join('') || `<p style="margin:0;color:var(--ink-muted);">${questionBack ? 'วันนั้นยังไม่มีใครตอบ ตอบย้อนหลังได้ค่ะ' : 'ยังไม่มีใครตอบ มาเปิดวงคุยเป็นคนแรกกันค่ะ'}</p>`
+                   .join('') || `<p style="margin:0;color:var(--ink-muted);">${questionBack ? 'วันนั้นยังไม่มีคอมเมนต์ คุยย้อนหลังได้ค่ะ' : 'ยังไม่มีคอมเมนต์ มาเปิดวงคุยเป็นคนแรกกันค่ะ'}</p>`
                }
              </div>`
           : ''
       }
       <div class="btn-row" style="margin-top:12px;">
-        ${joined && answers.length > 3 ? `<button type="button" class="btn btn-outline btn-sm" id="allAnswersBtn">${showAllAnswers ? 'ย่อคำตอบ' : `ดูทั้งหมด ${answers.length} คำตอบ`}</button>` : ''}
+        ${joined && talk.length > 2 ? `<button type="button" class="btn btn-outline btn-sm" id="allAnswersBtn">${showAllAnswers ? 'ย่อคอมเมนต์' : `ดูทั้งหมด ${talk.length} คอมเมนต์`}</button>` : ''}
         <a class="btn btn-line btn-sm" href="${activityLineUrl(`💭 คำถามชวนคุย ฉ.ส. 35: ${question}\nแวะมาตอบกันในแอพนะ`)}" target="_blank" rel="noopener">💬 ชวนเพื่อนมาตอบ</a>
       </div>
 
-      ${
-        joined
-          ? `<div style="margin-top:16px;padding:14px 16px;border-radius:16px;background:linear-gradient(135deg,#123370 0%,#1E4A99 100%);color:#FFF;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
-               <div style="flex:1 1 220px;min-width:0;">
-                 <h3 style="color:#FFF;font-size:1.15rem;margin:0;">🎮 เกมทายชื่อเล่นเพื่อน</h3>
-                 <p style="margin:2px 0 0;color:#DCE7FF;font-size:0.92rem;">${
-                   scores.length
-                     ? `🏆 7 วันนี้: ${scores.map((s) => `${esc(s.name)} ${s.score}/${s.total}`).join(' • ')}`
-                     : 'ยังจำกันได้ไหม? รอบละไม่เกิน 10 ข้อ มาทำคะแนนเป็นคนแรกกัน'
-                 }</p>
-               </div>
-               <button type="button" class="btn btn-primary" id="playNicknameBtn">▶ เล่นเลย</button>
-             </div>`
-          : ''
-      }
     </div>
 
 `;
@@ -1446,7 +1449,6 @@ function bindActivities() {
     showAllAnswers = !showAllAnswers;
     render();
   });
-  on('playNicknameBtn', openNicknameGame);
   on('readStoriesBtn', () => {
     storiesSubTab = 'stories';
     setTab('stories');
@@ -1484,14 +1486,25 @@ function bindActivities() {
     answerDraft = '';
     postAnswer(day, text);
     render();
-    showToast('ส่งคำตอบแล้วค่ะ เพื่อนทุกห้องอ่านและกดถูกใจได้ที่หน้านี้');
+    showToast('ส่งแล้วค่ะ เพื่อนทุกห้องอ่านและกดถูกใจได้ที่หน้านี้');
   };
   form.onsubmit = (e) => {
     e.preventDefault();
     send(input.value.trim());
   };
   document.querySelectorAll('[data-quick-answer]').forEach((b) => {
-    b.onclick = () => send(b.dataset.quickAnswer);
+    b.onclick = () => {
+      const pick = b.dataset.quickAnswer;
+      const choices = questionOf(day).quick || [];
+      const meId = getActiveProfile(state).id;
+      if (countVotes(answersOf(state.stories, day), choices, meId).mine === pick) return;
+      // เปลี่ยนใจ = เอาเสียงเดิมออกก่อน จึงนับคนละ 1 เสียงเสมอ (คนที่ยังไม่มีชื่อใช้รหัสร่วม ไม่ลบของกัน)
+      if (meId !== 'guest') state.stories = state.stories.filter((x) => !(x.questionId === `dq-${day}` && x.authorId === meId && choices.includes(x.body)));
+      hapticTap(12);
+      postAnswer(day, pick);
+      render();
+      document.querySelector('.dq-list')?.classList.add('fresh');
+    };
   });
 }
 
@@ -1722,28 +1735,37 @@ function badgeContext() {
   };
 }
 
-// ทางลัด 8 ปุ่มใต้เวทีทักทาย: [ไอคอน, ชื่อ, สี, ไปที่ไหน]
-const QUICK_TILES = [
-  ['ticket', 'ลงทะเบียน', '#C8193C', () => ((registerSubTab = 'rsvp'), setTab('register'))],
-  ['book', 'หนังสือรุ่น', '#1D4ED8', () => setTab('yearbook')],
-  ['chat', 'แชทสด', '#0E7490', () => openChat(0)],
-  ['camera', 'อวดภาพ', '#A21CAF', () => ((storiesSubTab = 'photos'), setTab('stories'))],
-  ['vote', 'โหวต', '#B45309', () => ((pollsSubTab = 'polls'), setTab('polls'))],
-  ['music', 'เพลงรุ่นเรา', '#6D28D9', () => goSongs()],
-  ['shop', 'ร้านเพื่อน', '#047857', () => goShops()],
-  ['game', 'เล่นเกม', '#BE185D', () => document.getElementById('sec-play')?.scrollIntoView({ behavior: 'smooth' })]
-];
+// กล่องบนหน้าแรก: แตะแล้วไปไหน
+const TILE_GO = {
+  yearbook: () => setTab('yearbook'),
+  chat: () => openChat(0),
+  photos: () => ((storiesSubTab = 'photos'), setTab('stories')),
+  polls: () => ((pollsSubTab = 'polls'), setTab('polls')),
+  songs: () => goSongs(),
+  shops: () => goShops(),
+  game: () => (canJoinActivities() ? openNicknameGame() : showToast('ลงทะเบียนและรอกรรมการยืนยันก่อน จึงจะเล่นเกมได้ค่ะ')),
+  lost: () => {
+    keepOpen('fold-lost');
+    render();
+    document.getElementById('fold-lost')?.scrollIntoView({ behavior: 'smooth' });
+  }
+};
 
-function renderQuickTiles() {
-  return `
-      <nav class="quick-tiles" aria-label="ทางลัด" style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px 6px;margin:0 0 18px;">
-        ${QUICK_TILES.map(
-          ([ico, label, tone], i) => `
-        <button type="button" class="quick-tile" data-quick-tile="${i}" style="--tone:${tone};display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;border:0;background:none;padding:4px 0;cursor:pointer;color:var(--ink);font-size:0.86rem;">
-          <span class="quick-tile-ico" style="color:${tone};">${icon(ico, 27)}</span><span>${esc(label)}</span>
-        </button>`
-        ).join('')}
-      </nav>`;
+function homeTiles(lostCount, dash) {
+  const open = withoutSongPoll(state.polls).filter((p) => getPollScheduleState(p).canVote);
+  const top = songPoll()?.options.slice().sort((a, b) => b.votes.length - a.votes.length)[0];
+  const best = topScores(state.globalChat)[0];
+  const shops = state.carePosts.filter((x) => isShop(x) && !state.carePosts.some((q) => q.replaces === x.id && q.authorId === x.authorId)).length;
+  const faces = state.profiles.filter((p) => p.isVerified && p.photoNowUrl).slice(0, 3);
+  return {
+    yearbook: tile({ go: 'yearbook', ico: 'book', tone: '#3B4FCB', title: 'หนังสือรุ่น', line: `เพื่อน ${dash.totalMembers} คน`, art: faces.length === 3 ? stack(faces.map((p) => facePic(p, esc, 40))) : ART.yearbook }),
+    photos: tile({ go: 'photos', ico: 'camera', tone: '#A21CAF', title: 'อวดภาพ', line: 'ภาพเก่า ภาพใหม่ มาอวดกัน', art: ART.photos }),
+    polls: tile({ go: 'polls', ico: 'vote', tone: '#C2570C', size: 'w', title: open.length ? esc(open[0].question) : 'โหวตของรุ่น', line: open.length ? `เปิดโหวตอยู่ ${open.length} เรื่อง • เรื่องนี้ ${open[0].options.reduce((n, o) => n + o.votes.length, 0)} เสียง` : 'ดูผลโหวต หรือตั้งหัวข้อใหม่' }),
+    game: tile({ go: 'game', ico: 'game', tone: '#BE185D', title: 'ทายชื่อเล่น', line: best ? `แชมป์ 7 วัน: ${esc(best.name)}` : 'เล่นเป็นคนแรกของสัปดาห์', art: ART.game }),
+    songs: tile({ go: 'songs', ico: 'music', tone: '#6D28D9', title: 'เพลงรุ่นเรา', line: top?.votes.length ? `นำอยู่: ${esc(top.label)}` : 'ฟังและโหวตเพลง', art: ART.songs }),
+    shops: tile({ go: 'shops', ico: 'shop', tone: '#047857', title: 'ร้านเพื่อน', line: shops ? `ฝากร้านไว้ ${shops} ร้าน` : 'ฝากร้านของคุณได้เลย', art: ART.shops }),
+    lost: tile({ go: 'lost', ico: 'search', tone: '#0E7490', title: 'ฉันอยู่ไหน?', line: lostCount ? `ช่วยทายห้องเพื่อน ${lostCount} คน` : 'จำห้องไม่ได้ ให้เพื่อนช่วยทาย', art: ART.lost })
+  };
 }
 
 function renderHome() {
@@ -1755,6 +1777,8 @@ function renderHome() {
   const roomsWithLine = state.rooms.filter((r) => Boolean(r.lineGroupUrl)).length;
 
   const lostCount = state.profiles.filter((p) => isLost(p) && p.isVerified).length;
+  const tiles = homeTiles(lostCount, dash);
+  const going = getRegistrationFor(state, me.id, event.id)?.rsvpStatus === 'going' && me.id !== 'guest';
   const folded = {
     rooms: `      <div class="btn-row" style="margin-bottom:12px;"><button class="btn btn-primary btn-sm" id="dashQuickAddMemberBtn">➕ เพิ่มสมาชิกเข้าห้องฉัน</button></div>
 
@@ -1951,18 +1975,18 @@ function renderHome() {
 
   return `
     <section class="view-section">
+      <div class="bento">
       ${renderHello({ me, status: myStatus(), room: getRoomCode(state, me.roomId), esc, extra: renderBadgeRow(badgeContext()) })}
-      <div data-slot="online" style="margin-bottom:14px;">${renderOnlineBar()}</div>
-      <div data-slot="chat" style="margin-bottom:18px;">${renderChatTile()}</div>
       ${myStatus() === 'guest' ? folded.first : ''}
+      <div data-slot="online">${renderOnlineBar()}</div>
+      <div data-slot="chat" class="half">${renderChatTile()}</div>
+      ${tiles.yearbook}
+      ${tiles.photos}
       ${renderStories(newsContext())}
-      ${renderNewCards(newsContext())}
       ${renderBirthdayStage(newsContext())}
-      ${renderNews(newsContext())}
-      ${renderQuickTiles()}
 
       <!-- การ์ดเชิญงานเลี้ยงรุ่น: วัน เวลานับถอยหลัง และปุ่มลงทะเบียน รายละเอียดพับไว้ -->
-      <article class="hero-slide invite" id="sec-event" style="border-radius:26px;overflow:hidden;margin-bottom:22px;background-image:url('./public/images/hero-chs35.jpg');">
+      <article class="hero-slide invite half" id="sec-event" style="border-radius:26px;overflow:hidden;background-image:url('./public/images/hero-chs35.jpg');">
         <div class="petals" aria-hidden="true">${'<i></i>'.repeat(6)}</div>
         <div class="hero-slide-content">
           <h2 style="font-size:1.55rem;margin-bottom:6px;">${esc(event.title)}</h2>
@@ -1974,7 +1998,7 @@ function renderHome() {
             <div class="countdown-box"><div class="countdown-num" id="cdSecs">--</div><div class="countdown-lbl">วินาที</div></div>
           </div>
           <div class="btn-row">
-            <button class="btn btn-primary" style="flex:1 1 auto;" data-go-rsvp>ลงทะเบียนไปงาน</button>
+            <button class="btn btn-primary" style="flex:1 1 auto;" data-go-rsvp>${going ? '✅ คุณยืนยันไปแล้ว ดูบัตร' : 'ยืนยันไปร่วมงาน'}</button>
             <button class="btn btn-gold" id="homeAddCalBtn">📅 เตือนฉัน</button>
           </div>
           ${more('event', 'สถานที่ ธีมชุด และวันปิดโอน', `
@@ -1982,55 +2006,18 @@ function renderHome() {
         </div>
       </article>
 
+      <div class="half">${renderActivities()}</div>
+      ${tiles.game}
+      ${tiles.songs}
+      ${renderNews(newsContext())}
+      ${tiles.polls}
+
       <!-- แข่งรวมพล 13 ห้อง และทางลัดเข้าห้อง (js/room-race.js) -->
-      ${renderRoomRace({ rows: dash.roomRows, me, esc, unlocked: (id) => canAccessRoom(state, me, id), url: `${location.origin}${location.pathname}` })}
+      <div class="card half">${renderRoomRace({ rows: dash.roomRows, me, esc, unlocked: (id) => canAccessRoom(state, me, id), url: `${location.origin}${location.pathname}` })}</div>
       ${me.id === 'guest' ? '' : renderLineGroup({ room: state.rooms.find((r) => Number(r.id) === Number(me.roomId)), canEdit: canManageRoom(me, me.roomId), esc })}
+      ${tiles.shops}
+      ${tiles.lost}
       ${renderRegulars(newsContext())}
-
-      <div style="margin-bottom:18px;">
-        ${fold({ id: 'fold-lost', ico: 'search', tone: '#C2410C', title: 'ฉันอยู่ไหน?', sub: lostCount ? `เพื่อน ${lostCount} คนจำห้องไม่ได้ ช่วยกันทาย` : 'จำห้องไม่ได้ ให้เพื่อนช่วยทาย', body: lostRoomBanner() })}
-      </div>
-
-      ${renderActivities()}
-
-      <!-- Active Polls Summary Widget inside Dashboard -->
-      <div class="section-head" id="sec-polls">
-        <div>
-          <h2 class="section-title">${titleIcon('vote')}<span>กำลังโหวตกันอยู่</span></h2>
-        </div>
-        <button class="btn btn-outline btn-sm" data-jump-tab="polls">ดูทั้งหมด ›</button>
-      </div>
-      <div class="swipe-track card-row" style="margin-bottom:20px;">
-        ${withoutSongPoll(state.polls)
-          .slice()
-          .sort((a, b) => Number(getPollScheduleState(b).canVote) - Number(getPollScheduleState(a).canVote))
-          .map((poll) => {
-            const sched = getPollScheduleState(poll);
-            const totalVotes = poll.options.reduce((s, o) => s + o.votes.length, 0);
-            const topOpt = [...poll.options].sort((a, b) => b.votes.length - a.votes.length)[0];
-            const topPct = totalVotes ? Math.round((topOpt.votes.length / totalVotes) * 100) : 0;
-            return `
-              <article class="card" style="margin:0;display:flex;flex-direction:column;justify-content:space-between;">
-                <div>
-                  <div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
-                    <span class="badge-soft">${esc(poll.category)}</span>
-                    <span class="badge-soft ${sched.status === 'open' ? 'badge-green' : 'badge-coral'}" style="font-size:0.74rem;">${sched.status === 'open' ? '🟢 เปิดโหวต' : '🔴 ปิดแล้ว'}</span>
-                  </div>
-                  <h3 style="font-size:1.04rem;margin-bottom:8px;">${esc(poll.question)}</h3>
-                  <div style="background:var(--cream);padding:10px 12px;border-radius:10px;font-size:0.88rem;margin-bottom:8px;">
-                    <strong style="color:var(--navy);">🥇 อันดับ 1: ${esc(topOpt?.label || '-')}</strong><br/>
-                    <span style="color:var(--coral);font-weight:700;">${topPct}% (${topOpt?.votes.length || 0}/${totalVotes} เสียง)</span>
-                  </div>
-                  <div style="font-size:0.8rem;color:var(--ink-muted);">⏰ ${esc(sched.label)}</div>
-                </div>
-                <button class="btn ${sched.canVote ? 'btn-primary' : 'btn-outline'} btn-sm" data-jump-tab="polls" style="margin-top:12px;">
-                  ${sched.canVote ? 'ไปโหวต' : 'ดูผลโหวต'}
-                </button>
-              </article>
-            `;
-          })
-          .join('')}
-        ${renderSongTeaser()}
       </div>
 
       <!-- Central PR Announcements & School Activities (with Delegate Posting + Comments/Consensus) -->
@@ -2126,6 +2113,7 @@ function renderHome() {
       <!-- เนื้อหาที่เหลือ พับไว้ แตะแล้วกาง -->
       <h2 style="font-size:1.28rem;margin:32px 0 12px;">สำรวจเพิ่มเติม</h2>
       <div class="folds">
+        ${fold({ id: 'fold-lost', ico: 'search', tone: '#0E7490', title: 'ฉันอยู่ไหน?', sub: lostCount ? `เพื่อน ${lostCount} คนจำห้องไม่ได้ ช่วยกันทาย` : 'จำห้องไม่ได้ ให้เพื่อนช่วยทาย', body: lostRoomBanner() })}
         ${fold({ id: 'sec-rooms', ico: 'chart', tone: '#1D4ED8', title: 'ภาพรวมทั้ง 13 ห้อง', sub: `สมาชิก ${dash.totalMembers} คน • ไปงาน ${dash.totalGoing} คน`, body: folded.rooms })}
         ${fold({ id: 'sec-feelings', ico: 'heart', tone: '#BE185D', title: 'ความในใจจากเพื่อน', sub: 'อ่านแล้วส่งหัวใจให้กัน', body: folded.feel })}
         ${canJoinActivities() ? fold({ id: 'sec-tell', ico: 'book', tone: '#B45309', title: 'เล่าเรื่องสมัยเรียน', sub: 'เล่าสั้นๆ แค่ 2-3 บรรทัดก็ได้', body: renderStoryInvite() }) : ''}
@@ -2141,7 +2129,7 @@ function renderHome() {
 function bindHomeEvents() {
   bindFolds();
   document.querySelectorAll('[data-go-rsvp]').forEach((b) => (b.onclick = () => ((registerSubTab = 'rsvp'), setTab('register'))));
-  document.querySelectorAll('[data-quick-tile]').forEach((b) => (b.onclick = () => QUICK_TILES[b.dataset.quickTile][3]()));
+  document.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => TILE_GO[b.dataset.go]?.()));
   document.querySelectorAll('[data-go-shops]').forEach((b) => (b.onclick = goShops));
   bindActivities();
   bindNews(newsContext);
@@ -2529,7 +2517,7 @@ function renderYearbook() {
                  ${unknownRoomProfiles
                    .map(
                      (u) => `
-                   <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:#FFF;padding:10px 12px;border-radius:12px;border:1px solid var(--border);">
+                   <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:var(--surface);padding:10px 12px;border-radius:12px;border:1px solid var(--border);">
                      <div>
                        <strong>${esc(u.nickname)}</strong> (${esc(u.maidenName)}) ${isPresident(me) ? `• 📞 ${esc(u.phone || '-')} • LINE: ${esc(u.lineId || '-')}` : ''}
                      </div>
@@ -3527,20 +3515,6 @@ const songPoll = () => state.polls.find((p) => p.id === SONG_POLL_ID);
 function goSongs() {
   pollsSubTab = 'songs';
   setTab('polls');
-}
-
-function renderSongTeaser() {
-  const poll = songPoll() || SONG_POLL;
-  const top = [...poll.options].sort((a, b) => b.votes.length - a.votes.length)[0];
-  return `
-          <article class="card card-navy" style="margin:0;display:flex;flex-direction:column;justify-content:space-between;">
-            <div>
-              <span class="badge-gold">🎵 เพลงรุ่นเรา</span>
-              <h3 style="font-size:1.04rem;margin:8px 0;">${esc(poll.question)}</h3>
-              <p style="margin:0;font-size:0.9rem;">${top?.votes.length ? `🥇 นำอยู่: ${esc(top.label)} (${top.votes.length} เสียง)` : `มี ${poll.options.length} เพลงให้ฟังและเลือก หรือเสนอเพลงโปรดของคุณ`}</p>
-            </div>
-            <button type="button" class="btn btn-gold btn-sm" data-go-songs style="margin-top:12px;">🎧 ฟังและโหวตเพลง</button>
-          </article>`;
 }
 
 function renderSongs(me) {
@@ -4934,7 +4908,7 @@ function renderAdmin() {
           <div class="btn-row">
             <button class="btn btn-gold btn-sm" id="adminExportCsvBtn">📊 Export Excel (CSV)</button>
             ${isRoomRep() ? '<button class="btn btn-primary btn-sm" id="repAddMemberBtn">➕ เพิ่มสมาชิกห้อง</button><button class="btn btn-outline btn-sm" id="repOpenRoomBtn" style="background:#FFF;">✏️ แก้ข้อมูลสมาชิกห้อง</button>' : '<button class="btn btn-primary btn-sm" id="adminProxyRegBtn">🤝 ลงทะเบียนแทนเพื่อน</button>'}
-            ${presidentMode ? '<button class="btn btn-outline btn-sm" id="adminRemoveBtn" style="background:#FFF;color:#B3261E;">🗑️ ลบรายชื่อสมาชิก</button>' : ''}
+            ${presidentMode ? '<button class="btn btn-outline btn-sm" id="adminRemoveBtn" style="background:var(--surface);color:var(--coral-hover);">🗑️ ลบรายชื่อสมาชิก</button>' : ''}
           </div>
         </div>
       </div>
@@ -4996,7 +4970,7 @@ function renderAdmin() {
                   .map((r) => {
                     const p = state.profiles.find((x) => x.id === r.profileId);
                     return `
-                      <div style="padding:12px;border-radius:12px;background:#FFF8F8;border:1px solid #F1C4C4;margin-bottom:8px;">
+                      <div style="padding:12px;border-radius:12px;background:var(--coral-soft);border:1px solid var(--border);margin-bottom:8px;">
                         <div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:6px;">
                           <strong>${esc(p?.nickname)} (${getRoomCode(state, p?.roomId)})</strong>
                           <strong style="color:var(--coral);">฿${Number(r.totalAmount).toLocaleString('th-TH')}</strong>
@@ -5035,7 +5009,7 @@ function renderAdmin() {
             <button class="btn btn-outline btn-sm" id="presCloudBtn">☁️ เชื่อม Cloud ${cloudCfg.supabaseUrl ? '🟢' : ''}</button>
           </div>
           <!-- Future-Ready Merch Module Notice (OFF by default per President's instruction) -->
-          <div class="toggle-row" style="background:#FFFFFF;margin-bottom:10px;">
+          <div class="toggle-row" style="background:var(--surface);margin-bottom:10px;">
             <div>
               <strong style="color:var(--navy);">🛍️ โมดูลจำหน่ายเสื้อรุ่น / ของที่ระลึก (เตรียมไว้ในอนาคต)</strong>
               <div style="font-size:0.84rem;color:var(--ink-muted);">ฐานข้อมูลเตรียมพร้อมไว้แล้วใน <code>supabase/schema.sql</code> — ปัจจุบันปิดไว้ยังไม่เปิดขายตามคำสั่งประธานรุ่น</div>
@@ -5044,7 +5018,7 @@ function renderAdmin() {
           </div>
 
           <!-- Auto-Prune Chat Every 3 Months (90 Days) to Save Storage Space -->
-          <div class="toggle-row" style="background:#FFFFFF;flex-wrap:wrap;">
+          <div class="toggle-row" style="background:var(--surface);flex-wrap:wrap;">
             <div>
               <strong style="color:var(--navy);">🧹 ระบบล้างข้อมูลแชทอัตโนมัติ (ลดพื้นที่ Cloud ฟรี)</strong>
               <div style="font-size:0.84rem;color:var(--ink-muted);">
@@ -5594,7 +5568,7 @@ function openRoomLineEditorModal(room) {
     <form id="roomLineForm" class="form-grid" style="margin-top:12px;">
       <div class="form-group"><label>ชื่อกลุ่ม LINE ห้อง ${room.code}</label><input class="input" id="rlName" value="${esc(room.lineGroupName)}" /></div>
       <div class="form-group"><label for="rlUrl">ลิงก์เชิญเข้ากลุ่ม LINE</label><input class="input" id="rlUrl" inputmode="url" autocomplete="off" value="${esc(room.lineGroupUrl)}" placeholder="https://line.me/R/ti/g/..." />
-        <div id="rlNote" role="alert" style="color:#B3261E;font-weight:600;"></div>
+        <div id="rlNote" role="alert" style="color:var(--coral-hover);font-weight:600;"></div>
         <p style="font-size:0.9rem;margin:6px 0 0;">วิธีหาลิงก์: เปิดกลุ่มห้องใน LINE เลือกเมนู แล้วเลือกเชิญเพื่อน จากนั้นคัดลอกลิงก์มาวางที่นี่ ถ้าไม่ต้องการแล้วให้ลบลิงก์ในช่องนี้แล้วกดบันทึก</p>
         <p style="font-size:0.9rem;margin:6px 0 0;">ถ้าลิงก์หลุดไปถึงคนนอก ให้สร้างลิงก์ใหม่ใน LINE ด้วย เปลี่ยนในแอพอย่างเดียว ลิงก์เก่ายังใช้ได้อยู่</p></div>
       <div class="form-group"><label>คำขวัญ / คำแนะนำห้อง</label><input class="input" id="rlMotto" value="${esc(room.motto)}" /></div>
@@ -5885,7 +5859,7 @@ function openRemoveConfirmModal(ids, fromList = false) {
     <div id="rmNames" style="max-height:22vh;overflow:auto;padding:10px;border-radius:12px;background:var(--cream);">
       ${people.map((p) => `<div><strong>${esc(p.nickname)}</strong> (${getRoomCode(state, p.roomId)}) ${esc(p.maidenName)}</div>`).join('')}
     </div>
-    ${paid.length ? `<p role="alert" style="color:#B3261E;font-weight:700;margin-top:10px;">⚠️ ${paid.map((p) => esc(p.nickname)).join(', ')} แจ้งโอนเงินแล้ว ถ้าลบ สลิปและยอดเงินจะหายด้วย ควร Export Excel เก็บไว้ก่อน</p>` : ''}
+    ${paid.length ? `<p role="alert" style="color:var(--coral-hover);font-weight:700;margin-top:10px;">⚠️ ${paid.map((p) => esc(p.nickname)).join(', ')} แจ้งโอนเงินแล้ว ถ้าลบ สลิปและยอดเงินจะหายด้วย ควร Export Excel เก็บไว้ก่อน</p>` : ''}
     <p style="margin-top:10px;"><strong>ลบไปด้วย:</strong> ข้อมูลส่วนตัว การลงทะเบียนงาน ผลโหวต และชื่อในทริปหรือกิจกรรม</p>
     <label style="display:flex;gap:10px;align-items:center;cursor:pointer;">
       <input type="checkbox" id="rmPosts" style="width:22px;height:22px;flex:none;" />
@@ -6451,13 +6425,13 @@ function initApp() {
   if (gsBtn) gsBtn.onclick = openGlobalSearchModal;
   const nbBtn = document.getElementById('notifBellBtn');
   if (nbBtn) nbBtn.onclick = openNotificationsModal;
-  const themeBtn = document.getElementById('themeSwitchBtn');
-  if (themeBtn) themeBtn.onclick = openThemeSwitcherModal;
+  const darkBtn = document.getElementById('darkBtn');
+  if (darkBtn) darkBtn.onclick = toggleDark;
 
   const splash = document.getElementById('appSplash');
   if (splash) {
     if (window.self !== window.top) splash.remove();
-    else setTimeout(() => splash.classList.add('hide'), 620);
+    else setTimeout(() => splash.classList.add('hide'), 300);
   }
 
   const syncOfflineUi = () => {

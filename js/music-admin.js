@@ -35,7 +35,7 @@ function body(esc) {
   const now = currentPick();
   const mark = chosen ?? now;
   const row = (key, label, note = '', extra = '') => `
-    <div style="${ROW}border:2px solid ${mark === key ? '#D62828' : 'var(--border)'};background:${mark === key ? '#FFF1F1' : 'var(--cream)'};color:#132038;">
+    <div style="${ROW}border:2px solid ${mark === key ? '#D62828' : 'var(--border)'};background:${mark === key ? 'var(--coral-soft)' : 'var(--cream)'};color:var(--ink);">
       <label style="display:flex;align-items:center;gap:10px;flex:1;min-width:0;min-height:44px;margin:0;cursor:pointer;">
         <input type="radio" name="musicPick" value="${key}" ${mark === key ? 'checked' : ''} style="width:22px;height:22px;flex:0 0 auto;" />
         <span style="min-width:0;overflow-wrap:anywhere;"><strong>${label}</strong>${now === key ? ' <span style="color:#1F7A5C;font-weight:700;">ใช้อยู่ ✓</span>' : ''}${note ? `<br/><small>${note}</small>` : ''}</span>

@@ -1,0 +1,129 @@
+/* ==========================================================================
+   หน้าแรกแบบ Bento Grid กระจกฝ้า โหมดมืด และหน้าโหลดแบบโครงร่าง
+   วางทับ premium.css ลบไฟล์นี้ออกก็กลับเป็นแบบเดิม
+   ========================================================================== */
+.bento { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 24px; }
+.bento > * { grid-column: 1 / -1; min-width: 0; margin: 0 !important; }
+.bento > .tile-s { grid-column: auto; }
+.bento > :empty:not(.sk), .bento > :has(> :only-child:empty), .bento > style { display: none; }
+.bento > div:not([class]) > :last-child { margin-bottom: 0 !important; }
+.bento .member-card, .bento .invite, .bento .card, .bento #newsStrip { border-radius: 26px !important; margin-bottom: 0 !important; }
+
+.tile {
+  border: 1px solid var(--border);
+  background: radial-gradient(110% 90% at 100% 0%, color-mix(in srgb, var(--tone) 17%, transparent), transparent 70%), var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.35s var(--spring), box-shadow 0.25s;
+}
+.tile strong { font-family: var(--font-display); font-weight: 600; color: var(--navy); }
+.tile small { color: var(--ink-muted); }
+.tile-ico { color: #FFFFFF; background: linear-gradient(160deg, rgba(255, 255, 255, 0.28), transparent 60%), var(--tone); transition: transform 0.4s var(--spring); }
+.tile:active { transform: scale(0.96); }
+.tile:active .tile-ico { transform: rotate(-8deg) scale(1.1); }
+@media (hover: hover) {
+  .tile:hover { transform: translateY(-3px); box-shadow: var(--shadow-md); }
+  .tile:hover .tile-ico { transform: rotate(-6deg) scale(1.06); }
+}
+
+/* กล่องแชท: เด่นที่สุดในหน้า */
+.chat-tile { border-radius: 26px; padding: 18px; color: #FFFFFF; background: radial-gradient(120% 120% at 100% 0%, #5B4FD6 0%, #3B4FCB 45%, #14285A 100%); box-shadow: 0 22px 44px -22px rgba(59, 79, 203, 0.8); }
+.chat-tile h2 { color: #FFFFFF; font-size: 1.3rem; }
+.chat-tile .say { background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.24); border-radius: 18px 18px 18px 6px; padding: 8px 13px; }
+
+.tile-art svg { filter: drop-shadow(0 5px 8px rgba(20, 40, 90, 0.18)); }
+.eq { transform-box: fill-box; transform-origin: 50% 100%; animation: eq 1.3s ease-in-out infinite alternate; }
+@keyframes eq { from { transform: scaleY(0.45); } }
+.bento #sec-race .story-rings-strip { padding-top: 30px !important; padding-bottom: 0; }
+
+/* คำถามประจำวัน */
+.dq { border: 1px solid var(--border); background: var(--cream); color: var(--ink); transition: transform 0.25s var(--spring), border-color 0.2s; }
+.dq:active { transform: scale(0.97); }
+.dq.on { border-color: var(--navy-soft); box-shadow: 0 0 0 1px var(--navy-soft); font-weight: 600; }
+.dq-bar { background: color-mix(in srgb, var(--navy-soft) 20%, transparent); transform-origin: 0 50%; }
+.dq-list.fresh .dq-bar { animation: grow 0.7s var(--ease) backwards; }
+
+/* กระจกฝ้า: เฉพาะสิ่งที่ลอยอยู่เหนือหน้า เบลอหลายชั้นจะทำให้มือถือช้า */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .bottom-nav { background: rgba(255, 255, 255, 0.72) !important; -webkit-backdrop-filter: blur(22px) saturate(1.7); backdrop-filter: blur(22px) saturate(1.7); }
+  .modal-backdrop { background: rgba(11, 26, 62, 0.38); -webkit-backdrop-filter: blur(9px); backdrop-filter: blur(9px); }
+  .modal-sheet { background: color-mix(in srgb, var(--surface) 90%, transparent); -webkit-backdrop-filter: blur(26px) saturate(1.5); backdrop-filter: blur(26px) saturate(1.5); }
+  .toast { background: rgba(11, 26, 62, 0.8); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+  .invite .countdown-box { background: rgba(255, 255, 255, 0.16); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+  html[data-theme="midnight"] .bottom-nav { background: rgba(20, 23, 38, 0.74) !important; }
+  html[data-theme="midnight"] .modal-backdrop { background: rgba(0, 0, 0, 0.55); }
+}
+
+/* ปุ่มสลับมืด/สว่าง */
+#darkBtn { display: inline-flex; align-items: center; justify-content: center; }
+#darkBtn .ico { transition: transform 0.5s var(--spring); }
+#darkBtn:active .ico { transform: rotate(-50deg) scale(0.8); }
+
+/* หัวใจและปุ่มถูกใจเด้งเมื่อกด */
+.react-chip { transition: transform 0.25s var(--spring); }
+.react-chip:active { transform: scale(0.9); }
+
+/* โหมดมืด: เทาน้ำเงินนุ่ม ไม่ดำสนิท ตัวหนังสือขาวนวล ลดแสงจ้าตอนกลางคืน */
+html[data-theme="midnight"] {
+  color-scheme: dark;
+  --navy: #C9D4FF;
+  --navy-deep: #0A0D18;
+  --navy-soft: #5B6FE0;
+  --cream: #1B2033;
+  --cream-warm: #232941;
+  --surface: #151A2B;
+  --ink: #E6E9F5;
+  --ink-muted: #A9B2CC;
+  --border: #2C3452;
+  --coral: #D83A5E;
+  --coral-hover: #FDA4AF;
+  --coral-soft: #35202F;
+  --gold-light: #2B2A3A;
+  --green-soft: #14312C;
+  --header-bg: linear-gradient(115deg, #0A0D18 0%, #161D38 100%);
+  --shadow-sm: 0 8px 24px -10px rgba(0, 0, 0, 0.6);
+  --shadow-md: 0 18px 40px -16px rgba(0, 0, 0, 0.7);
+}
+html[data-theme="midnight"] body {
+  background:
+    radial-gradient(60vmax 50vmax at 105% -5%, rgba(91, 111, 224, 0.2), transparent 70%),
+    radial-gradient(55vmax 45vmax at -15% 60%, rgba(124, 58, 237, 0.14), transparent 70%),
+    #0D111E;
+}
+html[data-theme="midnight"] .card-warm { background: var(--surface); border-color: var(--border); }
+html[data-theme="midnight"] .title-ico,
+html[data-theme="midnight"] .bottom-nav::before,
+html[data-theme="midnight"] .btn-navy,
+html[data-theme="midnight"] .subtab-btn.active,
+html[data-theme="midnight"] .room-pill.active { background: linear-gradient(150deg, #5265D6, #2C3A8C); color: #FFFFFF; }
+html[data-theme="midnight"] .badge-navy { background: #2C3A8C; color: #FFFFFF; }
+
+/* หน้าโหลดแบบโครงร่าง */
+.sk { position: relative; overflow: hidden; border-radius: 26px; background: rgba(120, 135, 175, 0.18); }
+.sk::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 20%, rgba(255, 255, 255, 0.45) 50%, transparent 80%); transform: translateX(-100%); animation: skeleton 1.4s ease-in-out infinite; }
+html[data-theme="midnight"] .sk::after { background: linear-gradient(100deg, transparent 20%, rgba(255, 255, 255, 0.09) 50%, transparent 80%); }
+@keyframes skeleton { to { transform: translateX(100%); } }
+/* หน้าโลโก้จางไปเองแม้โค้ดยังโหลดไม่เสร็จ เน็ตช้าจะเห็นโครงร่างแทนจอนิ่ง */
+.app-splash { animation: splashOut 0.35s 0.75s ease forwards; pointer-events: none; }
+@keyframes splashOut { to { opacity: 0; visibility: hidden; } }
+
+@media (min-width: 900px) {
+  .bento { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .bento { grid-auto-flow: dense; }
+  .bento > .half, .bento > .member-card, .bento > .tile-w, .bento > #sec-line { grid-column: span 2; }
+  .bento > .half > .card, .bento > .half > .chat-tile { height: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .eq { animation: none; }
+  .sk::after, .dq-list.fresh .dq-bar { animation: none; }
+  .tile, .tile-ico, .dq { transition: none; }
+}
+
+/* ส่วนที่ยังพื้นขาวในโหมดมืด: QR ต้องอยู่บนพื้นขาวเพื่อให้สแกนได้ จึงคงขาวและใช้ตัวหนังสือเข้ม */
+html[data-theme="midnight"] .qr-frame { --navy: #14285A; --ink: #1B2440; --ink-muted: #56617D; --coral: #C8193C; color: #1B2440; }
+html[data-theme="midnight"] table.data-table th { background: #2C3A8C; color: #FFFFFF; }
+html[data-theme="midnight"] .poll-option.selected { background: var(--coral-soft); }
+html[data-theme="midnight"] .btn-ghost[style*="B3261E"] { color: #FDA4AF !important; }
+html[data-theme="midnight"] :not(.btn)[style*="color:var(--coral)"]:not([style*="background:var(--coral)"]) { color: #FF9DB0 !important; }
+html[data-theme="midnight"] [style*="color:#1F7A5C"] { color: #6EE7B7 !important; }
+html[data-theme="midnight"] .yb-photo-face:not(.yb-photo-back) { background: linear-gradient(160deg, #20273F, #151A2B) !important; border-color: #2C3452; }

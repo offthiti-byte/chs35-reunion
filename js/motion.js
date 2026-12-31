@@ -3,7 +3,7 @@
  * ทุกอย่างเป็นของตกแต่ง: ถ้าเครื่องไม่รองรับ หรือตั้งค่าลดการเคลื่อนไหว หน้าเว็บแสดงครบตามปกติ
  */
 const calm = () => !window.IntersectionObserver || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-const RISE = '.card,.stat-tile,.section-head,.yb-card,.room-cute-card,.story-polaroid,.swipe-wrapper,.quick-tiles,.invite,.fold';
+const RISE = '.card,.tile,.stat-tile,.section-head,.yb-card,.room-cute-card,.story-polaroid,.swipe-wrapper,.quick-tiles,.invite,.fold';
 let watcher = null;
 let entering = 0;
 

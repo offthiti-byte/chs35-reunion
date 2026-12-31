@@ -65,6 +65,8 @@ const CSS = `
 .lc-h{display:inline-flex;align-items:center;gap:4px;margin:3px 4px 0;padding:1px 9px;border-radius:12px;background:var(--surface);font-size:.84rem;font-weight:700;color:var(--ink)}
 .lc-warn{display:block;margin:4px 4px 0;padding:5px 10px;border-radius:10px;background:#FFF1D6;font-size:.84rem;color:#7A3300;line-height:1.4}
 .lc-tools{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 4px}.me .lc-tools{justify-content:flex-end}.lc-tools button{min-height:44px;padding:4px 14px;border-radius:22px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font:inherit;font-size:.96rem;font-weight:600;cursor:pointer}
+.lc-tile h2{display:flex;align-items:center;gap:9px;margin:0 0 10px}.lc-tile p{margin:0}.lc-tile .lc-peek{color:#fff;font:inherit;border-radius:18px}.lc-tile .lc-peek strong,.lc-tile .lc-peek small{color:#fff}.lc-tile .lc-num{background:#D62828;color:#fff}.lc-glass{background:rgba(255,255,255,.16)!important;color:#fff!important;border:1px solid rgba(255,255,255,.45)!important}
+#liveChat [hidden]{display:none!important}
 .lc-new{animation:lcPop .3s cubic-bezier(.34,1.5,.64,1)}
 .lc-typing{min-height:30px;padding:2px 14px 4px;font-size:.92rem;color:var(--ink-muted)}.lc-typing i{display:inline-block;width:6px;height:6px;margin-left:3px;border-radius:50%;background:currentColor;animation:lcDot 1s infinite}.lc-typing i:nth-of-type(2){animation-delay:.18s}.lc-typing i:nth-of-type(3){animation-delay:.36s}
 #lcDown{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(100% + 92px);border:0;border-radius:22px;min-height:44px;padding:4px 18px;background:#C8193C;color:#fff;font:inherit;font-weight:700;box-shadow:0 8px 20px -6px rgba(11,26,62,.6);cursor:pointer;white-space:nowrap}
@@ -204,6 +206,7 @@ async function tick() {
     }
     pop(before);
     openFromLink();
+    guideOnce();
   } catch (err) {
     if (!pass) failedAt = Date.now(); // ยังไม่ได้รัน SQL หรือยังไม่ยืนยัน ลองใหม่ในหนึ่งนาที
     if (at !== null) paintState(err.denied ? 'ห้องนี้เปิดให้เพื่อนที่กรรมการยืนยันแล้วค่ะ' : 'สัญญาณไม่ดี กำลังต่อใหม่ให้ค่ะ');
@@ -244,11 +247,7 @@ function pop(before) {
   if (r === undefined) return;
   const m = info.rooms[r].last;
   popAt = Date.now();
-  el('lcPop')?.remove();
-  document.body.insertAdjacentHTML('beforeend', `<button type="button" id="lcPop" data-icons="off">${faceOf(m.by, m.name, ctx, 46)}<span style="min-width:0;flex:1;"><small>${ctx.esc(roomName(r))}</small><strong class="lc-cut">${ctx.esc(m.name)}</strong><span class="lc-cut">${ctx.esc(sayOf(m))}</span></span></button>`);
-  const box = el('lcPop');
-  box.onclick = () => (box.remove(), openChat(r));
-  setTimeout(() => box.remove(), 5000);
+  drop(`${faceOf(m.by, m.name, ctx, 46)}<span style="min-width:0;flex:1;"><small>${ctx.esc(roomName(r))}</small><strong class="lc-cut">${ctx.esc(m.name)}</strong><span class="lc-cut">${ctx.esc(sayOf(m))}</span></span>`, r, 5000);
 }
 
 // ---------------------------------------------------------------------------
@@ -278,16 +277,19 @@ const HTML = {
     return `<section class="lc-card" aria-label="เพื่อนออนไลน์"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;"><button type="button" data-lc-who style="border:0;background:none;font:inherit;color:var(--ink);padding:8px 0;cursor:pointer;">${onlineLine(list.length)}</button>${canMood() ? `<button type="button" class="btn btn-outline btn-sm" data-lc-mood style="min-height:44px;">${pass.mood ? 'แก้สถานะ' : 'ตั้งสถานะ'}</button>` : ''}</div>${strip(list, ctx)}</section>`;
   },
   home(ctx) {
+    const top = `<h2>${icon('chat', 27)} แชทสดทั้งรุ่น${visited() ? '' : ' <span class="lc-title">ใหม่</span>'}</h2>`;
+    // ยังไม่ลงทะเบียนหรือรอกรรมการ: บอกให้รู้ว่ามีห้องคุยรออยู่ แต่ไม่โชว์ข้อความหรือชื่อใคร
+    if (!ctx.trusted) return `<section class="chat-tile lc-tile" id="sec-chat" aria-label="แชทสด">${top}<p class="say">เพื่อนทั้งรุ่นคุยกันสดๆ ที่นี่ เหมือนกลุ่มไลน์ ลงทะเบียนและรอกรรมการยืนยัน แล้วเข้าคุยได้เลยค่ะ</p></section>`;
     if (!pass) return '';
     const last = info.rooms[0]?.last;
-    return `<section class="lc-card" id="sec-chat" aria-label="ห้องคุยสด">
-      <h2>ห้องคุยสด</h2>
-      <button type="button" class="lc-peek" data-lc-open="0" data-icons="off">${
+    return `<section class="chat-tile lc-tile" id="sec-chat" aria-label="แชทสด">${top}
+      ${visited() ? '' : '<p style="margin:0 0 10px;">คุยกับเพื่อนทุกห้องได้ทันที เหมือนกลุ่มไลน์</p>'}
+      <button type="button" class="lc-peek say" data-lc-open="0" data-icons="off">${
         last
           ? `${faceOf(last.by, last.name, ctx, 42)}<span style="flex:1;min-width:0;"><strong class="lc-cut">${ctx.esc(last.name)}</strong><span class="lc-cut">${ctx.esc(sayOf(last))}</span></span><small style="align-self:flex-start;">${soft(last.at)}</small>`
           : '<span>ห้องเพิ่งเปิด มาทักเพื่อนเป็นคนแรกกันค่ะ</span>'
       }</button>
-      <div class="lc-go">${homeRooms().map((r) => `<button type="button" class="btn ${r ? 'btn-navy' : 'btn-primary'}" data-lc-open="${r}">${r ? ctx.esc(roomName(r)) : 'เข้าห้องรวม'} ${badge(r)}</button>`).join('')}</div>
+      <div class="lc-go">${homeRooms().map((r) => `<button type="button" class="btn ${r ? 'lc-glass' : 'btn-gold'}" data-lc-open="${r}">${r ? `ห้อง ${ctx.esc(roomName(r).replace(/^ห้อง\s*/, ''))}` : 'คุยห้องรวม'} ${badge(r)}</button>`).join('')}</div>
     </section>`;
   },
   list(ctx) {
@@ -306,6 +308,7 @@ const HTML = {
     return `<div class="lc-page">${HTML.online(ctx)}
       <section class="lc-card" style="padding:6px 16px;">${mine.map(row).join('')}</section>
       ${pass.pushKey ? `<button type="button" class="btn ${pushRooms() ? 'btn-outline' : 'btn-gold'}" data-lc-push style="width:100%;">🔔 ${pushRooms() ? 'แจ้งเตือนเปิดอยู่ แตะเพื่อเปลี่ยน' : 'เปิดแจ้งเตือนเมื่อมีข้อความใหม่'}</button>` : ''}
+      <a class="btn btn-line" style="width:100%;margin:10px 0 14px;" target="_blank" rel="noopener" href="https://line.me/R/share?text=${encodeURIComponent(`มาคุยกันสดๆ ในแอพ ฉ.ส. 35 นะ เห็นด้วยว่าใครออนไลน์อยู่ แตะลิงก์แล้วเข้าห้องรวมได้เลย\n${location.origin}${location.pathname}#chat-0`)}">ชวนเพื่อนใน LINE มาคุยที่นี่</a>
       ${others.length ? `<details class="lc-card" style="padding:6px 16px;" ${othersOpen ? 'open' : ''} data-lc-others><summary style="cursor:pointer;padding:12px 0;font-weight:700;">ห้องอื่นที่ฉันเข้าได้ (${others.length})</summary>${others.map(row).join('')}</details>` : ''}</div>`;
   },
   room(ctx, slot) {
@@ -320,6 +323,23 @@ const HTML = {
   }
 };
 let othersOpen = false;
+
+// เครื่องนี้เคยเข้าห้องแชทแล้วหรือยัง ถ้ายัง มีป้าย "ใหม่" ที่เมนูและแถบบอกทางหนึ่งครั้ง
+const SEEN_KEY = 'chs35_chat_visited';
+const visited = () => !!localStorage.getItem(SEEN_KEY);
+function guideOnce() {
+  if (visited() || room !== null || linked >= 0 || sessionStorage.getItem(SEEN_KEY) || document.querySelector('#modalRoot > *, #storyView, #gateRoot > *')) return;
+  sessionStorage.setItem(SEEN_KEY, '1');
+  const n = info.on.length;
+  drop(`<span class="lc-ico">${icon('chat', 27)}</span><span style="min-width:0;flex:1;"><strong>คุยสดกับเพื่อนได้แล้วค่ะ</strong><span class="lc-cut">${n > 1 ? `ออนไลน์อยู่ ${n} คน ` : ''}แตะตรงนี้เข้าห้องรวม</span></span>`, 0, 9000);
+}
+function drop(html, r, ms) {
+  el('lcPop')?.remove();
+  document.body.insertAdjacentHTML('beforeend', `<button type="button" id="lcPop" data-icons="off">${html}</button>`);
+  const box = el('lcPop');
+  box.onclick = () => (box.remove(), openChat(r));
+  setTimeout(() => box.remove(), ms);
+}
 
 const canMood = () => pass && !clean(pass.me).startsWith('staff-');
 const renderSlot = (kind, r = '') => `<div data-lc="${kind}" data-lc-room="${r}">${getCtx ? HTML[kind](getCtx(), { dataset: { lcRoom: r } }) : ''}</div>`;
@@ -345,7 +365,7 @@ function paint() {
   const n = unreadAll();
   document.querySelectorAll('[data-tab="stories"]').forEach((b) => {
     b.querySelector('.lc-nav')?.remove();
-    if (n) b.insertAdjacentHTML('beforeend', `<span class="lc-num lc-nav" aria-label="ข้อความใหม่ ${n}">${countText(n)}</span>`);
+    if (n || (pass && !visited())) b.insertAdjacentHTML('beforeend', `<span class="lc-num lc-nav" ${n ? `aria-label="ข้อความใหม่ ${n}"` : ''}>${n ? countText(n) : 'ใหม่'}</span>`);
   });
   if (!IS_DEMO && pass) (n ? navigator.setAppBadge?.(n) : navigator.clearAppBadge?.())?.catch?.(() => {});
 }
@@ -517,6 +537,7 @@ export function openChat(r = 0) {
   const ctx = getCtx();
   if (!ctx.trusted) return ctx.toast('ห้องแชทเปิดให้เพื่อนที่กรรมการยืนยันแล้วค่ะ');
   if (el('liveChat')) return switchRoom(r);
+  localStorage.setItem(SEEN_KEY, '1');
   document.body.insertAdjacentHTML(
     'beforeend',
     `<div id="liveChat" role="dialog" aria-modal="true" aria-label="ห้องแชท" data-icons="off">
