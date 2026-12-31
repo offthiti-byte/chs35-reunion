@@ -126,9 +126,19 @@ function hapticTap(ms = 10) {
   } catch {}
 }
 
+const isStandaloneApp = () =>
+  window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   deferredInstallPrompt = e;
+  const btn = document.getElementById('installAppActionBtn');
+  if (btn) btn.textContent = '📲 ติดตั้งเลย (1 คลิก)';
+});
+window.addEventListener('appinstalled', () => {
+  deferredInstallPrompt = null;
+  document.getElementById('installAppCard')?.remove();
+  showToast('ติดตั้งแอพ “ฉ.ส. 35” ลงเครื่องเรียบร้อยแล้วค่ะ! 🎉');
 });
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
@@ -1977,33 +1987,31 @@ function renderHome() {
           : ''
       }
 
-      ${
-        !hideInstallCard && window.self === window.top
-          ? `
-        <div class="install-app-card" id="installAppCard">
-          <div style="display:flex;align-items:center;gap:10px;">
-            <img src="${getLogoSrc()}" alt="ไอคอน ฉ.ส. 35" style="width:42px;height:42px;border-radius:50%;background:#FFF;padding:2px;" />
-            <div>
-              <strong style="font-family:var(--font-display);font-size:0.96rem;">📲 ติดตั้ง “ฉ.ส. 35” ลงหน้าจอมือถือ (เหมือนแอพแท้ 0 MB!)</strong>
-              <div style="font-size:0.8rem;color:#DCE7FF;">แตะไอคอนเข้าใช้งานได้ทันที ไม่ต้องค้นหาลิงก์ในไลน์อีกต่อไป</div>
-            </div>
-          </div>
-          <div class="btn-row" style="gap:6px;">
-            <button type="button" class="btn btn-primary btn-sm" id="installAppActionBtn" style="min-height:38px;">📲 วิธีเพิ่มลงหน้าจอ</button>
-            <button type="button" class="btn btn-outline btn-sm" id="dismissInstallBtn" style="min-height:38px;background:rgba(255,255,255,0.12);color:#FFF;border-color:rgba(255,255,255,0.3);">✕</button>
-          </div>
-        </div>
-      `
-          : ''
-      }
-
 `
   };
+
+  const installCardFront =
+    !hideInstallCard && !isStandaloneApp() && window.self === window.top
+      ? `<div class="install-app-card" id="installAppCard" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 16px;">
+          <div style="display:flex;align-items:center;gap:10px;flex:1 1 220px;min-width:0;">
+            <img src="${getLogoSrc()}" alt="ไอคอน ฉ.ส. 35" style="width:44px;height:44px;border-radius:14px;background:#FFF;padding:2px;border:2px solid #111;box-shadow:2px 2px 0 #111;flex:0 0 auto;" />
+            <div style="min-width:0;">
+              <strong style="display:block;font-family:var(--font-display);font-size:0.98rem;line-height:1.35;">📲 ติดตั้งแอพ “ฉ.ส. 35” ลงมือถือ / คอม / Mac</strong>
+              <div style="font-size:0.82rem;">กดครั้งเดียวเข้าได้เลย ไม่ต้องค้นหาลิงก์ใน LINE อีก</div>
+            </div>
+          </div>
+          <div class="btn-row" style="gap:6px;flex:0 0 auto;">
+            <button type="button" class="btn btn-primary btn-sm" id="installAppActionBtn" style="min-height:42px;">${deferredInstallPrompt ? '📲 ติดตั้งเลย (1 คลิก)' : '📲 ติดตั้ง / วิธีเพิ่ม'}</button>
+            <button type="button" class="btn btn-outline btn-sm" id="dismissInstallBtn" aria-label="ซ่อนแถบติดตั้ง" style="min-height:42px;min-width:42px;padding:0 10px;">✕</button>
+          </div>
+        </div>`
+      : '';
 
   return `
     <section class="view-section">
       <div class="bento">
       ${renderHello({ me, status: myStatus(), room: getRoomCode(state, me.roomId), esc, extra: renderBadgeRow(badgeContext()) })}
+      ${installCardFront}
       ${myStatus() === 'guest' ? folded.first : ''}
       <div data-slot="online">${renderOnlineBar()}</div>
       <div data-slot="chat" class="half">${renderChatTile()}</div>
@@ -2219,22 +2227,33 @@ function bindHomeEvents() {
       } else {
         openModal(`
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <h3>📲 วิธีเพิ่มแอพ “ฉ.ส. 35” ลงหน้าจอมือถือ</h3>
+            <h3>📲 ติดตั้งแอพ “ฉ.ส. 35” ลงมือถือ / คอม / Mac</h3>
             <button class="icon-circle-btn" id="closeA2hsModal">✕</button>
           </div>
+          ${
+            /Line\/|LIFF/i.test(navigator.userAgent || '')
+              ? '<div class="card" style="margin:8px 0;background:#FFD670;color:#111;"><strong>⚠️ ตอนนี้คุณเปิดอยู่ใน LINE</strong><br/>แตะเมนู <strong>⋮</strong> มุมจอ → เลือก <strong>“เปิดในเบราว์เซอร์อื่น” (Safari / Chrome)</strong> ก่อน แล้วค่อยติดตั้งนะคะ</div>'
+              : ''
+          }
           <div class="card card-warm" style="margin:10px 0;">
-            <strong>🍎 สำหรับ iPhone / iPad (เปิดผ่าน Safari):</strong>
-            <ol style="margin:6px 0 0;padding-left:20px;font-size:0.94rem;">
-              <li>แตะปุ่ม <strong>แชร์ (สี่เหลี่ยมมีลูกศรชี้ขึ้น ⬆️)</strong> ด้านล่างจอ</li>
-              <li>เลื่อนลงแล้วแตะ <strong>“เพิ่มไปยังหน้าจอโฮม (Add to Home Screen)”</strong></li>
-              <li>กด <strong>“เพิ่ม”</strong> — ตราโรงเรียน ฉ.ส. 35 จะขึ้นบนหน้าจอมือถือทันที!</li>
+            <strong>🍎 iPhone / iPad (Safari):</strong>
+            <ol style="margin:6px 0 0;padding-left:20px;font-size:0.94rem;line-height:1.7;">
+              <li>แตะปุ่ม <strong>แชร์</strong> (สี่เหลี่ยมมีลูกศรชี้ขึ้น)</li>
+              <li>เลือก <strong>“เพิ่มไปยังหน้าจอโฮม”</strong> → กด <strong>เพิ่ม</strong></li>
             </ol>
           </div>
           <div class="card" style="margin:10px 0;">
-            <strong>🤖 สำหรับ Android (เปิดผ่าน Chrome):</strong>
-            <ol style="margin:6px 0 0;padding-left:20px;font-size:0.94rem;">
-              <li>แตะปุ่ม <strong>จุด 3 จุด (⋮)</strong> มุมขวาบน</li>
-              <li>แตะ <strong>“ติดตั้งแอป”</strong> หรือ <strong>“เพิ่มลงหน้าจอหลัก”</strong></li>
+            <strong>🤖 Android (Chrome):</strong>
+            <ol style="margin:6px 0 0;padding-left:20px;font-size:0.94rem;line-height:1.7;">
+              <li>แตะจุด <strong>⋮</strong> มุมขวาบน</li>
+              <li>เลือก <strong>“ติดตั้งแอพ”</strong> หรือ <strong>“เพิ่มลงหน้าจอหลัก”</strong></li>
+            </ol>
+          </div>
+          <div class="card" style="margin:10px 0;">
+            <strong>💻 Mac (Safari / Chrome) &amp; 🖥️ Windows (Chrome / Edge):</strong>
+            <ol style="margin:6px 0 0;padding-left:20px;font-size:0.94rem;line-height:1.7;">
+              <li><strong>Safari บน Mac:</strong> เมนู <strong>File → Add to Dock…</strong></li>
+              <li><strong>Chrome / Edge:</strong> กดไอคอน <strong>ติดตั้งแอพ</strong> ด้านขวาของช่องที่อยู่เว็บ</li>
             </ol>
           </div>
         `);
