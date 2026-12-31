@@ -137,7 +137,10 @@ const soft = (at) => (dayText(at) === 'วันนี้' ? timeText(at) : dayT
 
 function faceOf(id, name, { esc, ...ctx }, size = 44, dot = false) {
   const p = personOf(id, ctx);
-  const inner = p?.photoNowUrl ? `<img src="${esc(p.photoNowUrl)}" alt="" />` : `<b aria-hidden="true">${esc([...clean(p?.nickname || name || '?')].slice(0, 2).join(''))}</b>`;
+  const pic = p?.photoNowUrl || p?.photoThenUrl || '';
+  const isCart = /\/public\/avatars\//.test(pic);
+  const fit = isCart ? 'object-fit:contain;object-position:center;' : 'object-fit:cover;object-position:center 18%;';
+  const inner = pic ? `<img src="${esc(pic)}" alt="" style="${fit}" />` : `<b aria-hidden="true">${esc([...clean(p?.nickname || name || '?')].slice(0, 2).join(''))}</b>`;
   return `<span class="lc-face" style="--s:${size}px">${inner}${dot ? '<i></i>' : ''}</span>`;
 }
 
@@ -184,6 +187,33 @@ function schedule(ms = pace()) {
   timer = document.hidden || !ready() ? null : setTimeout(tick, ms);
 }
 
+let seenOnline = null;
+function onlineInRoom(r, ctx = getCtx()) {
+  if (!ctx) return 0;
+  const list = people(ctx);
+  return r ? list.filter((p) => Number(p.roomId) === Number(r)).length : list.length;
+}
+function onlinePill(r, ctx = getCtx()) {
+  const n = onlineInRoom(r, ctx);
+  return n ? `<span class="lc-on-pill" aria-label="ออนไลน์ ${n} คน"><i class="lc-dot lc-pulse"></i>${n}</span>` : '';
+}
+function alertNewOnline() {
+  const ctx = getCtx();
+  if (!ctx || !pass) return;
+  const nowIds = new Set(info.on.map((x) => x.id));
+  if (seenOnline === null) {
+    seenOnline = new Set(nowIds);
+    return;
+  }
+  const fresh = [...nowIds].filter((id) => id !== pass.me && !seenOnline.has(id));
+  nowIds.forEach((id) => seenOnline.add(id));
+  if (!fresh.length || document.hidden || document.getElementById('modalRoot')?.innerHTML) return;
+  const p = personOf(fresh[0], ctx);
+  if (!p) return;
+  const rCode = Number(p.roomId) ? ctx.roomCode(p.roomId) : '';
+  drop(`<span class="lc-ico" style="background:#16A34A;color:#fff;border:2px solid #111;"><i class="lc-dot lc-pulse" style="background:#C6F135;"></i></span><span style="min-width:0;flex:1;"><strong>${ctx.esc(p.nickname)}${rCode ? ` (${ctx.esc(rCode)})` : ''} ออนไลน์แล้ว!</strong><span class="lc-cut">แตะเพื่อเข้าคุยสดกันเลย</span></span>`, Number(p.roomId) || 0, 5000);
+}
+
 async function tick() {
   if (busy) return void (rerun = true);
   if (!ready() || document.hidden) return;
@@ -206,6 +236,7 @@ async function tick() {
       paintRoom();
     }
     pop(before);
+    alertNewOnline();
     openFromLink();
     guideOnce();
   } catch (err) {
@@ -278,19 +309,44 @@ const HTML = {
     return `<section class="lc-card" aria-label="เพื่อนออนไลน์"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;"><button type="button" data-lc-who style="border:0;background:none;font:inherit;color:var(--ink);padding:8px 0;cursor:pointer;">${onlineLine(list.length)}</button>${canMood() ? `<button type="button" class="btn btn-outline btn-sm" data-lc-mood style="min-height:44px;">${pass.mood ? 'แก้สถานะ' : 'ตั้งสถานะ'}</button>` : ''}</div>${strip(list, ctx)}</section>`;
   },
   home(ctx) {
-    const top = `<h2>${icon('chat', 27)} แชทสดทั้งรุ่น${visited() ? '' : ' <span class="lc-title">ใหม่</span>'}</h2>`;
-    // ยังไม่ลงทะเบียนหรือรอกรรมการ: บอกให้รู้ว่ามีห้องคุยรออยู่ แต่ไม่โชว์ข้อความหรือชื่อใคร
-    if (!ctx.trusted) return `<section class="chat-tile lc-tile" id="sec-chat" aria-label="แชทสด">${top}<p class="say">เพื่อนทั้งรุ่นคุยกันสดๆ ที่นี่ เหมือนกลุ่มไลน์ ลงทะเบียนและรอกรรมการยืนยัน แล้วเข้าคุยได้เลยค่ะ</p></section>`;
+    const top = `<h2>${icon('chat', 26)} ห้องคุย ฉ.ส. 35${visited() ? '' : ' <span class="lc-title">ใหม่</span>'}</h2>`;
+    // ยังไม่ลงทะเบียนหรือรอกรรมการ: บอกให้รู้ชัดเจนว่ามีห้องคุยทั้งสดและฝากข้อความ
+    if (!ctx.trusted) {
+      return `<section class="chat-tile lc-tile lc-unified" id="sec-chat" aria-label="ห้องคุย ฉ.ส. 35">
+        <div class="lc-u-head">${top}<span class="lc-u-status off">คุยสด &amp; ฝากข้อความ</span></div>
+        <p class="say">เมาท์สดทั้งรุ่นหรือฝากข้อความทิ้งไว้ก็ได้เหมือนกลุ่ม LINE — ลงทะเบียนและรอกรรมการยืนยัน แล้วเข้าคุยได้เลยค่ะ</p>
+        <div class="lc-u-tips">
+          <span><i class="lc-mini-dot"></i> จุดเขียว = คุยสดได้</span>
+          <span>แตะรูปเพื่อน = แปะโพสต์อิท</span>
+          <span>โน้ตลับ = คุย 2 คน</span>
+        </div>
+      </section>`;
+    }
     if (!pass) return '';
+    const list = people(ctx);
+    const othersOnline = list.filter((p) => p.id !== ctx.me.id).length;
+    const statusPill = othersOnline > 0
+      ? `<span class="lc-u-status on"><span class="lc-dot"></span> ออนไลน์ ${list.length} คน • คุยสดได้เลย!</span>`
+      : `<span class="lc-u-status off">ตอนนี้เพื่อนยังไม่ออนไลน์ • ฝากข้อความทิ้งไว้ได้ (เก็บ 15 วัน)</span>`;
     const last = info.rooms[0]?.last;
-    return `<section class="chat-tile lc-tile" id="sec-chat" aria-label="แชทสด">${top}
-      ${visited() ? '' : '<p style="margin:0 0 10px;">คุยกับเพื่อนทุกห้องได้ทันที เหมือนกลุ่มไลน์</p>'}
+    return `<section class="chat-tile lc-tile lc-unified" id="sec-chat" aria-label="ห้องคุย ฉ.ส. 35">
+      <div class="lc-u-head">
+        ${top}
+        ${canMood() ? `<button type="button" class="btn btn-outline btn-sm" data-lc-mood style="min-height:38px;padding:4px 12px;">${pass.mood ? 'แก้สถานะ' : 'ตั้งสถานะ'}</button>` : ''}
+      </div>
+      <div class="lc-u-sub">${statusPill}</div>
+      ${list.length ? `<div class="lc-u-strip">${strip(list, ctx)}</div>` : ''}
       <button type="button" class="lc-peek say" data-lc-open="0" data-icons="off">${
         last
           ? `${faceOf(last.by, last.name, ctx, 42)}<span style="flex:1;min-width:0;"><strong class="lc-cut">${ctx.esc(last.name)}</strong><span class="lc-cut">${ctx.esc(sayOf(last))}</span></span><small style="align-self:flex-start;">${soft(last.at)}</small>`
-          : '<span>ห้องเพิ่งเปิด มาทักเพื่อนเป็นคนแรกกันค่ะ</span>'
+          : '<span>ยังไม่มีข้อความใหม่ — แตะปุ่มด้านล่างเพื่อทักเพื่อนเป็นคนแรกได้เลยค่ะ</span>'
       }</button>
-      <div class="lc-go">${homeRooms().map((r) => `<button type="button" class="btn ${r ? 'lc-glass' : 'btn-gold'}" data-lc-open="${r}">${r ? `ห้อง ${ctx.esc(roomName(r).replace(/^ห้อง\s*/, ''))}` : 'ห้องรวม'} ${badge(r)}</button>`).join('')}</div>
+      <div class="lc-go">${homeRooms().map((r) => `<button type="button" class="btn ${r ? 'btn-outline' : 'btn-primary'}" data-lc-open="${r}">${r ? `เข้าห้อง ${ctx.esc(roomName(r).replace(/^ห้อง\s*/, ''))}` : 'เข้าห้องรวม'} ${onlinePill(r, ctx)} ${badge(r)}</button>`).join('')}</div>
+      <div class="lc-u-tips" aria-label="วิธีใช้สั้นๆ">
+        <span><i class="lc-mini-dot"></i> จุดเขียว = คุยสดได้</span>
+        <span>แตะรูปเพื่อน = แปะโพสต์อิท</span>
+        <span>โน้ตลับ = คุย 2 คน</span>
+      </div>
     </section>`;
   },
   list(ctx) {
@@ -300,8 +356,8 @@ const HTML = {
     const row = (r) => {
       const last = info.rooms[r]?.last;
       const here = r ? list.filter((p) => Number(p.roomId) === r).length : list.length;
-      return `<button type="button" class="lc-row" data-lc-open="${r}" data-icons="off"><span class="lc-ico">${r ? ctx.esc(r === 13 ? 'ม.3' : `6/${r}`) : icon('people', 27)}</span>
-        <span style="flex:1;min-width:0;"><strong class="lc-cut" style="font-size:1.12rem;">${ctx.esc(roomName(r))}</strong><span class="lc-cut">${last ? `${ctx.esc(clean(last.name).split(' (')[0])}: ${ctx.esc(sayOf(last))}` : 'ยังไม่มีข้อความ เริ่มคุยได้เลย'}</span><small>${here ? `<span class="lc-dot" style="width:8px;height:8px;"></span> ออนไลน์ ${here} คน` : ''}</small></span>
+      return `<button type="button" class="lc-row${here ? ' has-online' : ''}" data-lc-open="${r}" data-icons="off"><span class="lc-ico${here ? ' is-live' : ''}">${r ? ctx.esc(r === 13 ? 'ม.3' : `6/${r}`) : icon('people', 27)}</span>
+        <span style="flex:1;min-width:0;"><strong class="lc-cut" style="font-size:1.12rem;">${ctx.esc(roomName(r))}</strong><span class="lc-cut">${last ? `${ctx.esc(clean(last.name).split(' (')[0])}: ${ctx.esc(sayOf(last))}` : 'ยังไม่มีข้อความ เริ่มคุยได้เลย'}</span><small>${here ? `<span class="lc-on-pill"><i class="lc-dot lc-pulse"></i> ออนไลน์ ${here} คน</span>` : '<span style="opacity:.7;">ยังไม่มีคนออนไลน์ • ฝากข้อความไว้ได้</span>'}</small></span>
         <span style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;">${last ? `<small>${soft(last.at)}</small>` : ''}${badge(r)}</span></button>`;
     };
     const mine = homeRooms();
@@ -347,7 +403,7 @@ const canMood = () => pass && !clean(pass.me).startsWith('staff-');
 const renderSlot = (kind, r = '') => `<div data-lc="${kind}" data-lc-room="${r}">${getCtx ? HTML[kind](getCtx(), { dataset: { lcRoom: r } }) : ''}</div>`;
 
 /** ช่องเหล่านี้วาดตัวเองใหม่เมื่อมีข้อมูลใหม่ ไม่ต้องวาดทั้งหน้า ว่างเปล่าสำหรับคนที่กรรมการยังไม่ยืนยัน */
-export const renderOnlineBar = () => renderSlot('online');
+export const renderOnlineBar = () => '';
 export const renderChatTile = () => renderSlot('home');
 export const renderChatList = () => renderSlot('list');
 export const renderRoomTile = (r) => renderSlot('room', r);
@@ -666,7 +722,7 @@ function paintHead() {
   set('lcSub', here.length ? `<span class="lc-dot" style="width:9px;height:9px;"></span> ออนไลน์ ${here.length} คน` : 'ยังไม่มีเพื่อนห้องนี้ออนไลน์');
   const tabs = pass ? [...new Set([...homeRooms(), room])] : [room];
   el('lcTabs').hidden = tabs.length < 2;
-  if (set('lcTabs', tabs.map((r) => `<button type="button" data-lc-tab="${r}" aria-pressed="${r === room}">${r ? ctx.esc(roomName(r)) : 'ห้องรวม'} ${r === room ? '' : badge(r)}</button>`).join('')))
+  if (set('lcTabs', tabs.map((r) => `<button type="button" data-lc-tab="${r}" aria-pressed="${r === room}">${r ? ctx.esc(roomName(r)) : 'ห้องรวม'} ${onlinePill(r, ctx)} ${r === room ? '' : badge(r)}</button>`).join('')))
     document.querySelectorAll('[data-lc-tab]').forEach((b) => (b.onclick = () => Number(b.dataset.lcTab) !== room && switchRoom(b.dataset.lcTab)));
   const x = el('lcNow').querySelector('.lc-strip')?.scrollLeft;
   el('lcNow').parentElement.hidden = !here.length;

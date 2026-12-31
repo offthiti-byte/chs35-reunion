@@ -2043,8 +2043,7 @@ function renderHome() {
       ${renderHello({ me, status: myStatus(), room: getRoomCode(state, me.roomId), esc, extra: renderBadgeRow(badgeContext()) })}
       ${installCardFront}
       ${myStatus() === 'guest' ? folded.first : ''}
-      <div data-slot="online">${renderOnlineBar()}</div>
-      <div data-slot="chat" class="half">${renderChatTile()}</div>
+      <div data-slot="chat">${renderChatTile()}</div>
       ${tiles.yearbook}
       ${tiles.photos}
       ${renderStories(newsContext())}
@@ -2842,8 +2841,8 @@ function renderYearbookCard(p, me) {
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:10px;border-top:1px solid var(--border);flex-wrap:wrap;">
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button type="button" class="btn btn-outline btn-sm" data-heart-profile="${p.id}">❤️ ${p.heartsCount || 0}</button>
-            <button type="button" class="btn btn-gold btn-sm" data-open-profile="${p.id}">📌 โพสต์อิท/โน้ตลับ</button>
-            <button type="button" class="btn btn-outline btn-sm" data-write-note="${p.id}">✍️ เฟรนด์ชิป (${(p.friendshipNotes || []).length})</button>
+            <button type="button" class="btn btn-gold btn-sm" data-open-profile="${p.id}">📌 โพสต์อิท / โน้ตลับ</button>
+            ${(p.friendshipNotes || []).length ? `<button type="button" class="btn btn-outline btn-sm" data-write-note="${p.id}">📖 เฟรนด์ชิปเดิม (${p.friendshipNotes.length})</button>` : ''}
           </div>
           <div style="display:flex;margin-left:auto;">
           ${canEdit ? `<button type="button" class="btn btn-ghost btn-sm" data-edit-profile="${p.id}">✏️ แก้ไข</button>` : ''}

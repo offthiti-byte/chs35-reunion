@@ -210,9 +210,12 @@ function stickerHtml(id) {
 }
 
 function avatarHtml(p, esc, online = false) {
+  const pic = p.photoNowUrl || p.photoThenUrl || '';
+  const isCart = /\/public\/avatars\//.test(pic);
+  const fit = isCart ? 'object-fit:contain;object-position:center;' : 'object-fit:cover;object-position:center 18%;';
   const ini = esc([...(p.nickname || '?')].slice(0, 2).join(''));
-  const img = p.photoNowUrl ? `<img src="${esc(p.photoNowUrl)}" alt="" />` : `<span>${ini}</span>`;
-  return `<div class="fn-ava" style="background:${p.photoNowUrl ? 'var(--cream-warm)' : p.avatarTone || '#4F46E5'};">${img}${online ? '<span class="fn-ava-dot" title="ออนไลน์อยู่"></span>' : ''}</div>`;
+  const img = pic ? `<img src="${esc(pic)}" alt="" style="${fit}" />` : `<span>${ini}</span>`;
+  return `<div class="fn-ava" style="border-radius:50%;background:${pic ? 'var(--cream-warm)' : p.avatarTone || '#4F46E5'};">${img}${online ? '<span class="fn-ava-dot" title="ออนไลน์อยู่"></span>' : ''}</div>`;
 }
 
 /** เปิดหน้าต่างโปรไฟล์เพื่อน (ดูได้ทั้งห้องเดียวกันและข้ามห้อง) */

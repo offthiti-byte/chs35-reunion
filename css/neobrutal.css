@@ -281,6 +281,8 @@ h1, h2, h3, .brand-title, .stat-num, .countdown-num, .member-card-name {
   box-shadow: 2px 2px 0 #111111;
   font-family: var(--nb-chat);
 }
+.chat-tile .say strong, .chat-tile .say span, .chat-tile .say small { color: #111111 !important; }
+.lc-go .btn { white-space: nowrap !important; font-size: 0.94rem !important; padding: 6px 10px !important; gap: 6px !important; }
 .chat-tile .lc-strip button, .chat-tile small { color: #111111 !important; }
 
 /* Invite / Countdown card */
@@ -461,10 +463,12 @@ h1, h2, h3, .brand-title, .stat-num, .countdown-num, .member-card-name {
   border-bottom: 2px solid #111111 !important;
 }
 .lc-face > img, .lc-face > b {
+  border-radius: 50% !important;
   border: 2px solid #111111 !important;
   box-shadow: 2px 2px 0 #111111;
 }
-.lc-face > i { border-color: #111111 !important; }
+.lc-face > i { border-color: #111111 !important; right: -1px !important; bottom: -1px !important; }
+.fn-ava { border: 2px solid #111111 !important; box-shadow: 2px 2px 0 #111111 !important; }
 .lc-b {
   font-family: var(--nb-chat) !important;
   font-weight: 600 !important;
@@ -703,6 +707,76 @@ html[data-theme="midnight"] .bottom-nav button.active { color: #111111 !importan
   gap: 8px;
 }
 .nb-hero-cta .btn { min-height: 46px; font-size: 0.96rem; padding: 6px 10px; }
+
+/* กล่องรวมห้องคุยเดียวจบ (Unified Chat Hub) */
+.lc-unified { padding: 16px !important; }
+.lc-u-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.lc-u-head h2 { margin: 0; display: flex; align-items: center; gap: 8px; }
+.lc-u-sub { margin: 8px 0 10px; }
+.lc-u-status {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 5px 12px; border-radius: 999px;
+  border: 2px solid #111111; font-size: 0.86rem; font-weight: 700;
+  box-shadow: 2px 2px 0 #111111; line-height: 1.35;
+}
+.lc-u-status.on { background: #FFFFFF; color: #111111; }
+.lc-u-status.off { background: #FFD670; color: #111111; }
+.lc-u-strip {
+  background: rgba(255, 255, 255, 0.72);
+  border: 2px solid #111111; border-radius: 16px;
+  padding: 10px 8px 6px; margin-bottom: 10px;
+}
+.lc-u-tips {
+  display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px;
+  padding-top: 10px; border-top: 2px dashed rgba(17, 17, 17, 0.28);
+}
+.lc-u-tips span {
+  display: inline-flex; align-items: center; gap: 5px;
+  background: rgba(255, 255, 255, 0.88); color: #111111;
+  border: 1.5px solid #111111; border-radius: 999px;
+  padding: 3px 10px; font-size: 0.78rem; font-weight: 700;
+}
+.lc-mini-dot {
+  display: inline-block; width: 9px; height: 9px;
+  border-radius: 50%; background: #16A34A; border: 1.5px solid #111111;
+}
+
+/* ป้ายสีเขียวกะพริบเบาๆ แสดงจำนวนเพื่อนออนไลน์ทั้งห้องรวมและทุกห้องแยก */
+.lc-on-pill {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 2px 8px; border-radius: 999px;
+  background: #DCFCE7; color: #14532D !important;
+  border: 1.5px solid #111111; font-family: 'Space Grotesk', 'Mitr', sans-serif;
+  font-size: 0.78rem; font-weight: 800; line-height: 1.25;
+  box-shadow: 1.5px 1.5px 0 #111111;
+}
+.lc-pulse {
+  width: 8px !important; height: 8px !important;
+  background: #16A34A !important;
+  box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.7) !important;
+  animation: lcOnlinePulse 1.8s ease-out infinite;
+}
+@keyframes lcOnlinePulse {
+  0% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.7); }
+  70% { box-shadow: 0 0 0 6px rgba(22, 163, 74, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0); }
+}
+.lc-row.has-online {
+  background: #F0FDF4 !important;
+  border-radius: 14px !important;
+  padding: 10px 10px !important;
+  margin-bottom: 6px;
+  border: 2px solid #16A34A !important;
+}
+.lc-ico.is-live {
+  background: #C6F135 !important;
+  color: #111111 !important;
+  border: 2px solid #111111 !important;
+  box-shadow: 0 0 0 3px #16A34A !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lc-pulse { animation: none !important; }
+}
 
 /* Sticker clickable highlight */
 [data-open-profile] { cursor: pointer; }
