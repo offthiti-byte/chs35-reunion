@@ -71,6 +71,7 @@ import { renderMusicCard, bindMusicCard } from './music-admin.js';
 import { initMusic, holdMusic } from './music.js';
 import { openWall, wishSeason } from './newyear.js';
 import { icon, titleIcon } from './icons.js';
+import { initEmojiIcons } from './emoji-icons.js';
 import { fold, more, bindFolds, keepOpen } from './home-parts.js';
 import { enterPage, moveNavGlow, setDigits, initMotion } from './motion.js';
 import { avatarOf, avatarPicker, bindAvatarPicker, realPhoto } from './avatars.js';
@@ -2500,13 +2501,13 @@ function renderYearbook() {
     <section class="view-section">
       <div class="section-head" style="margin-top:4px;">
         <div>
-          <h2 class="section-title">${titleIcon('book')}<span>หนังสือรุ่นออนไลน์ &amp; ห้องเรียนทั้ง 12 ห้อง + เพื่อนเก่า ม.ต้น</span></h2>
-          <p class="section-sub">แต่ละห้องดูแลโดย <strong>ตัวแทนห้อง</strong> และล็อกความเป็นส่วนตัวระหว่างห้อง (หากต้องการเข้าห้องอื่นต้องขออนุญาตแอดมิน • คุยข้ามห้องได้ในแชทรวม)</p>
+          <h2 class="section-title">${titleIcon('book')}<span>หนังสือรุ่นของเรา</span></h2>
+          <p class="section-sub">เห็นเฉพาะเพื่อนในห้องตัวเอง อยากดูห้องอื่นขออนุญาตกรรมการได้</p>
         </div>
         <div class="btn-row">
-          <button class="btn btn-outline btn-sm" id="ybOnboardForgotBtn">🤔 ลงทะเบียน / จำห้องไม่ได้</button>
+          <button class="btn btn-outline btn-sm" id="ybOnboardForgotBtn">จำห้องไม่ได้</button>
           <button class="btn btn-primary btn-sm" id="addFriendCardBtn">
-            ${activeRoom && hasRoomAccess ? `➕ เพิ่มสมาชิกเข้าห้อง ${activeRoom.code}` : `➕ เพิ่มสมาชิกเข้าห้อง ${getRoomCode(state, me.roomId)}`}
+            ${activeRoom && hasRoomAccess ? `➕ เพิ่มเพื่อน ${activeRoom.code}` : `➕ เพิ่มเพื่อน ${getRoomCode(state, me.roomId)}`}
           </button>
         </div>
       </div>
@@ -2582,7 +2583,7 @@ function renderYearbook() {
       <!-- Search -->
       <div class="card" style="padding:12px 14px;margin-top:8px;">
         <input type="search" id="yearbookSearchInput" class="input" value="${esc(yearbookSearch)}"
-          placeholder="🔍 ค้นหาชื่อเล่น, ชื่อ-สกุลเดิม, นามสกุลใหม่, ฉายา, จังหวัด หรืออาชีพ..." />
+          placeholder="ค้นหาชื่อเล่น ฉายา จังหวัด อาชีพ" />
       </div>
 
       <!-- Dedicated Room Hub -->
@@ -2599,16 +2600,11 @@ function renderYearbook() {
                 <span class="badge-gold">🏠 ห้อง ${activeRoom.code} • สมาชิก ${activeRoomCount} คน</span>
                 <h3 style="font-size:1.32rem;margin-bottom:4px;">${esc(activeRoom.motto)}</h3>
                 <p style="color:#DCE7FF;font-size:0.9rem;margin:0;">
-                  🤝 ตัวแทนห้องผู้ดูแล &amp; ส่ง LINE รวมห้อง: <strong>${roomReps.length ? roomReps.map((r) => esc(r.nickname)).join(', ') : 'รอประธานรุ่นแต่งตั้ง'}</strong>
+                  ตัวแทนห้อง <strong>${roomReps.length ? roomReps.map((r) => esc(r.nickname)).join(', ') : 'รอประธานรุ่นแต่งตั้ง'}</strong>
                 </p>
               </div>
             </div>
             <div class="btn-row">
-              ${
-                canEditActiveRoom
-                  ? `<button type="button" class="btn btn-primary btn-sm" id="hubAddMemberToRoomBtn">➕ เพิ่มสมาชิกเข้า ${activeRoom.code}</button>`
-                  : ''
-              }
               ${
                 activeRoom.lineGroupUrl
                   ? `<a href="${esc(activeRoom.lineGroupUrl)}" target="_blank" rel="noopener" class="btn btn-line btn-sm">💬 เข้ากลุ่ม LINE ${activeRoom.code}</a>
@@ -2618,22 +2614,27 @@ function renderYearbook() {
             </div>
           </div>
 
-          <div class="btn-row" style="margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,0.2);">
+          ${more('room-tools', 'เครื่องมือของห้อง', `<div class="btn-row tools">
+              ${
+                canEditActiveRoom
+                  ? `<button type="button" class="btn btn-primary btn-sm" id="hubAddMemberToRoomBtn">➕ เพิ่มเพื่อน</button>`
+                  : ''
+              }
             ${
               canEditActiveRoom
-                ? `<button type="button" class="btn btn-gold btn-sm" id="editRoomLineBtn">✏️ ตัวแทนห้องแก้ลิงก์กลุ่ม LINE ${activeRoom.code}</button>
-                   <button type="button" class="btn btn-outline btn-sm" id="copyRoomSummaryBtn" style="background:#FFF;">📋 ตัวแทนห้องส่งสรุป LINE รวมห้อง</button>`
+                ? `<button type="button" class="btn btn-gold btn-sm" id="editRoomLineBtn">✏️ แก้ลิงก์กลุ่ม LINE</button>
+                   <button type="button" class="btn btn-outline btn-sm" id="copyRoomSummaryBtn" style="background:#FFF;">📋 สรุปส่ง LINE</button>`
                 : `<span style="font-size:0.84rem;color:#DCE7FF;">🔒 การตั้งค่ากลุ่ม LINE และส่งสรุปรวมห้องสงวนสิทธิ์เฉพาะตัวแทนห้อง ${activeRoom.code}</span>`
             }
-            <button type="button" class="btn btn-outline btn-sm" id="copyRoomInviteBtn" style="background:#FFF;">🔗 คัดลอกลิงก์ชวนเพื่อน ${activeRoom.code}</button>
-            <button type="button" class="btn btn-outline btn-sm" id="jumpRoomStoriesBtn" style="background:#FFF;">📖 อ่านเรื่องเล่าห้อง ${activeRoom.code}</button>
-          </div>
+            <button type="button" class="btn btn-outline btn-sm" id="copyRoomInviteBtn" style="background:#FFF;">🔗 ลิงก์ชวนเพื่อน</button>
+            <button type="button" class="btn btn-outline btn-sm" id="jumpRoomStoriesBtn" style="background:#FFF;">📖 เรื่องเล่าของห้อง</button>
+          </div>`)}
         </div>
 
         <!-- Classroom Photo Gallery Strip (Click any classmate photo to zoom!) -->
         <div class="card" style="padding:14px 16px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-            <h3 style="font-size:1.06rem;">🖼️ รวมภาพเพื่อนสมาชิกห้อง ${activeRoom.code} (แตะที่รูปเพื่อดูภาพใหญ่ &amp; ประวัติ)</h3>
+            <h3 style="font-size:1.06rem;">🖼️ เพื่อนห้อง ${activeRoom.code}</h3>
             <span class="badge-soft badge-navy">${visibleProfiles.length} คน</span>
           </div>
           <div class="story-rings-strip" style="margin-bottom:0;padding-bottom:4px;">
@@ -2659,8 +2660,8 @@ function renderYearbook() {
         <div class="card card-warm">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
             <div>
-              <h3 style="font-size:1.12rem;">💬 แชทรวมประจำห้อง ${activeRoom.code} (คุยกัน แนะนำตัว &amp; นัดพบเฉพาะห้อง)</h3>
-              <p style="font-size:0.86rem;color:var(--ink-muted);margin:0;">เพื่อนในห้อง ${activeRoom.code} เข้ามาแชทคุยกัน แนะนำตัว หรือชวนกันเข้ากลุ่ม LINE ห้องได้เลย</p>
+              <h3 style="font-size:1.12rem;">💬 แชทห้อง ${activeRoom.code}</h3>
+              <p style="font-size:0.86rem;color:var(--ink-muted);margin:0;">เห็นเฉพาะเพื่อนในห้องนี้</p>
             </div>
             <span class="badge-soft badge-green">${roomMsgs.length} ข้อความ</span>
           </div>
@@ -2768,8 +2769,7 @@ function renderYearbookCard(p, me) {
                 p.photoNowUrl
                   ? `<img src="${p.photoNowUrl}" alt="รูปปัจจุบัน ${esc(p.nickname)}" />`
                   : `<div class="yb-avatar-circle" style="background:${p.avatarTone || '#123370'};">${esc(initials)}</div>
-                     <strong style="color:var(--navy);font-family:var(--font-display);font-size:1.1rem;">${esc(p.nickname)} (${roomCode})</strong>
-                     <span style="font-size:0.78rem;color:var(--ink-muted);">รูปปัจจุบัน • แตะเพื่อพลิกดูวันวาน 2535</span>`
+                     <strong style="color:var(--navy);font-family:var(--font-display);font-size:1.1rem;">${esc(p.nickname)} (${roomCode})</strong>`
               }
               <span class="yb-photo-tag">🔄 แตะพลิกดูปี 2535</span>
             </div>
@@ -2799,7 +2799,7 @@ function renderYearbookCard(p, me) {
 
         <div class="yb-meta-list">
           <div>📍 <strong>อยู่ที่:</strong> ${esc(p.province || '-')}</div>
-          <div>💼 <strong>ปัจจุบัน / ฝากร้าน:</strong> ${esc(p.occupation || '-')}</div>
+          <div>💼 <strong>ปัจจุบัน:</strong> ${esc(p.occupation || '-')}</div>
         </div>
         ${hasShop(state, p.id) ? '<button type="button" class="btn btn-gold btn-sm" data-go-shops>🛍️ ดูร้านของเพื่อนคนนี้</button>' : ''}
 
@@ -2823,8 +2823,10 @@ function renderYearbookCard(p, me) {
             <button type="button" class="btn btn-outline btn-sm" data-heart-profile="${p.id}">❤️ ${p.heartsCount || 0}</button>
             <button type="button" class="btn btn-outline btn-sm" data-write-note="${p.id}">✍️ เฟรนด์ชิป (${(p.friendshipNotes || []).length})</button>
           </div>
-          ${canEdit ? `<button type="button" class="btn btn-outline btn-sm" data-edit-profile="${p.id}">✏️ แก้ไข</button>` : ''}
-          ${isPresident(getActiveProfile(state)) && canRemove(p) ? `<button type="button" class="btn btn-outline btn-sm" data-remove-profile="${p.id}" style="color:#B3261E;">🗑️ ลบ</button>` : ''}
+          <div style="display:flex;margin-left:auto;">
+          ${canEdit ? `<button type="button" class="btn btn-ghost btn-sm" data-edit-profile="${p.id}">✏️ แก้ไข</button>` : ''}
+          ${isPresident(getActiveProfile(state)) && canRemove(p) ? `<button type="button" class="btn btn-ghost btn-sm" data-remove-profile="${p.id}" aria-label="ลบ ${esc(p.nickname)}" style="color:#B3261E;">🗑️ ลบ</button>` : ''}
+          </div>
         </div>
       </div>
     </article>
@@ -3280,8 +3282,8 @@ function renderStoriesAndChat() {
     <section class="view-section">
       <div class="section-head" style="margin-top:4px;">
         <div>
-          <h2 class="section-title">${titleIcon('chat')}<span>เรื่องเล่าสู่กันฟัง &amp; แชทรวมทั้งรุ่น ฉ.ส. 35</span></h2>
-          <p class="section-sub">โพสต์เรื่องเล่าความหลังแยกห้องได้ เก็บไว้ไม่หายตามแชทไหล และคุยรวมข้ามทั้ง 12 ห้อง</p>
+          <h2 class="section-title">${titleIcon('chat')}<span>คุยกันทั้งรุ่น</span></h2>
+          <p class="section-sub">เล่าเรื่องเก่า อวดภาพ และแชทข้ามห้องได้ที่นี่</p>
         </div>
       </div>
 
@@ -3306,7 +3308,7 @@ function renderStoriesAndChat() {
               .map((r) => `<button class="room-pill ${storyRoomFilter === String(r.id) ? 'active' : ''}" data-story-room="${r.id}">${r.code}</button>`)
               .join('')}
           </div>
-          <button class="btn btn-primary btn-sm" id="newStoryBtn">✍️ โพสต์เรื่องเล่าสู่กันฟัง</button>
+          <button class="btn btn-primary btn-sm" id="newStoryBtn">✍️ เล่าเรื่องใหม่</button>
         </div>
         ${canJoinActivities() ? `<div class="card" style="padding:14px;"><strong>เล่าเรื่องอะไรดี? แตะหัวข้อเริ่มได้เลย</strong><div style="margin-top:8px;">${renderStoryPrompts()}</div></div>` : ''}
 
@@ -3359,7 +3361,7 @@ function renderStoriesAndChat() {
         <div class="card">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
             <div>
-              <h3 style="font-size:1.15rem;">💬 แชทรวมทั้งรุ่น ฉ.ส. 35 (คุยข้ามทั้ง 12 ห้อง)</h3>
+              <h3 style="font-size:1.15rem;">💬 แชทรวมทั้งรุ่น</h3>
               <p style="font-size:0.86rem;color:var(--ink-muted);margin:0;">โพสต์ขึ้นทันทีเพื่อให้บรรยากาศคึกคัก โดยมีประธานรุ่นและตัวแทนห้องช่วยดูแลความเรียบร้อย</p>
             </div>
           </div>
@@ -3690,8 +3692,8 @@ function renderPolls() {
       ${renderPollsSubTabs()}
       <div class="section-head" style="margin-top:4px;">
         <div>
-          <h2 class="section-title">${titleIcon('vote')}<span>โหวตพร้อมภาพ-วิดีโอ &amp; กำหนดวัน-เวลาปิดโหวต</span></h2>
-          <p class="section-sub">เพื่อนที่กรรมการยืนยันแล้วตั้งหัวข้อเองได้ทุกคน ทุกตัวเลือกใส่ภาพประกอบ คำบรรยาย “ดีอย่างไร” และลิงก์วิดีโอรีวิวได้ เพื่อให้เพื่อนเห็นภาพจริงก่อนตัดสินใจโหวต</p>
+          <h2 class="section-title">${titleIcon('vote')}<span>โหวตเรื่องงาน</span></h2>
+          <p class="section-sub">แตะตัวเลือกที่ชอบได้เลย เพื่อนที่ยืนยันแล้วตั้งหัวข้อเองได้</p>
         </div>
         <button class="btn btn-primary" id="newPollBtn">➕ ตั้งหัวข้อโหวต</button>
       </div>
@@ -3712,28 +3714,21 @@ function renderPolls() {
                 </div>
                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                   <span style="font-size:0.84rem;color:var(--ink-muted);">รวม ${totalVotes} เสียง</span>
-                  ${
-                    canEditPost(editorApp(), poll)
-                      ? `<button class="btn btn-primary btn-sm" data-edit-poll="${poll.id}" style="min-height:34px;padding:4px 10px;">✏️ แก้ไข</button>
-                         <button class="btn btn-outline btn-sm" data-edit-poll-time="${poll.id}" style="min-height:34px;padding:4px 10px;">⏰ ตั้งเวลาเปิด/ปิด</button>
-                         <button class="btn btn-outline btn-sm" data-toggle-poll="${poll.id}" style="min-height:34px;padding:4px 10px;">${poll.manualClosed ? 'เปิดโหวต' : 'ปิดทันที'}</button>
-                         <button class="btn btn-outline btn-sm" data-del-poll="${poll.id}" style="min-height:34px;padding:4px 10px;">🗑️ ลบ</button>`
-                      : ''
-                  }
                 </div>
               </div>
 
               <h3 style="font-size:1.22rem;margin-bottom:6px;overflow-wrap:anywhere;">${esc(poll.question)}</h3>
               ${poll.authorName ? `<p style="font-size:0.86rem;color:var(--ink-muted);margin-bottom:6px;">🙋‍♀️ ตั้งโดย ${esc(poll.authorName)}</p>` : ''}
               ${poll.detail ? `<p style="white-space:pre-line;overflow-wrap:anywhere;margin-bottom:8px;">${esc(poll.detail)}</p>` : ''}
-              <p style="font-size:0.84rem;color:var(--ink-muted);margin-bottom:14px;">
-                📅 ช่วงเปิดโหวต: <strong>${formatThaiDateTime(poll.opensAt)}</strong> ถึง <strong>${formatThaiDateTime(poll.closesAt)}</strong>
-              </p>
+              ${canEditPost(editorApp(), poll) ? more(`poll-${poll.id}`, 'จัดการหัวข้อนี้', `<div class="btn-row tools"><button class="btn btn-outline btn-sm" data-edit-poll="${poll.id}">✏️ แก้ไข</button>
+                         <button class="btn btn-outline btn-sm" data-edit-poll-time="${poll.id}">⏰ ตั้งเวลาเปิด/ปิด</button>
+                         <button class="btn btn-outline btn-sm" data-toggle-poll="${poll.id}">${poll.manualClosed ? 'เปิดโหวต' : 'ปิดทันที'}</button>
+                         <button class="btn btn-outline btn-sm" data-del-poll="${poll.id}">🗑️ ลบ</button></div>`) : ''}
 
               ${
                 sched.status === 'closed' && winner
                   ? `<div class="card card-warm" style="padding:12px 14px;border-color:var(--green);margin-bottom:14px;">
-                       <strong style="color:var(--green);">🏆 สรุปผลโหวตอันดับ 1 (ปิดโหวตแล้ว): ${esc(winner.label)}</strong>
+                       <strong style="color:var(--green);">🏆 อันดับ 1: ${esc(winner.label)}</strong>
                        <span style="margin-left:8px;color:var(--navy);">(${winner.votes.length} จาก ${totalVotes} เสียง)</span>
                      </div>`
                   : ''
@@ -3746,13 +3741,13 @@ function renderPolls() {
                     const pct = totalVotes > 0 ? Math.round((opt.votes.length / totalVotes) * 100) : 0;
                     return `
                       <div class="poll-option ${voted ? 'selected' : ''}" data-vote-poll="${poll.id}" data-vote-opt="${opt.id}" role="button" tabindex="0">
-                        <div style="display:grid;grid-template-columns:${hasPic(opt) ? '110px minmax(0,1fr)' : 'minmax(0,1fr)'};gap:14px;align-items:start;">
-                          ${hasPic(opt) ? `<div style="width:110px;height:86px;">${picTag(opt, opt.label, 'width:110px;height:86px;object-fit:cover;border-radius:10px;border:1.5px solid var(--border);', esc)}</div>` : ''}
+                        <div style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px;">
+                          ${hasPic(opt) ? `<div style="height:150px;border-radius:14px;overflow:hidden;">${picTag(opt, opt.label, 'display:block;width:100%;height:150px;object-fit:cover;', esc)}</div>` : ''}
                           <div>
                             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
                               <div>
-                                <strong style="color:var(--navy);font-size:1.04rem;">${voted ? '✅ ' : '⚪ '}${esc(opt.label)}</strong>
-                                ${opt.proposedBy ? `<span style="font-size:0.78rem;color:var(--ink-muted);margin-left:6px;">(เสนอโดย ${esc(opt.proposedBy)})</span>` : ''}
+                                <strong style="color:var(--navy);font-size:1.04rem;"><span class="tick${voted ? ' on' : ''}" aria-label="${voted ? 'เลือกแล้ว' : 'ยังไม่เลือก'}">${voted ? '✓' : ''}</span>${esc(opt.label)}</strong>
+                                ${opt.proposedBy ? `<span style="display:block;font-size:0.82rem;color:var(--ink-muted);">เสนอโดย ${esc(opt.proposedBy)}</span>` : ''}
                               </div>
                               <div style="text-align:right;white-space:nowrap;">
                                 <strong style="font-family:var(--font-display);color:var(--coral);font-size:1.08rem;">${pct}%</strong>
@@ -3762,7 +3757,7 @@ function renderPolls() {
                             ${opt.detail ? `<p style="font-size:0.9rem;color:var(--ink);margin:6px 0 6px;">${esc(opt.detail)}</p>` : ''}
                             ${
                               opt.videoUrl
-                                ? `<a href="${esc(opt.videoUrl)}" target="_blank" rel="noopener" class="btn btn-outline btn-sm" data-stop-prop="1" style="min-height:34px;padding:4px 12px;margin-top:2px;">🎬 ดูวิดีโอ / รีวิวสถานที่นี้</a>`
+                                ? `<a href="${esc(opt.videoUrl)}" target="_blank" rel="noopener" class="btn btn-outline btn-sm" data-stop-prop="1" style="min-height:34px;padding:4px 12px;margin-top:2px;">🎬 ดูรีวิว</a>`
                                 : ''
                             }
                             <div class="poll-bar-bg"><div class="poll-bar-fill" style="width:${pct}%;"></div></div>
@@ -3777,7 +3772,7 @@ function renderPolls() {
               ${
                 sched.canVote && poll.allowSuggestions !== false
                   ? `<div style="margin-top:12px;">
-                       <button type="button" class="btn btn-outline btn-sm" data-suggest-opt="${poll.id}">💡 เสนอตัวเลือกเพิ่ม (แนบรูป / วิดีโอ / คำบรรยายว่าดีอย่างไร)</button>
+                       <button type="button" class="btn btn-outline btn-sm" data-suggest-opt="${poll.id}">💡 เสนอตัวเลือกเพิ่ม</button>
                      </div>`
                   : ''
               }
@@ -4268,7 +4263,7 @@ function renderRsvpBody() {
 
   return `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
-      <h2 class="section-title">${titleIcon('ticket')}<span>ลงทะเบียน &amp; แจ้งโอนล่วงหน้า</span></h2>
+      <h2 class="section-title">${titleIcon('ticket')}<span>ลงทะเบียนไปงาน</span></h2>
       <select id="eventYearSelect" class="input" style="max-width:250px;">
         ${state.events
           .map((ev) => `<option value="${ev.id}" ${ev.id === event.id ? 'selected' : ''}>งานเลี้ยงรุ่นปี ${ev.buddhistYear} ${ev.isActive ? '(รอบปัจจุบัน)' : ''}</option>`)
@@ -5194,7 +5189,7 @@ function renderAdmin() {
             <p style="color:#DCE7FF;font-size:0.9rem;margin:0;">
               ${
                 presidentMode
-                  ? 'จัดการครบทั้ง 12 ห้อง: อัปโหลดโลโก้รุ่น, ประกาศแถบด้านบนทุกหน้า, แต่งตั้งตัวแทนห้องร่วมดูแล, ตรวจสลิป, ตั้งเวลาโหวต และเชื่อมต่อ Cloud ไม่กินพื้นที่เครื่อง'
+                  ? 'ยืนยันเพื่อน ตรวจสลิป และดูแลประกาศของรุ่นได้ที่นี่'
                   : isRoomRep()
                     ? `ดูแลสมาชิกห้อง ${getRoomCode(state, myRoom)}: ยืนยันตัวตน เพิ่มและแก้ข้อมูลเพื่อน และตั้งลิงก์ LINE ห้อง`
                     : `ดูแลเพื่อนห้อง ${getRoomCode(state, me.roomId)} ร่วมกัน: อนุมัติสมาชิก, เพิ่มลิงก์ LINE, ลงทะเบียนแทนเพื่อน และตรวจสลิปห้องตน`
@@ -5217,7 +5212,7 @@ function renderAdmin() {
           presidentMode
             ? `
           <div class="card" style="margin:0;border-color:var(--coral);">
-            <h3 style="margin-bottom:10px;">🔑 คำขออนุญาตเข้าเยี่ยมห้องอื่น (${pendingRoomRequests.length})</h3>
+            <h3 style="margin-bottom:10px;">🔑 คำขอเข้าห้องอื่น (${pendingRoomRequests.length})</h3>
             ${
               pendingRoomRequests.length
                 ? pendingRoomRequests
@@ -5243,7 +5238,7 @@ function renderAdmin() {
             : ''
         }
         <div class="card" style="margin:0;">
-          <h3 style="margin-bottom:10px;">🛡️ เพื่อนใหม่รอยืนยันสิทธิ์ PDPA (${unverifiedList.length})</h3>
+          <h3 style="margin-bottom:10px;">🛡️ เพื่อนใหม่รอยืนยัน (${unverifiedList.length})</h3>
           ${
             unverifiedList.length
               ? unverifiedList
@@ -5259,7 +5254,7 @@ function renderAdmin() {
           }
         </div>
         <div class="card" style="margin:0;${isRoomRep() ? 'display:none;' : ''}">
-          <h3 style="margin-bottom:10px;">💳 สลิปโอนเงินรอตรวจสอบ (${pendingSlips.length})</h3>
+          <h3 style="margin-bottom:10px;">💳 สลิปรอตรวจ (${pendingSlips.length})</h3>
           ${
             pendingSlips.length
               ? pendingSlips
@@ -5290,19 +5285,19 @@ function renderAdmin() {
         presidentMode
           ? `
         <div class="card card-warm">
-          <h3 style="margin-bottom:12px;">👑 เครื่องมือเฉพาะประธานรุ่น (Super Admin)</h3>
-          <div class="btn-row" style="margin-bottom:14px;">
-            <button class="btn btn-primary btn-sm" id="presLogoBtn">🖼️ อัปโหลดโลโก้ประจำรุ่น ฉ.ส. 35</button>
-            <button class="btn btn-navy btn-sm" id="presBroadcastBtn">📣 แก้แถบประกาศด่วน (เห็นทุกกลุ่ม)</button>
-            <button class="btn btn-outline btn-sm" id="presPrDelegateBtn">📢 มอบหมายเพื่อนช่วยประชาสัมพันธ์กิจกรรมโรงเรียน</button>
-            <button class="btn btn-navy btn-sm" id="presCreateMeetBtn">📹 นัดประชุม Google Meet 12 ห้อง</button>
-            <button class="btn btn-outline btn-sm" id="presAnnouncementBtn">📌 เพิ่มข่าวประชาสัมพันธ์</button>
-            <button class="btn btn-navy btn-sm" id="presEditPollsBtn">✏️ แก้ไข / ลบหัวข้อโหวต</button>
-            <button class="btn btn-navy btn-sm" id="presEditAnnsBtn">✏️ แก้ไข / ลบประกาศ</button>
-            <button class="btn btn-outline btn-sm" id="presEventSettingsBtn">⚙️ แก้ไขงานปี ${event.buddhistYear} (ธีม/วัน/กำหนดโอน)</button>
-            <button class="btn btn-navy btn-sm" id="presCreateEventBtn">➕ สร้างงานเลี้ยงรุ่นครั้งใหม่</button>
-            <button class="btn btn-outline btn-sm" id="presEmailBtn">📧 ส่งอีเมล &amp; ปฏิทินเตือนนัด</button>
-            <button class="btn btn-outline btn-sm" id="presCloudBtn">☁️ เชื่อม Cloud ฟรี ${cloudCfg.supabaseUrl ? '🟢' : ''}</button>
+          <h3 style="margin-bottom:12px;">👑 เครื่องมือประธานรุ่น</h3>
+          <div class="btn-row tools" style="margin-bottom:14px;">
+            <button class="btn btn-outline btn-sm" id="presLogoBtn">🖼️ โลโก้รุ่น</button>
+            <button class="btn btn-outline btn-sm" id="presBroadcastBtn">📣 แถบประกาศด่วน</button>
+            <button class="btn btn-outline btn-sm" id="presPrDelegateBtn">📢 ผู้ช่วยประชาสัมพันธ์</button>
+            <button class="btn btn-outline btn-sm" id="presCreateMeetBtn">📹 นัด Google Meet</button>
+            <button class="btn btn-outline btn-sm" id="presAnnouncementBtn">📌 เพิ่มประกาศ</button>
+            <button class="btn btn-outline btn-sm" id="presEditPollsBtn">✏️ แก้หัวข้อโหวต</button>
+            <button class="btn btn-outline btn-sm" id="presEditAnnsBtn">✏️ แก้ประกาศ</button>
+            <button class="btn btn-outline btn-sm" id="presEventSettingsBtn">⚙️ แก้ไขงานปี ${event.buddhistYear}</button>
+            <button class="btn btn-outline btn-sm" id="presCreateEventBtn">➕ สร้างงานครั้งใหม่</button>
+            <button class="btn btn-outline btn-sm" id="presEmailBtn">📧 อีเมลเตือนนัด</button>
+            <button class="btn btn-outline btn-sm" id="presCloudBtn">☁️ เชื่อม Cloud ${cloudCfg.supabaseUrl ? '🟢' : ''}</button>
           </div>
           <!-- Future-Ready Merch Module Notice (OFF by default per President's instruction) -->
           <div class="toggle-row" style="background:#FFFFFF;margin-bottom:10px;">
@@ -5339,7 +5334,7 @@ function renderAdmin() {
       <!-- 12-Room Summary & Co-Reps Table -->
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
-          <h3>🏫 สรุป 12 ห้อง &amp; จัดการตัวแทนห้องร่วมดูแล</h3>
+          <h3>🏫 สรุปแต่ละห้อง</h3>
           ${
             presidentMode
               ? `<select id="adminRoomFilterSel" class="input" style="max-width:200px;min-height:40px;">
@@ -6687,9 +6682,11 @@ function render() {
     bindAdminEvents();
   }
   watchBadges(badgeContext);
+  bindFolds();
 }
 
 function initApp() {
+  initEmojiIcons();
   applyFontScale();
   applyTheme();
   syncHeaderLogo();
