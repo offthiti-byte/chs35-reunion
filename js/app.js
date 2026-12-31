@@ -1990,6 +1990,35 @@ function renderHome() {
 `
   };
 
+  const daysLeft = (() => {
+    const ms = new Date(event.eventDateIso || '2027-03-13T17:30:00+07:00').getTime() - Date.now();
+    return Math.max(0, Math.ceil(ms / 86400000));
+  })();
+  const heroSpotlight = `
+    <section class="nb-hero" id="heroSpotlight" aria-label="ฉ.ส. 35 Reunion Hub">
+      <span class="nb-hero-tag">CLASS OF 1992</span>
+      <span class="nb-hero-tag right">✦ ฉ.ส. 35</span>
+      <div class="nb-hero-top">
+        <img src="${getLogoSrc()}" alt="ตราโรงเรียนเฉลิมขวัญสตรี" class="nb-hero-logo" />
+        <div style="min-width:0;flex:1;">
+          <h1 class="nb-hero-title">ฉ.ส. 35 Reunion Hub</h1>
+          <p class="nb-hero-sub">เฉลิมขวัญสตรี รุ่นปี 2535 • คุยสด ฝากโพสต์อิท นัดเลี้ยงรุ่นครบ 12 ห้อง!</p>
+        </div>
+      </div>
+      <div class="nb-hero-art">
+        <img src="./public/images/happy-genx-animated.svg" alt="การ์ตูนเพื่อน ฉ.ส. 35 สีสันสดใส" />
+      </div>
+      <div class="nb-hero-stats">
+        <div class="nb-stat-chip lime"><strong>${dash.totalMembers}</strong><span>เพื่อนกลับมาแล้ว</span></div>
+        <div class="nb-stat-chip sky"><strong>${state.rooms.length}</strong><span>ห้องในรุ่น</span></div>
+        <div class="nb-stat-chip"><strong>${daysLeft}</strong><span>วันเจอกัน!</span></div>
+      </div>
+      <div class="nb-hero-cta">
+        <button type="button" class="btn btn-green" id="heroGoChatBtn">💬 เข้าห้องแชทสด</button>
+        <button type="button" class="btn btn-outline" data-go-rsvp>${going ? '🎟️ ดูบัตรของฉัน' : '🎉 ไปงานเลี้ยงรุ่น'}</button>
+      </div>
+    </section>`;
+
   const installCardFront =
     !hideInstallCard && !isStandaloneApp() && window.self === window.top
       ? `<div class="install-app-card" id="installAppCard" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 16px;">
@@ -2010,6 +2039,7 @@ function renderHome() {
   return `
     <section class="view-section">
       <div class="bento">
+      ${heroSpotlight}
       ${renderHello({ me, status: myStatus(), room: getRoomCode(state, me.roomId), esc, extra: renderBadgeRow(badgeContext()) })}
       ${installCardFront}
       ${myStatus() === 'guest' ? folded.first : ''}
@@ -2206,6 +2236,8 @@ function bindHomeEvents() {
     quickAdd.onclick = () => openProfileEditorModal(null, getActiveProfile(state).roomId, false);
   }
 
+  const heroChatBtn = document.getElementById('heroGoChatBtn');
+  if (heroChatBtn) heroChatBtn.onclick = () => (newsContext().trusted ? openChat(0) : openIdentityModal());
   const onboardBtn = document.getElementById('homeOnboardBtn');
   if (onboardBtn) onboardBtn.onclick = () => openOnboardingModal();
 

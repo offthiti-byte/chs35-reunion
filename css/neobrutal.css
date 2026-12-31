@@ -588,6 +588,122 @@ html[data-theme="midnight"] .bottom-nav {
 html[data-theme="midnight"] .bottom-nav button { color: #E5E5E5 !important; }
 html[data-theme="midnight"] .bottom-nav button.active { color: #111111 !important; }
 
+/* ---------- Hero Spotlight หน้าแรก: โดดเด่น สดใส น่ารัก ทันทีที่เปิดแอพ ---------- */
+.nb-hero {
+  position: relative;
+  border: 2.5px solid #111111 !important;
+  border-radius: 22px !important;
+  box-shadow: 6px 6px 0 #111111 !important;
+  padding: 18px 16px 16px;
+  background:
+    radial-gradient(rgba(17, 17, 17, 0.08) 1.2px, transparent 1.2px) 0 0 / 16px 16px,
+    linear-gradient(135deg, #FF70A6 0%, #FFD670 52%, #C6F135 100%) !important;
+  color: #111111 !important;
+  overflow: visible !important;
+  margin-top: 8px !important;
+}
+.nb-hero-tag {
+  position: absolute;
+  top: -13px;
+  left: 14px;
+  background: #111111;
+  color: #C6F135;
+  font-family: 'Space Grotesk', 'Mitr', sans-serif;
+  font-weight: 800;
+  font-size: 0.78rem;
+  letter-spacing: 0.05em;
+  padding: 3px 12px;
+  border-radius: 999px;
+  border: 2px solid #111111;
+  transform: rotate(-3deg);
+  box-shadow: 2px 2px 0 #FFFFFF;
+}
+.nb-hero-tag.right {
+  left: auto;
+  right: 14px;
+  background: #70D6FF;
+  color: #111111;
+  transform: rotate(4deg);
+  box-shadow: 2px 2px 0 #111111;
+}
+.nb-hero-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 6px;
+}
+.nb-hero-logo {
+  flex: 0 0 auto;
+  width: 62px;
+  height: 62px;
+  border-radius: 18px;
+  background: #FFFFFF;
+  border: 2.5px solid #111111;
+  box-shadow: 3px 3px 0 #111111;
+  padding: 3px;
+  object-fit: contain;
+}
+.nb-hero-title {
+  margin: 0;
+  font-family: var(--nb-shout) !important;
+  font-size: clamp(1.55rem, 6.2vw, 2.2rem);
+  line-height: 1.15;
+  color: #111111 !important;
+  text-shadow: 2px 2px 0 #FFFFFF;
+}
+.nb-hero-sub {
+  margin: 4px 0 0;
+  font-family: var(--nb-display);
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: #111111;
+  line-height: 1.4;
+}
+.nb-hero-art {
+  margin: 12px 0;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 2px solid #111111;
+  box-shadow: 3px 3px 0 #111111;
+  background: #FFFFFF;
+}
+.nb-hero-art img { display: block; width: 100%; height: auto; }
+.nb-hero-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 12px 0;
+}
+.nb-stat-chip {
+  background: #FFFFFF;
+  border: 2px solid #111111;
+  border-radius: 14px;
+  padding: 8px 4px;
+  text-align: center;
+  box-shadow: 2px 2px 0 #111111;
+}
+.nb-stat-chip.lime { background: #C6F135; }
+.nb-stat-chip.sky { background: #70D6FF; }
+.nb-stat-chip strong {
+  display: block;
+  font-family: 'Space Grotesk', 'Mitr', sans-serif !important;
+  font-size: 1.35rem;
+  line-height: 1.15;
+  color: #111111;
+}
+.nb-stat-chip span {
+  display: block;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #262626;
+}
+.nb-hero-cta {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.nb-hero-cta .btn { min-height: 46px; font-size: 0.96rem; padding: 6px 10px; }
+
 /* Sticker clickable highlight */
 [data-open-profile] { cursor: pointer; }
 [data-open-profile]:hover { opacity: 0.9; }
