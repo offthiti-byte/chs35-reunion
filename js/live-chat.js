@@ -266,7 +266,7 @@ const titleOf = (id) => (TITLES[pass?.titles?.[id]] ? ` <span class="lc-title">$
 const strip = (list, ctx, size = 52) =>
   `<div class="lc-strip" data-icons="off">${list
     .slice(0, 30)
-    .map((p) => `<button type="button" ${p.id === ctx.me.id ? 'data-lc-mood' : 'data-lc-who'} class="${size > 45 && moodOf(p.id) ? 'says' : ''}" aria-label="${ctx.esc(p.nickname)} ออนไลน์อยู่ ${ctx.esc(moodOf(p.id))}">${size > 45 && moodOf(p.id) ? `<em>${ctx.esc(moodOf(p.id))}</em>` : ''}${faceOf(p.id, '', ctx, size, true)}<small>${p.id === ctx.me.id ? 'คุณ' : ctx.esc(p.nickname)}</small></button>`)
+    .map((p) => `<button type="button" ${p.id === ctx.me.id ? 'data-lc-mood' : `data-open-profile="${ctx.esc(p.id)}"`} class="${size > 45 && moodOf(p.id) ? 'says' : ''}" aria-label="${ctx.esc(p.nickname)} ออนไลน์อยู่ แตะเพื่อดูโปรไฟล์หรือฝากข้อความ ${ctx.esc(moodOf(p.id))}">${size > 45 && moodOf(p.id) ? `<em>${ctx.esc(moodOf(p.id))}</em>` : ''}${faceOf(p.id, '', ctx, size, true)}<small>${p.id === ctx.me.id ? 'คุณ' : ctx.esc(p.nickname)}</small></button>`)
     .join('')}</div>`;
 const badge = (r) => (unreadOf(r) ? `<span class="lc-num" aria-label="ยังไม่อ่าน ${unreadOf(r)}">${countText(unreadOf(r))}</span>` : '');
 const onlineLine = (n) => `<span class="lc-dot"></span> <strong>${n} คน</strong> ออนไลน์อยู่ตอนนี้`;
@@ -708,8 +708,8 @@ function paintRoom() {
         ? `<div class="lc-tools">${m.failed ? `<button type="button" data-lc-act="again">ส่งอีกครั้ง</button><button type="button" data-lc-act="drop">ทิ้ง</button>` : m.key && !msgs.has(m.id) ? '' : `${m.secs ? `<button type="button" data-lc-act="play">${playing?.id === m.id ? 'หยุด' : 'ฟังเสียง'}</button>` : ''}${m.old ? '' : `<button type="button" data-lc-act="like">${m.liked ? 'เอาหัวใจออก' : '❤️ ส่งหัวใจ'}</button><button type="button" data-lc-act="reply">ตอบกลับ</button>`}${m.old ? (ctx.committee ? '<button type="button" data-lc-act="delete">ลบ</button>' : '') : me || pass.admin ? '<button type="button" data-lc-act="delete">ลบ</button>' : ''}`}</div>`
         : '';
     return `${day}<div class="lc-m${me ? ' me' : ''}${head ? ' first' : ''}${Number(m.id) > shown && shown ? ' lc-new' : ''}" data-lc-m="${esc(m.id)}">
-      ${me ? '' : head ? faceOf(m.by, m.name, ctx, 42, info.on.some((x) => x.id === m.by)) : '<span class="lc-gap"></span>'}
-      <div class="lc-body">${!me && head ? `<small>${esc(m.name)}${titleOf(m.by)}</small>` : ''}
+      ${me ? '' : head ? `<span data-open-profile="${esc(m.by)}" title="ดูโปรไฟล์/ฝากข้อความถึงเพื่อน" style="cursor:pointer;">${faceOf(m.by, m.name, ctx, 42, info.on.some((x) => x.id === m.by))}</span>` : '<span class="lc-gap"></span>'}
+      <div class="lc-body">${!me && head ? `<small data-open-profile="${esc(m.by)}" style="cursor:pointer;text-decoration:underline dotted;">${esc(m.name)}${titleOf(m.by)}</small>` : ''}
         <div class="lc-line"><button type="button" class="lc-b${s ? ' stk' : ''}" ${m.wait ? 'style="opacity:.65"' : ''}>${inner}</button><time>${m.failed ? '<strong style="color:#B51D1D;">ส่งไม่ไป</strong>' : m.wait ? 'กำลังส่ง' : timeText(m.at)}</time></div>
         ${m.n ? `<span class="lc-h">❤️ ${Number(m.n)}</span>` : ''}${!me && !s && RISKY.test(m.text) ? '<span class="lc-warn">⚠️ อย่าโอนเงินหรือกดลิงก์จากข้อความในแชท โทรถามเพื่อนก่อนนะคะ</span>' : ''}${tools}</div></div>`;
   }).join('');

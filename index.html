@@ -7,22 +7,24 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob:; connect-src 'self' https://*.supabase.co; frame-src 'self' https://open.spotify.com; object-src 'none'; base-uri 'none'; form-action 'self'" />
   <meta name="referrer" content="no-referrer" />
   <meta name="robots" content="noindex" />
-  <meta name="theme-color" content="#0B1A3E" />
+  <meta name="theme-color" content="#C6F135" />
   <meta name="description" content="ฉ.ส. 35 — บ้านกลางศิษย์เก่าโรงเรียนเฉลิมขวัญสตรี รุ่นปี 2535 ทั้ง 12 ห้อง (ม.6.1–ม.6.12) แดชบอร์ดรุ่น หนังสือรุ่นออนไลน์ เรื่องเล่า-แชทรวม โหวตกำหนดเวลา ลงทะเบียน PromptPay และชมรมเที่ยววัยเก๋า" />
   <title>ฉ.ส. 35 — เลี้ยงรุ่น แดชบอร์ด 12 ห้อง &amp; หนังสือรุ่นออนไลน์</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/png" href="./public/images/chslogo.png" />
   <link rel="apple-touch-icon" href="./public/images/chslogo.png" />
 
-  <!-- Thai Webfonts optimized for Gen X legibility -->
+  <!-- Gen Z Modern / Neo-Brutalism Google Fonts: Anuphan, Mitr, Space Grotesk, Mali (chat), Sriracha (shoutouts) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Thai:wght@600&family=Prompt:wght@500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&family=Mali:wght@500;600;700&family=Mitr:wght@500;600;700&family=Noto+Serif+Thai:wght@600&family=Prompt:wght@500;600;700&family=Sarabun:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=Sriracha&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./css/styles.css?v=47" />
+  <link rel="stylesheet" href="./css/styles.css?v=48" />
   <!-- หน้าตาชุดพรีเมียม วางทับ styles.css เดิม -->
-  <link rel="stylesheet" href="./css/premium.css?v=47" />
-  <link rel="stylesheet" href="./css/bento.css?v=47" />
+  <link rel="stylesheet" href="./css/premium.css?v=48" />
+  <link rel="stylesheet" href="./css/bento.css?v=48" />
+  <!-- โฉม Gen Z Modern / Neo-Brutalism -->
+  <link rel="stylesheet" href="./css/neobrutal.css?v=48" />
   <!-- Lightweight QR encoder (12KB) for genuine PromptPay & Room LINE Group QR -->
   <script src="./js/vendor/qrcode.js" defer></script>
 </head>
@@ -39,7 +41,21 @@
     📡 ขณะนี้ไม่มีสัญญาณอินเทอร์เน็ต — ยังเปิดดูข้อมูลเดิมและใช้งานออฟไลน์ได้ครับ
   </div>
 
-  <!-- Sticky Royal Blue / White / Red Highlight Header -->
+  <!-- แถบข้อความวิ่ง (Marquee Bar) พื้นดำตัวหนังสือเขียวมะนาว -->
+  <div id="neoMarquee" class="neo-marquee" role="marquee" aria-label="ข่าวด่วนและ Shoutout เพื่อน ฉ.ส. 35">
+    <div class="neo-marquee-track" id="neoMarqueeTrack">
+      <span>⚡ ยินดีต้อนรับสู่ ฉ.ส. 35 REUNION HUB</span>
+      <span>🔥 แตะชื่อเพื่อนเพื่อฝากโพสต์อิท หรือส่งโน้ตลับหากันได้เลย!</span>
+      <span>💖 คิดถึงเพื่อนทั้ง 12 ห้อง แวะมาคุยสดกันนะ</span>
+      <span>✨ เตรียมพบกันวันงานเลี้ยงรุ่น 2570</span>
+      <span>⚡ ยินดีต้อนรับสู่ ฉ.ส. 35 REUNION HUB</span>
+      <span>🔥 แตะชื่อเพื่อนเพื่อฝากโพสต์อิท หรือส่งโน้ตลับหากันได้เลย!</span>
+      <span>💖 คิดถึงเพื่อนทั้ง 12 ห้อง แวะมาคุยสดกันนะ</span>
+      <span>✨ เตรียมพบกันวันงานเลี้ยงรุ่น 2570</span>
+    </div>
+  </div>
+
+  <!-- Sticky Header -->
   <header class="app-header">
     <div class="header-inner">
       <div class="brand-lockup" id="brandHomeBtn" role="button" tabindex="0" aria-label="กลับหน้าแรก ฉ.ส. 35">
@@ -108,6 +124,6 @@
   <div id="gateRoot"></div>
   <div id="toastRoot" class="toast-container" aria-live="assertive"></div>
 
-  <script type="module" src="./js/app.js?v=47"></script>
+  <script type="module" src="./js/app.js?v=48"></script>
 </body>
 </html>

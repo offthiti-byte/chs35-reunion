@@ -83,6 +83,7 @@ import { isLost, renderLostRoom, bindLostRoom } from './lost-room.js';
 import { renderRegulars, bindRegulars } from './regulars.js';
 import { renderRoomRace, bindRoomRace, raceOf, leaderLabel } from './room-race.js';
 import { renderLineGroup, inviteLink, LINK_HELP } from './line-group.js';
+import { bindFriendProfileClicks, openFriendModal, openInboxModal, refreshNoteBadge, getUnreadNoteCount, onUnreadChange } from './friend-notes.js';
 import { openPollEditor, askDeletePoll, openAnnouncementEditor, askDeleteAnnouncement, confirmDelete, canEditPost } from './editors.js';
 import { initChat, refreshChat, chatUserChanged, renderOnlineBar, renderChatTile, renderChatList, renderRoomTile, openChat, sentCount, lastShared, chatPurge } from './live-chat.js';
 import { renderBadgeRow, bindBadgeRow, badgeButton, openBadges, watchBadges, awardBadge, forgetBadges } from './badges.js';
@@ -498,7 +499,7 @@ function updateNotificationBadge() {
   const badge = document.getElementById('notifBadge');
   if (!badge) return;
   const me = getActiveProfile(state);
-  let count = state.announcements.filter((a) => a.isPinned).length + (state.meetings || []).length;
+  let count = getUnreadNoteCount() + state.announcements.filter((a) => a.isPinned).length + (state.meetings || []).length;
   if (isPresident(me)) {
     count += (state.roomAccessRequests || []).filter((r) => r.status === 'pending').length;
     count += state.registrations.filter((r) => r.paymentStatus === 'pending').length;
@@ -556,6 +557,7 @@ function openGlobalSearchModal() {
 function openNotificationsModal() {
   hapticTap(10);
   const me = getActiveProfile(state);
+  const unreadNotes = getUnreadNoteCount();
   const pendingReq = isPresident(me) ? (state.roomAccessRequests || []).filter((r) => r.status === 'pending').length : 0;
   const pendingSlip = isPresident(me) ? state.registrations.filter((r) => r.paymentStatus === 'pending').length : 0;
   const openPolls = withoutSongPoll(state.polls).filter((p) => getPollScheduleState(p).canVote);
@@ -565,6 +567,14 @@ function openNotificationsModal() {
       <button class="icon-circle-btn" id="closeNotifModal">✕</button>
     </div>
     <div style="display:flex;flex-direction:column;gap:10px;">
+      ${
+        unreadNotes > 0
+          ? `<button type="button" class="card" id="nfGoInbox" style="margin:0;padding:12px;text-align:left;cursor:pointer;background:#FF70A6;color:#111;">
+               <strong>💌 มีโน้ตลับใหม่ ${unreadNotes} ฉบับ!</strong>
+               <div style="font-size:0.84rem;">แตะเพื่อเปิดกล่องจดหมายส่วนตัว →</div>
+             </button>`
+          : ''
+      }
       <div class="card card-warm" style="margin:0;padding:12px;">
         <strong>🟢 สถานะระบบ Cloud: ซิงก์เรียลไทม์ปกติ</strong>
         <div style="font-size:0.82rem;color:var(--ink-muted);">ข้อมูลทั้ง 12 ห้องเชื่อมกับ Supabase Cloud (สิงคโปร์) แล้ว</div>
@@ -600,6 +610,8 @@ function openNotificationsModal() {
     </div>
   `);
   document.getElementById('closeNotifModal').onclick = closeModal;
+  const gInbox = document.getElementById('nfGoInbox');
+  if (gInbox) gInbox.onclick = () => { closeModal(); openInboxModal(newsContext); };
   const gRar = document.getElementById('nfGoRar');
   if (gRar) gRar.onclick = () => { closeModal(); setTab('admin'); };
   const gSlip = document.getElementById('nfGoSlip');
@@ -633,8 +645,22 @@ function setTab(tabName) {
 
 function renderGlobalBroadcast() {
   const bar = document.getElementById('globalBroadcastBar');
-  if (!bar) return;
+  const mqTrack = document.getElementById('neoMarqueeTrack');
   const bc = state.globalBroadcast;
+  if (mqTrack) {
+    const items = [
+      bc?.isActive && bc.headline ? `📢 ${bc.headline}` : '⚡ ยินดีต้อนรับสู่ ฉ.ส. 35 REUNION HUB',
+      '🔥 แตะชื่อเพื่อนเพื่อฝากโพสต์อิท หรือส่งโน้ตลับหากันได้เลย!',
+      '💖 คิดถึงเพื่อนทั้ง 12 ห้อง แวะมาคุยสดกันนะ',
+      '✨ เตรียมพบกันวันงานเลี้ยงรุ่น 2570'
+    ];
+    const line = [...items, ...items].map((t) => `<span>${esc(t)}</span>`).join('');
+    if (mqTrack.dataset.html !== line) {
+      mqTrack.dataset.html = line;
+      mqTrack.innerHTML = line;
+    }
+  }
+  if (!bar) return;
   if (!bc || !bc.isActive) {
     bar.innerHTML = '';
     return;
@@ -1154,7 +1180,7 @@ function openAccountModal() {
       ${status === 'claiming' ? '<button type="button" class="btn btn-outline" id="acNotMe">ไม่ใช่ชื่อของฉัน เลือกใหม่</button>' : ''}
       ${isCommittee() && !IS_DEMO && !guest && status !== 'claiming' ? '<button type="button" class="btn btn-outline" id="acNotMe">🔄 ไม่ใช่ชื่อฉัน เลือกใหม่</button>' : ''}
       ${own ? '<button type="button" class="btn btn-primary" id="acEdit">✏️ แก้ข้อมูลและรูปของฉัน</button>' : ''}
-      ${!guest && own && newsContext().trusted ? '<button type="button" class="btn btn-outline" id="acAvatar">🎭 เลือกการ์ตูนแทนตัวฉัน</button><button type="button" class="btn btn-outline" id="acBirthday">🎂 วันเกิดของฉัน</button>' : ''}
+      ${!guest && own && newsContext().trusted ? `<button type="button" class="btn btn-primary" id="acInbox" style="display:flex;align-items:center;justify-content:center;gap:8px;">💌 กล่องจดหมายส่วนตัว (Inbox) ${getUnreadNoteCount() ? `<span class="fn-red-badge">${getUnreadNoteCount()}</span>` : ''}</button><button type="button" class="btn btn-outline" id="acAvatar">🎭 เลือกการ์ตูนแทนตัวฉัน</button><button type="button" class="btn btn-outline" id="acBirthday">🎂 วันเกิดของฉัน</button>` : ''}
       ${badgeButton(badgeContext())}
       ${own ? accountShortcuts(status === 'confirmed', posts) : ''}
       ${IS_DEMO || isCommittee() ? '' : '<button type="button" class="btn btn-navy" id="acCommittee">👑 ใส่รหัสกรรมการหรือตัวแทนห้อง</button>'}
@@ -1184,6 +1210,7 @@ function openAccountModal() {
   on('acNotMe', openIdentityModal);
   on('acNotify', () => openNotifyModal());
   on('acEdit', () => openProfileEditorModal(getActiveProfile(state), me.roomId, true));
+  on('acInbox', () => openInboxModal(newsContext));
   on('acAvatar', openAvatarModal);
   on('acBirthday', () => openMyBirthday(newsContext));
   on('acShare', () => openShareCard(newsContext));
@@ -2730,7 +2757,7 @@ function renderYearbookCard(p, me) {
         </div>
 
         <div>
-          <h3 style="font-size:1.3rem;">“${esc(p.nickname)}”</h3>
+          <h3 style="font-size:1.3rem;" data-open-profile="${p.id}" title="แตะดูโปรไฟล์และฝากข้อความ">“${esc(p.nickname)}”</h3>
           <div style="font-weight:600;color:var(--ink);">${esc(p.currentName || p.maidenName)}</div>
           ${
             p.maidenName && p.currentName && p.maidenName !== p.currentName
@@ -2762,8 +2789,9 @@ function renderYearbookCard(p, me) {
         </div>
 
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:10px;border-top:1px solid var(--border);flex-wrap:wrap;">
-          <div style="display:flex;gap:8px;">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button type="button" class="btn btn-outline btn-sm" data-heart-profile="${p.id}">❤️ ${p.heartsCount || 0}</button>
+            <button type="button" class="btn btn-gold btn-sm" data-open-profile="${p.id}">📌 โพสต์อิท/โน้ตลับ</button>
             <button type="button" class="btn btn-outline btn-sm" data-write-note="${p.id}">✍️ เฟรนด์ชิป (${(p.friendshipNotes || []).length})</button>
           </div>
           <div style="display:flex;margin-left:auto;">
@@ -6419,6 +6447,8 @@ function initApp() {
   }
 
   document.getElementById('brandHomeBtn').onclick = () => setTab('home');
+  const mqBar = document.getElementById('neoMarquee');
+  if (mqBar) mqBar.onclick = () => document.getElementById('openBroadcastModalBtn')?.click() || setTab('stories');
   if (window.self === window.top) initMusic(showToast); // ในคลิปสาธิตมีเสียงบรรยายอยู่แล้ว
   document.getElementById('roleSwitchBtn').onclick = openRoleSwitcherModal;
   const gsBtn = document.getElementById('globalSearchBtn');
@@ -6463,14 +6493,17 @@ function initApp() {
 
   startFaces();
   initChat(newsContext);
+  bindFriendProfileClicks(newsContext);
+  onUnreadChange(() => updateNotificationBadge());
   initMotion();
   moveNavGlow(currentTab);
   render();
+  refreshNoteBadge(newsContext);
   enterPage(document.getElementById('appMain'));
 
   if (IS_DEMO) return;
   connectSync({ getState: () => state, onRemote: adoptRemote, onSyncError: handleSyncError });
-  if (access.code) pullStateFromCloud().then((ok) => ok && forgetUnusedFaces(state)).catch(() => {});
+  if (access.code) pullStateFromCloud().then((ok) => { if (ok) { forgetUnusedFaces(state); refreshNoteBadge(newsContext); } }).catch(() => {});
   else openGate();
   // กลับมาที่แอพแล้วดึงข้อมูลล่าสุด ยกเว้นตอนกำลังกรอกอะไรค้างอยู่
   document.addEventListener('visibilitychange', () => {
