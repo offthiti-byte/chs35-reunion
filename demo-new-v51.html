@@ -118,51 +118,70 @@
     .ctrl button.sec { background: #fff; }
     .ctrl button.on { background: #FF70A6; }
     .ctrl button:active { transform: translate(2px,2px); box-shadow: 0 0 0 #111; }
+    .start-ov {
+      position: absolute; inset: 0; z-index: 20;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+      background: rgba(17, 17, 17, 0.72); backdrop-filter: blur(4px); padding: 20px; text-align: center;
+    }
+    .start-ov.hide { display: none; }
+    .start-btn {
+      border: 3px solid #111; border-radius: 999px; background: #C6F135; color: #111;
+      font-family: 'Mitr', sans-serif; font-weight: 700; font-size: 1.15rem;
+      padding: 14px 26px; cursor: pointer; box-shadow: 5px 5px 0 #FF70A6;
+      animation: pulse 1.2s ease-in-out infinite alternate;
+    }
+    .start-btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #FF70A6; }
     .tm { font-family: 'Space Grotesk',sans-serif; font-weight: 700; font-size: .82rem; }
   </style>
 </head>
 <body>
   <div class="reel">
+    <div class="start-ov" id="startOv">
+      <div class="pill" style="font-size:.9rem;padding:4px 14px;">REAL APP DEMO • 1:31 นาที</div>
+      <h1 style="margin:0;font-family:'Sriracha',cursive;color:#fff;font-size:2rem;line-height:1.25;text-shadow:3px 3px 0 #111;">ฉ.ส. 35 โฉมใหม่<br/>มีเสียงพากย์ไทยแล้ว!</h1>
+      <button type="button" class="start-btn" id="startBtn">▶ เล่นคลิปพร้อมเสียงพากย์</button>
+      <small style="color:#E5E7EB;font-weight:600;">แตะครั้งเดียวเพื่อเปิดเสียงพากย์และเล่นอัตโนมัติ</small>
+    </div>
     <div class="bars" id="bars"></div>
     <div class="mq"><span>⚡ สาธิตจากแอพจริง ฉ.ส. 35 V51! 🔥 โฉมใหม่ • แชทสด • โพสต์อิท • โน้ตลับ • ติดตั้ง 1 คลิก!</span></div>
     <main class="stage">
-      <!-- 1. เปิดตัวโฉมใหม่ (0-10s) -->
-      <section class="slide on" data-sec="10" data-voice="ฮัลโหลเพื่อน ฉ.ส. 35 แอพของเราอัปโฉมใหม่เวอร์ชัน 51 สดใส น่ารัก การ์ตูนมาเต็ม จากหน้าจอแอพจริงเลยจ้า">
+      <!-- 1. เปิดตัวโฉมใหม่ -->
+      <section class="slide on" data-sec="11.6" data-audio="./public/audio/v51-1.m4a">
         <div class="head"><span class="pill">REAL APP • V51</span><h1 class="title">แอพ ฉ.ส. 35 โฉมใหม่ Gen Z!</h1></div>
         <div class="phone-frame"><img src="./promo-shots/01-hero.png" alt="หน้าแรกจริง ฉ.ส. 35 v51" /></div>
         <div class="cap lime">สีเขียวมะนาว ชมพู เหลือง ฟ้า ขอบดำคมๆ + แถบวิ่งไฟนีออนด้านบน!</div>
       </section>
 
-      <!-- 2. หน้าแรกเด่นสะดุดตา (10-22s) -->
-      <section class="slide" data-sec="12" data-voice="เปิดมาเจอแบนเนอร์การ์ตูนดุ๊กดิ๊ก ตัวเลขเพื่อนกลับมาแล้วสดๆ นับถอยหลังวันงาน พร้อมปุ่มใหญ่กดง่ายทั้งเข้าห้องแชทสดและดูบัตรเข้างาน">
+      <!-- 2. หน้าแรกเด่นสะดุดตา -->
+      <section class="slide" data-sec="11.5" data-audio="./public/audio/v51-2.m4a">
         <div class="head"><span class="pill pink">HIGHLIGHT</span><h2 class="title">หน้าแรกเด่น มีการ์ตูน &amp; ยอดสด!</h2></div>
         <div class="phone-frame"><img src="./promo-shots/01-hero.png" alt="แบนเนอร์เด่นหน้าแรก" /></div>
         <div class="cap yel">บอกครบในจอเดียว: เพื่อนมากี่คน • 13 ห้อง • อีกกี่วันเจอกัน!</div>
       </section>
 
-      <!-- 3. บัตร VIP + แจ้งเตือน + โหมดมืด (22-34s) -->
-      <section class="slide" data-sec="12" data-voice="มีบัตรสมาชิกสีเหลืองพร้อมป้ายวีไอพี 35 ปุ่มเหรียญของฉันอ่านชัด เลขสีแดงแจ้งเตือนโน้ตลับที่มุมบน และสลับโหมดมืดสว่างได้ในแตะเดียว">
+      <!-- 3. บัตร VIP + แจ้งเตือน + โหมดมืด -->
+      <section class="slide" data-sec="12.0" data-audio="./public/audio/v51-3.m4a">
         <div class="head"><span class="pill sky">VIP 35 &amp; BADGES</span><h2 class="title">บัตรสมาชิก + แจ้งเตือนสีแดง</h2></div>
         <div class="phone-frame"><img src="./promo-shots/02-member-vip.png" alt="บัตรสมาชิกและปุ่มแจ้งเตือน" /></div>
         <div class="cap sky">แตะพระจันทร์มุมบน = สลับโหมดมืด/สว่าง • แตะชื่อมุมบน = เปิดกล่องจดหมาย!</div>
       </section>
 
-      <!-- 4. การ์ดเดียวจบ ห้องคุย ฉ.ส. 35 (34-49s) -->
-      <section class="slide" data-sec="15" data-voice="เราจับกล่องเพื่อนออนไลน์กับห้องแชทมารวมเป็นใบเดียว ชื่อห้องคุย ฉ.ส. 35 มีจุดเขียวบอกว่าออนไลน์คุยสดได้เลย หรือถ้าไม่มีคนก็ฝากข้อความทิ้งไว้ได้ เก็บให้ 15 วันค่ะ">
+      <!-- 4. การ์ดเดียวจบ ห้องคุย ฉ.ส. 35 -->
+      <section class="slide" data-sec="15.3" data-audio="./public/audio/v51-4.m4a">
         <div class="head"><span class="pill">UNIFIED CHAT HUB</span><h2 class="title">ดูง่ายในใบเดียว: สดหรือฝากไว้!</h2></div>
         <div class="phone-frame"><img src="./promo-shots/03-unified-chat.png" alt="การ์ดรวมห้องคุย ฉ.ส. 35" /></div>
         <div class="cap lime">จุดเขียวกะพริบทั้งห้องรวม &amp; ห้องแยก • มีคู่มือสั้น 3 ข้อใต้ปุ่ม!</div>
       </section>
 
-      <!-- 5. แชทสดสไตล์ LINE (49-62s) -->
-      <section class="slide" data-sec="13" data-voice="พอเข้าห้องแชทสด ใช้รูปจริงเพื่อนเป็นวงกลมเหมือนไลน์ มีสติกเกอร์คำพูดตัวโต บับเบิลสีป๊อปเด้งดึ๋ง จุดกำลังพิมพ์กระโดด และล้างแชทเก่าอัตโนมัติทุก 15 วันค่ะ">
+      <!-- 5. แชทสดสไตล์ LINE -->
+      <section class="slide" data-sec="13.7" data-audio="./public/audio/v51-5.m4a">
         <div class="head"><span class="pill yel">LIVE CHAT ★</span><h2 class="title">แชทสดสไตล์ LINE รูปจริงวงกลม!</h2></div>
         <div class="phone-frame"><img src="./promo-shots/04-live-chat.png" alt="หน้าห้องแชทสดจริง" /></div>
         <div class="cap pink">บับเบิลเด้งดึ๋ง • อิโมจิลอย • สติกเกอร์ตัวโต • ล้างแชททุก 15 วัน!</div>
       </section>
 
-      <!-- 6. โพสต์อิท & โน้ตลับข้ามห้อง (62-74s) -->
-      <section class="slide" data-sec="12" data-voice="ฟีเจอร์ใหม่สุดคิวต์ แตะชื่อหรือรูปเพื่อนห้องไหนก็ได้ แปะโพสต์อิทแซวโชว์บนหน้าเพื่อน หรือส่งโน้ตลับส่วนตัวที่เห็นกันแค่สองคนเท่านั้น แม้แอดมินก็อ่านไม่ได้ค่ะ">
+      <!-- 6. โพสต์อิท & โน้ตลับข้ามห้อง -->
+      <section class="slide" data-sec="13.6" data-audio="./public/audio/v51-6.m4a">
         <div class="head"><span class="pill pink">NEW • CROSS-ROOM</span><h2 class="title">แปะโพสต์อิท &amp; ส่งโน้ตลับ 2 คน!</h2></div>
         <div class="mock-notes">
           <div class="p-grid">
@@ -180,8 +199,8 @@
         </div>
       </section>
 
-      <!-- 7. ติดตั้ง 1 คลิก & CTA (74-85s) -->
-      <section class="slide" data-sec="11" data-voice="ติดตั้งเป็นแอพหน้าจอได้ทั้งมือถือ คอม และแมค จากการ์ดสีฟ้าหน้าแรก ใช้รหัสรุ่นเดิมได้เลย ข้อมูลเพื่อนทั้ง 66 คนอยู่ครบ 100 เปอร์เซ็นต์ รีบเข้ามากอดเพื่อนกันนะคะ">
+      <!-- 7. ติดตั้ง 1 คลิก & CTA -->
+      <section class="slide" data-sec="14.8" data-audio="./public/audio/v51-7.m4a">
         <div class="head"><span class="pill">INSTALL • 0 MB</span><h2 class="title">ติดตั้งหน้าจอ + รหัสเดิมใช้ได้!</h2></div>
         <div class="steps">
           <div class="step"><b>1</b><span>เปิดจาก LINE → แตะ <strong>⋮ → เปิดในเบราว์เซอร์อื่น</strong></span></div>
@@ -193,29 +212,34 @@
     </main>
     <footer class="ctrl">
       <button type="button" id="prevBtn" class="sec">‹</button>
-      <button type="button" id="playBtn">❚❚</button>
-      <button type="button" id="voiceBtn" class="sec" title="เปิดเสียงพากย์ไทย">🔇 เสียง</button>
-      <span class="tm" id="tm">0:00 / 1:25</span>
+      <button type="button" id="playBtn">▶</button>
+      <button type="button" id="voiceBtn" class="on" title="เปิด/ปิดเสียงพากย์ไทย">🔊 เสียง</button>
+      <span class="tm" id="tm">0:00 / 1:32</span>
       <button type="button" id="nextBtn" class="sec">›</button>
     </footer>
+    <audio id="vo" preload="auto" playsinline></audio>
   </div>
 
   <script>
     const slides = [...document.querySelectorAll('.slide')];
     const barsEl = document.getElementById('bars');
+    const vo = document.getElementById('vo');
+    const startOv = document.getElementById('startOv');
     const total = slides.reduce((s, el) => s + Number(el.dataset.sec), 0);
     barsEl.innerHTML = slides.map(() => '<div class="bar"><i></i></div>').join('');
     const fills = [...barsEl.querySelectorAll('i')];
-    let idx = 0, elapsed = 0, playing = true, voiceOn = false, last = performance.now();
+    let idx = 0, elapsed = 0, playing = false, voiceOn = true, started = false, last = performance.now();
 
-    function speak(text) {
-      if (!voiceOn || !('speechSynthesis' in window)) return;
-      try {
-        speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(text);
-        u.lang = 'th-TH'; u.rate = 1.05;
-        speechSynthesis.speak(u);
-      } catch {}
+    function playAudioFor(i, fromStart = true) {
+      const src = slides[i].dataset.audio;
+      if (!src) return;
+      if (!vo.getAttribute('src') || vo.getAttribute('src') !== src) {
+        vo.src = src;
+      } else if (fromStart) {
+        vo.currentTime = 0;
+      }
+      vo.muted = !voiceOn;
+      if (playing && voiceOn) vo.play().catch(() => {});
     }
     function show(n) {
       idx = (n + slides.length) % slides.length;
@@ -225,40 +249,60 @@
         b.classList.toggle('done', i < idx);
         fills[i].style.width = i < idx ? '100%' : '0%';
       });
-      speak(slides[idx].dataset.voice || '');
+      if (started) playAudioFor(idx, true);
     }
+    vo.addEventListener('ended', () => {
+      if (!playing) return;
+      if (idx < slides.length - 1) show(idx + 1);
+      else { playing = false; document.getElementById('playBtn').textContent = '▶'; }
+    });
     const fmt = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
     function loop(now) {
       const dt = (now - last) / 1000;
       last = now;
       if (playing) {
-        const dur = Number(slides[idx].dataset.sec);
-        elapsed += dt;
+        const dur = (vo.duration && isFinite(vo.duration) && vo.duration > 1) ? vo.duration : Number(slides[idx].dataset.sec);
+        elapsed = (!vo.paused && !vo.ended && vo.currentTime > 0) ? vo.currentTime : elapsed + dt;
         fills[idx].style.width = `${Math.min(100, (elapsed / dur) * 100)}%`;
         const before = slides.slice(0, idx).reduce((s, el) => s + Number(el.dataset.sec), 0);
         document.getElementById('tm').textContent = `${fmt(Math.min(total, before + elapsed))} / ${fmt(total)}`;
-        if (elapsed >= dur) {
+        if (elapsed >= dur + 0.35 && (vo.paused || vo.ended)) {
           if (idx < slides.length - 1) show(idx + 1);
           else { playing = false; document.getElementById('playBtn').textContent = '▶'; }
         }
       }
       requestAnimationFrame(loop);
     }
+    function startClip() {
+      started = true;
+      startOv.classList.add('hide');
+      playing = true;
+      document.getElementById('playBtn').textContent = '❚❚';
+      show(0);
+    }
+    document.getElementById('startBtn').onclick = startClip;
     document.getElementById('playBtn').onclick = () => {
-      if (!playing && idx === slides.length - 1 && elapsed >= Number(slides[idx].dataset.sec)) show(0);
+      if (!started) return startClip();
+      if (!playing && idx === slides.length - 1 && elapsed >= Number(slides[idx].dataset.sec) - 0.5) {
+        playing = true;
+        document.getElementById('playBtn').textContent = '❚❚';
+        return show(0);
+      }
       playing = !playing;
-      if (!playing) window.speechSynthesis?.cancel();
       document.getElementById('playBtn').textContent = playing ? '❚❚' : '▶';
+      if (playing) { if (voiceOn) vo.play().catch(() => {}); }
+      else vo.pause();
     };
     document.getElementById('voiceBtn').onclick = (e) => {
       voiceOn = !voiceOn;
+      vo.muted = !voiceOn;
       e.target.classList.toggle('on', voiceOn);
+      e.target.classList.toggle('sec', !voiceOn);
       e.target.textContent = voiceOn ? '🔊 เสียง' : '🔇 เสียง';
-      if (voiceOn) speak(slides[idx].dataset.voice || '');
-      else window.speechSynthesis?.cancel();
+      if (voiceOn && playing && started) vo.play().catch(() => {});
     };
-    document.getElementById('prevBtn').onclick = () => show(idx - 1);
-    document.getElementById('nextBtn').onclick = () => show(idx + 1);
+    document.getElementById('prevBtn').onclick = () => { if (!started) return startClip(); show(idx - 1); };
+    document.getElementById('nextBtn').onclick = () => { if (!started) return startClip(); show(idx + 1); };
     requestAnimationFrame(loop);
   </script>
 </body>
