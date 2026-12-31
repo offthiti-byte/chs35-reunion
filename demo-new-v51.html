@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>ฉ.ส. 35 — คลิปสาธิตฟีเจอร์ใหม่จากแอพจริง (1:25 นาที)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@500;600;700&family=Mali:wght@600;700&family=Mitr:wght@600;700&family=Space+Grotesk:wght@700&family=Sriracha&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100dvh; display: grid; place-items: center;
+      background: #111; color: #111; font-family: 'Anuphan', sans-serif; padding: 10px;
+    }
+    .reel {
+      position: relative; width: min(100%, 405px); aspect-ratio: 9 / 16; max-height: 94dvh;
+      background: #F8F6F0;
+      background-image: radial-gradient(rgba(17,17,17,.1) 1.3px, transparent 1.3px);
+      background-size: 18px 18px;
+      border: 4px solid #111; border-radius: 30px; overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0,0,0,.65);
+      display: flex; flex-direction: column;
+    }
+    .bars { display: flex; gap: 4px; padding: 10px 12px 6px; background: #111; }
+    .bar { flex: 1; height: 5px; border-radius: 9px; background: rgba(255,255,255,.25); overflow: hidden; }
+    .bar > i { display: block; height: 100%; width: 0%; background: #C6F135; }
+    .bar.done > i { width: 100%; }
+    .mq {
+      background: #111; color: #C6F135; white-space: nowrap; overflow: hidden;
+      padding: 5px 0; font-family: 'Space Grotesk','Mitr',sans-serif; font-weight: 700; font-size: .78rem;
+      border-bottom: 2px solid #111;
+    }
+    .mq span { display: inline-block; padding-left: 100%; animation: mq 12s linear infinite; }
+    @keyframes mq { to { transform: translateX(-100%); } }
+    .stage {
+      flex: 1; position: relative; padding: 10px 12px; display: flex; flex-direction: column;
+      gap: 8px; overflow: hidden; min-height: 0;
+    }
+    .slide { display: none; flex: 1; flex-direction: column; align-items: center; gap: 8px; min-height: 0; }
+    .slide.on { display: flex; animation: popIn .4s cubic-bezier(.34,1.56,.64,1) both; }
+    @keyframes popIn { from { opacity: 0; transform: translateY(16px) scale(.96); } to { opacity: 1; transform: none; } }
+    .head {
+      width: 100%; text-align: center;
+    }
+    .pill {
+      display: inline-block; padding: 2px 12px; border-radius: 999px; border: 2px solid #111;
+      background: #C6F135; color: #111; font-family: 'Space Grotesk','Mitr',sans-serif;
+      font-weight: 800; font-size: .76rem; box-shadow: 2px 2px 0 #111; transform: rotate(-2deg);
+    }
+    .pill.pink { background: #FF70A6; }
+    .pill.sky  { background: #70D6FF; }
+    .pill.yel  { background: #FFD670; }
+    .title {
+      margin: 5px 0 0; font-family: 'Sriracha','Mitr',cursive;
+      font-size: clamp(1.35rem, 5.4vw, 1.7rem); line-height: 1.2; text-shadow: 2px 2px 0 #fff;
+    }
+    .phone-frame {
+      flex: 1; min-height: 0; width: 80%; max-width: 265px;
+      border: 3px solid #111; border-radius: 22px; overflow: hidden;
+      background: #fff; box-shadow: 5px 5px 0 #111; position: relative;
+    }
+    .phone-frame img {
+      display: block; width: 100%; height: 100%; object-fit: cover; object-position: top center;
+      animation: kb 11s ease-in-out infinite alternate;
+    }
+    @keyframes kb { from { transform: scale(1); } to { transform: scale(1.05); } }
+    .cap {
+      width: 100%; background: #fff; border: 2.5px solid #111; border-radius: 16px;
+      box-shadow: 3px 3px 0 #111; padding: 9px 12px; text-align: center;
+      font-family: 'Mitr',sans-serif; font-size: .9rem; line-height: 1.4;
+    }
+    .cap.lime { background: #C6F135; }
+    .cap.pink { background: #FF70A6; }
+    .cap.yel  { background: #FFD670; }
+    .cap.sky  { background: #70D6FF; }
+    .mock-notes {
+      flex: 1; width: 100%; display: flex; flex-direction: column; justify-content: center; gap: 10px;
+    }
+    .p-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+    .postit {
+      border: 2px solid #111; border-radius: 16px; padding: 11px 10px;
+      font-family: 'Mali',sans-serif; font-weight: 700; font-size: .88rem;
+      box-shadow: 4px 4px 0 #111; line-height: 1.4;
+    }
+    .postit.y { background: #FEF3C7; transform: rotate(-2.5deg); }
+    .postit.p { background: #FCE7F3; transform: rotate(2.5deg); }
+    .secret {
+      background: #fff; border: 2.5px solid #111; border-radius: 18px;
+      box-shadow: 4px 4px 0 #111; padding: 12px; display: flex; align-items: center; gap: 10px;
+    }
+    .s-badge {
+      flex: 0 0 auto; width: 34px; height: 34px; border-radius: 50%;
+      background: #FF2E63; color: #fff; border: 2px solid #111;
+      display: grid; place-items: center; font-family: 'Space Grotesk',sans-serif; font-weight: 800;
+      box-shadow: 2px 2px 0 #111; animation: pulse 1s infinite alternate;
+    }
+    @keyframes pulse { to { transform: scale(1.12); } }
+    .steps { flex: 1; width: 100%; display: flex; flex-direction: column; justify-content: center; gap: 9px; }
+    .step {
+      display: flex; align-items: center; gap: 10px; background: #fff;
+      border: 2px solid #111; border-radius: 14px; box-shadow: 3px 3px 0 #111;
+      padding: 10px 12px; font-size: .9rem; font-weight: 600; line-height: 1.38;
+    }
+    .step b {
+      flex: 0 0 auto; width: 28px; height: 28px; display: grid; place-items: center;
+      border-radius: 10px; background: #C6F135; border: 2px solid #111; font-family: 'Space Grotesk',sans-serif;
+    }
+    .ctrl {
+      display: flex; gap: 6px; padding: 8px 10px; background: #fff; border-top: 2.5px solid #111;
+      align-items: center; justify-content: space-between;
+    }
+    .ctrl button {
+      border: 2px solid #111; border-radius: 11px; background: #C6F135; color: #111;
+      font-family: 'Mitr',sans-serif; font-weight: 700; font-size: .84rem; padding: 6px 10px; cursor: pointer;
+      box-shadow: 2px 2px 0 #111;
+    }
+    .ctrl button.sec { background: #fff; }
+    .ctrl button.on { background: #FF70A6; }
+    .ctrl button:active { transform: translate(2px,2px); box-shadow: 0 0 0 #111; }
+    .tm { font-family: 'Space Grotesk',sans-serif; font-weight: 700; font-size: .82rem; }
+  </style>
+</head>
+<body>
+  <div class="reel">
+    <div class="bars" id="bars"></div>
+    <div class="mq"><span>⚡ สาธิตจากแอพจริง ฉ.ส. 35 V51! 🔥 โฉมใหม่ • แชทสด • โพสต์อิท • โน้ตลับ • ติดตั้ง 1 คลิก!</span></div>
+    <main class="stage">
+      <!-- 1. เปิดตัวโฉมใหม่ (0-10s) -->
+      <section class="slide on" data-sec="10" data-voice="ฮัลโหลเพื่อน ฉ.ส. 35 แอพของเราอัปโฉมใหม่เวอร์ชัน 51 สดใส น่ารัก การ์ตูนมาเต็ม จากหน้าจอแอพจริงเลยจ้า">
+        <div class="head"><span class="pill">REAL APP • V51</span><h1 class="title">แอพ ฉ.ส. 35 โฉมใหม่ Gen Z!</h1></div>
+        <div class="phone-frame"><img src="./promo-shots/01-hero.png" alt="หน้าแรกจริง ฉ.ส. 35 v51" /></div>
+        <div class="cap lime">สีเขียวมะนาว ชมพู เหลือง ฟ้า ขอบดำคมๆ + แถบวิ่งไฟนีออนด้านบน!</div>
+      </section>
+
+      <!-- 2. หน้าแรกเด่นสะดุดตา (10-22s) -->
+      <section class="slide" data-sec="12" data-voice="เปิดมาเจอแบนเนอร์การ์ตูนดุ๊กดิ๊ก ตัวเลขเพื่อนกลับมาแล้วสดๆ นับถอยหลังวันงาน พร้อมปุ่มใหญ่กดง่ายทั้งเข้าห้องแชทสดและดูบัตรเข้างาน">
+        <div class="head"><span class="pill pink">HIGHLIGHT</span><h2 class="title">หน้าแรกเด่น มีการ์ตูน &amp; ยอดสด!</h2></div>
+        <div class="phone-frame"><img src="./promo-shots/01-hero.png" alt="แบนเนอร์เด่นหน้าแรก" /></div>
+        <div class="cap yel">บอกครบในจอเดียว: เพื่อนมากี่คน • 13 ห้อง • อีกกี่วันเจอกัน!</div>
+      </section>
+
+      <!-- 3. บัตร VIP + แจ้งเตือน + โหมดมืด (22-34s) -->
+      <section class="slide" data-sec="12" data-voice="มีบัตรสมาชิกสีเหลืองพร้อมป้ายวีไอพี 35 ปุ่มเหรียญของฉันอ่านชัด เลขสีแดงแจ้งเตือนโน้ตลับที่มุมบน และสลับโหมดมืดสว่างได้ในแตะเดียว">
+        <div class="head"><span class="pill sky">VIP 35 &amp; BADGES</span><h2 class="title">บัตรสมาชิก + แจ้งเตือนสีแดง</h2></div>
+        <div class="phone-frame"><img src="./promo-shots/02-member-vip.png" alt="บัตรสมาชิกและปุ่มแจ้งเตือน" /></div>
+        <div class="cap sky">แตะพระจันทร์มุมบน = สลับโหมดมืด/สว่าง • แตะชื่อมุมบน = เปิดกล่องจดหมาย!</div>
+      </section>
+
+      <!-- 4. การ์ดเดียวจบ ห้องคุย ฉ.ส. 35 (34-49s) -->
+      <section class="slide" data-sec="15" data-voice="เราจับกล่องเพื่อนออนไลน์กับห้องแชทมารวมเป็นใบเดียว ชื่อห้องคุย ฉ.ส. 35 มีจุดเขียวบอกว่าออนไลน์คุยสดได้เลย หรือถ้าไม่มีคนก็ฝากข้อความทิ้งไว้ได้ เก็บให้ 15 วันค่ะ">
+        <div class="head"><span class="pill">UNIFIED CHAT HUB</span><h2 class="title">ดูง่ายในใบเดียว: สดหรือฝากไว้!</h2></div>
+        <div class="phone-frame"><img src="./promo-shots/03-unified-chat.png" alt="การ์ดรวมห้องคุย ฉ.ส. 35" /></div>
+        <div class="cap lime">จุดเขียวกะพริบทั้งห้องรวม &amp; ห้องแยก • มีคู่มือสั้น 3 ข้อใต้ปุ่ม!</div>
+      </section>
+
+      <!-- 5. แชทสดสไตล์ LINE (49-62s) -->
+      <section class="slide" data-sec="13" data-voice="พอเข้าห้องแชทสด ใช้รูปจริงเพื่อนเป็นวงกลมเหมือนไลน์ มีสติกเกอร์คำพูดตัวโต บับเบิลสีป๊อปเด้งดึ๋ง จุดกำลังพิมพ์กระโดด และล้างแชทเก่าอัตโนมัติทุก 15 วันค่ะ">
+        <div class="head"><span class="pill yel">LIVE CHAT ★</span><h2 class="title">แชทสดสไตล์ LINE รูปจริงวงกลม!</h2></div>
+        <div class="phone-frame"><img src="./promo-shots/04-live-chat.png" alt="หน้าห้องแชทสดจริง" /></div>
+        <div class="cap pink">บับเบิลเด้งดึ๋ง • อิโมจิลอย • สติกเกอร์ตัวโต • ล้างแชททุก 15 วัน!</div>
+      </section>
+
+      <!-- 6. โพสต์อิท & โน้ตลับข้ามห้อง (62-74s) -->
+      <section class="slide" data-sec="12" data-voice="ฟีเจอร์ใหม่สุดคิวต์ แตะชื่อหรือรูปเพื่อนห้องไหนก็ได้ แปะโพสต์อิทแซวโชว์บนหน้าเพื่อน หรือส่งโน้ตลับส่วนตัวที่เห็นกันแค่สองคนเท่านั้น แม้แอดมินก็อ่านไม่ได้ค่ะ">
+        <div class="head"><span class="pill pink">NEW • CROSS-ROOM</span><h2 class="title">แปะโพสต์อิท &amp; ส่งโน้ตลับ 2 คน!</h2></div>
+        <div class="mock-notes">
+          <div class="p-grid">
+            <div class="postit y">📌 แอบกินขนมใต้โต๊ะด้วยกัน จำได้ไหม!<br/><small>— ตุ๊กตา (6/2)</small></div>
+            <div class="postit p">💖 คิดถึงนะ เจอกันวันงานเลี้ยงรุ่น!<br/><small>— นก (6/5)</small></div>
+          </div>
+          <div class="secret">
+            <div style="flex:1;">
+              <strong style="font-family:'Mitr',sans-serif;font-size:1rem;">🔒 โน้ตลับส่วนตัว (Inbox)</strong><br/>
+              <span style="font-size:.86rem;">เห็นกันแค่ผู้ส่งกับผู้รับ 2 คนเท่านั้น<br/>เข้าแอพมามีเลขแดงเด้งทันที!</span>
+            </div>
+            <span class="s-badge">2</span>
+          </div>
+          <div class="cap sky">ใช้ได้ทั้งเพื่อนห้องเดียวกัน &amp; ข้ามห้องทั้ง 12 ห้อง!</div>
+        </div>
+      </section>
+
+      <!-- 7. ติดตั้ง 1 คลิก & CTA (74-85s) -->
+      <section class="slide" data-sec="11" data-voice="ติดตั้งเป็นแอพหน้าจอได้ทั้งมือถือ คอม และแมค จากการ์ดสีฟ้าหน้าแรก ใช้รหัสรุ่นเดิมได้เลย ข้อมูลเพื่อนทั้ง 66 คนอยู่ครบ 100 เปอร์เซ็นต์ รีบเข้ามากอดเพื่อนกันนะคะ">
+        <div class="head"><span class="pill">INSTALL • 0 MB</span><h2 class="title">ติดตั้งหน้าจอ + รหัสเดิมใช้ได้!</h2></div>
+        <div class="steps">
+          <div class="step"><b>1</b><span>เปิดจาก LINE → แตะ <strong>⋮ → เปิดในเบราว์เซอร์อื่น</strong></span></div>
+          <div class="step"><b>2</b><span><strong>Android / Windows / Mac:</strong> กดการ์ดสีฟ้า <strong>“ติดตั้งเลย (1 คลิก)”</strong></span></div>
+          <div class="step"><b>3</b><span><strong>iPhone (Safari):</strong> แตะ <strong>แชร์ → เพิ่มไปยังหน้าจอโฮม</strong></span></div>
+        </div>
+        <div class="cap lime">🔑 ใช้รหัสรุ่นเดิม • ข้อมูลเพื่อน 66 คนอยู่ครบ 100%!</div>
+      </section>
+    </main>
+    <footer class="ctrl">
+      <button type="button" id="prevBtn" class="sec">‹</button>
+      <button type="button" id="playBtn">❚❚</button>
+      <button type="button" id="voiceBtn" class="sec" title="เปิดเสียงพากย์ไทย">🔇 เสียง</button>
+      <span class="tm" id="tm">0:00 / 1:25</span>
+      <button type="button" id="nextBtn" class="sec">›</button>
+    </footer>
+  </div>
+
+  <script>
+    const slides = [...document.querySelectorAll('.slide')];
+    const barsEl = document.getElementById('bars');
+    const total = slides.reduce((s, el) => s + Number(el.dataset.sec), 0);
+    barsEl.innerHTML = slides.map(() => '<div class="bar"><i></i></div>').join('');
+    const fills = [...barsEl.querySelectorAll('i')];
+    let idx = 0, elapsed = 0, playing = true, voiceOn = false, last = performance.now();
+
+    function speak(text) {
+      if (!voiceOn || !('speechSynthesis' in window)) return;
+      try {
+        speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = 'th-TH'; u.rate = 1.05;
+        speechSynthesis.speak(u);
+      } catch {}
+    }
+    function show(n) {
+      idx = (n + slides.length) % slides.length;
+      elapsed = 0;
+      slides.forEach((s, i) => s.classList.toggle('on', i === idx));
+      barsEl.querySelectorAll('.bar').forEach((b, i) => {
+        b.classList.toggle('done', i < idx);
+        fills[i].style.width = i < idx ? '100%' : '0%';
+      });
+      speak(slides[idx].dataset.voice || '');
+    }
+    const fmt = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+    function loop(now) {
+      const dt = (now - last) / 1000;
+      last = now;
+      if (playing) {
+        const dur = Number(slides[idx].dataset.sec);
+        elapsed += dt;
+        fills[idx].style.width = `${Math.min(100, (elapsed / dur) * 100)}%`;
+        const before = slides.slice(0, idx).reduce((s, el) => s + Number(el.dataset.sec), 0);
+        document.getElementById('tm').textContent = `${fmt(Math.min(total, before + elapsed))} / ${fmt(total)}`;
+        if (elapsed >= dur) {
+          if (idx < slides.length - 1) show(idx + 1);
+          else { playing = false; document.getElementById('playBtn').textContent = '▶'; }
+        }
+      }
+      requestAnimationFrame(loop);
+    }
+    document.getElementById('playBtn').onclick = () => {
+      if (!playing && idx === slides.length - 1 && elapsed >= Number(slides[idx].dataset.sec)) show(0);
+      playing = !playing;
+      if (!playing) window.speechSynthesis?.cancel();
+      document.getElementById('playBtn').textContent = playing ? '❚❚' : '▶';
+    };
+    document.getElementById('voiceBtn').onclick = (e) => {
+      voiceOn = !voiceOn;
+      e.target.classList.toggle('on', voiceOn);
+      e.target.textContent = voiceOn ? '🔊 เสียง' : '🔇 เสียง';
+      if (voiceOn) speak(slides[idx].dataset.voice || '');
+      else window.speechSynthesis?.cancel();
+    };
+    document.getElementById('prevBtn').onclick = () => show(idx - 1);
+    document.getElementById('nextBtn').onclick = () => show(idx + 1);
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
