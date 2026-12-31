@@ -524,3 +524,4 @@ h2 .emo, h3 .emo, h4 .emo, .toggle-row strong .emo, .yb-meta-list .emo { color: 
 .yb-avatar-circle { flex: 0 0 auto; background-image: radial-gradient(120% 90% at 20% 0%, rgba(255, 255, 255, 0.5), transparent 60%), linear-gradient(200deg, transparent 40%, rgba(124, 58, 237, 0.45)) !important; }
 h3[style*="#FFF"] .emo { color: var(--champagne-light); }
 #musicBtn .emo { color: #3C2E0D; }
+.badge .emo, .btn .emo { margin-right: 0 !important; }
