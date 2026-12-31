@@ -1,11 +1,11 @@
-const CACHE_NAME = 'chs35-pwa-v44';
+const CACHE_NAME = 'chs35-pwa-v45';
 const STATIC_ASSETS = [
   './',
   './index.html',
   './demo-guide.html',
   './manifest.webmanifest',
-  './css/styles.css?v=44',
-  './css/premium.css?v=44',
+  './css/styles.css?v=45',
+  './css/premium.css?v=45',
   './js/icons.js',
   './js/emoji-icons.js',
   './js/home-parts.js',
@@ -39,10 +39,13 @@ const STATIC_ASSETS = [
   './js/line-group.js',
   './js/birthday.js',
   './js/regulars.js',
+  './js/live-chat.js',
+  './js/chat-push.js',
+  './js/chat-demo.js',
   './js/pics.js',
   './js/faces.js',
   './js/editors.js',
-  './js/app.js?v=44',
+  './js/app.js?v=45',
   './public/images/chslogo.png',
   './public/images/happy-genx-animated.svg'
 ];
@@ -79,5 +82,36 @@ self.addEventListener('fetch', (event) => {
         return res;
       })
       .catch(() => caches.match(event.request))
+  );
+});
+
+// แจ้งเตือนแชทตอนปิดแอพ (supabase/functions/chat-push) ห้องเดียวกันแทนที่อันเก่า ไม่กองเต็มจอ
+self.addEventListener('push', (event) => {
+  let d = {};
+  try {
+    d = event.data.json();
+  } catch {}
+  const room = Number(d.room) || 0;
+  event.waitUntil(
+    Promise.all([
+      self.registration.showNotification(String(d.title || 'ฉ.ส. 35'), {
+        body: String(d.body || 'มีข้อความใหม่'), tag: `chat-${room}`, renotify: true, lang: 'th',
+        icon: './public/images/chslogo.png', badge: './public/images/chslogo.png', data: { room }
+      }),
+      self.navigator.setAppBadge?.(Number(d.n) || 1).catch(() => {})
+    ])
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const room = Number(event.notification.data?.room) || 0;
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      const open = list.find((c) => 'focus' in c);
+      if (!open) return self.clients.openWindow(`./#chat-${room}`);
+      open.postMessage({ openChat: room });
+      return open.focus();
+    })
   );
 });

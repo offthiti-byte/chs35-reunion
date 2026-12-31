@@ -56,7 +56,7 @@ const SOURCES = [
   },
   { kind: 'card', icon: '💌', label: 'การ์ดใหม่', list: (c) => newCards(c), text: (x) => `${x.owner.nickname} โพสต์การ์ด “ฉันคือ ฉ.ส. 35”`, tab: 'stories', view: { stories: 'photos' } },
   // แชทไหลเร็ว จึงขึ้นเฉพาะข้อความล่าสุด
-  { kind: 'chat', icon: '💬', label: 'แชทรวม', list: (c) => c.state.globalChat.slice(-1), text: (m) => `${m.authorName}: ${m.content || 'ส่งข้อความใหม่'}`, tab: 'stories', view: { stories: 'global_chat' } },
+  { kind: 'chat', icon: '💬', label: 'แชทรวม', list: (c) => c.lastShared || c.state.globalChat.slice(-1), text: (m) => `${m.authorName}: ${m.content || 'ส่งข้อความใหม่'}`, tab: 'stories', view: { stories: 'global_chat' } },
   { kind: 'health', icon: '🌿', label: 'วัยเรา คุยกันได้', list: (c) => c.state.healthQA, text: (q) => q.question, tab: 'stories', view: { stories: 'health_qa' } },
   { kind: 'trip', icon: '✈️', label: 'ทริปใหม่', list: (c) => c.state.trips, text: (t) => t.title, tab: 'register', view: { register: 'travel' } },
   { kind: 'rally', icon: '🙏', label: 'กิจกรรม', list: (c) => c.state.rallies, text: (r) => r.title, tab: 'register', view: { register: 'travel' } },

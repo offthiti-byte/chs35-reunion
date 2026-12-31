@@ -198,6 +198,8 @@ export const FACE_CACHE = 'chs35-faces'; // รูปเพื่อนที่
 export function signOutDevice() {
   [ACCESS_KEY, STORAGE_KEY, PENDING_KEY, CACHE_KEY].forEach((k) => localStorage.removeItem(k));
   globalThis.caches?.delete(FACE_CACHE).catch(() => {});
+  ['chs35_chat_read', 'chs35_push_rooms'].forEach((k) => localStorage.removeItem(k));
+  navigator.serviceWorker?.getRegistration?.().then((r) => r?.pushManager?.getSubscription()).then((s) => s?.unsubscribe()).catch(() => {});
 }
 
 // เลขบัญชีตัวอย่างที่ติดมากับโค้ด ห้ามแสดงหรือสร้าง QR เพราะอาจเป็นบัญชีของคนอื่น
@@ -245,16 +247,19 @@ export function connectSync(handlers) {
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** เรียกฟังก์ชันบนเซิร์ฟเวอร์ ถ้าคนใช้พร้อมกันมากจนเซิร์ฟเวอร์ตอบไม่ทัน จะรอสั้นๆ แล้วลองใหม่เอง (ส่งซ้ำไม่ทำให้ข้อมูลซ้ำ เพราะรวมตาม id) */
-export async function callServer(name, body, tries = 4) {
+export const callServer = (name, body) => callPlain(name, { p_code: access.code, p_device: access.device, ...body });
+
+/** เหมือน callServer แต่ไม่แนบรหัส ใช้กับฟังก์ชันที่ตรวจบัตรผ่านเอง (js/live-chat.js) */
+export async function callPlain(name, body, tries = 4) {
   const cfg = loadCloudConfig();
   const res = await fetch(`${cfg.supabaseUrl}/rest/v1/rpc/${name}`, {
     method: 'POST',
     headers: { apikey: cfg.supabaseAnonKey, Authorization: `Bearer ${cfg.supabaseAnonKey}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ p_code: access.code, p_device: access.device, ...body })
+    body: JSON.stringify(body)
   });
   if (res.status >= 500 && tries > 1) {
     await wait((5 - tries) * 500 + Math.random() * 1500);
-    return callServer(name, body, tries - 1);
+    return callPlain(name, body, tries - 1);
   }
   if (!res.ok) throw new Error(`server ${res.status}`);
   const out = await res.json();

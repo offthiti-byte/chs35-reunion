@@ -81,6 +81,7 @@ import { renderRegulars, bindRegulars } from './regulars.js';
 import { renderRoomRace, bindRoomRace, raceOf, leaderLabel } from './room-race.js';
 import { renderLineGroup, inviteLink, LINK_HELP } from './line-group.js';
 import { openPollEditor, askDeletePoll, openAnnouncementEditor, askDeleteAnnouncement, confirmDelete, canEditPost } from './editors.js';
+import { initChat, refreshChat, chatUserChanged, renderOnlineBar, renderChatTile, renderChatList, renderRoomTile, openChat, sentCount, lastShared, chatPurge } from './live-chat.js';
 import { renderBadgeRow, bindBadgeRow, badgeButton, openBadges, watchBadges, awardBadge, forgetBadges } from './badges.js';
 import { loadPics, picTag, hasPic, shrinkPic, savePic, picError } from './pics.js';
 
@@ -101,7 +102,7 @@ let state = loadState();
 let currentTab = 'home';
 let selectedRoomFilter = 1;
 let yearbookSearch = '';
-let storiesSubTab = 'stories'; // 'stories' | 'photos' | 'global_chat' | 'health_qa'
+let storiesSubTab = 'global_chat'; // 'global_chat' | 'stories' | 'photos' | 'health_qa'
 let storyRoomFilter = 'all';
 let pollsSubTab = 'polls'; // 'polls' | 'songs'
 let registerSubTab = 'rsvp'; // 'rsvp' | 'travel' | 'shops'
@@ -125,9 +126,6 @@ window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   deferredInstallPrompt = e;
 });
-let activeRecorder = null;
-let activeMicStream = null;
-let voiceTimerInterval = null;
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
@@ -774,6 +772,7 @@ let wasWaiting = !IS_DEMO && isWaiting();
 let justApproved = false;
 
 function adoptRemote(shared) {
+  chatUserChanged();
   const links = myLinks(shared.profiles);
   if (wasWaiting && links.some((m) => m.approved)) justApproved = true;
   wasWaiting = isWaiting();
@@ -1602,6 +1601,12 @@ function bindLostRoomBanner() {
     toast: showToast,
     celebrate: celebrateBlossoms,
     getState: () => state,
+    liveChats: sentCount(),
+    lastShared: lastShared(),
+    dropOld: (list, id) => {
+      state[list] = state[list].filter((x) => x.id !== id);
+      persist();
+    },
     getMe: () => getActiveProfile(state),
     roomCode: (id) => getRoomCode(state, id),
     pickPhoto: async (file) => (await compressImageFile(file, 720, 0.74)).dataUrl,
@@ -1721,7 +1726,7 @@ function badgeContext() {
 const QUICK_TILES = [
   ['ticket', 'ลงทะเบียน', '#C8193C', () => ((registerSubTab = 'rsvp'), setTab('register'))],
   ['book', 'หนังสือรุ่น', '#1D4ED8', () => setTab('yearbook')],
-  ['chat', 'แชทรวม', '#0E7490', () => ((storiesSubTab = 'global_chat'), setTab('stories'))],
+  ['chat', 'แชทสด', '#0E7490', () => openChat(0)],
   ['camera', 'อวดภาพ', '#A21CAF', () => ((storiesSubTab = 'photos'), setTab('stories'))],
   ['vote', 'โหวต', '#B45309', () => ((pollsSubTab = 'polls'), setTab('polls'))],
   ['music', 'เพลงรุ่นเรา', '#6D28D9', () => goSongs()],
@@ -1947,6 +1952,8 @@ function renderHome() {
   return `
     <section class="view-section">
       ${renderHello({ me, status: myStatus(), room: getRoomCode(state, me.roomId), esc, extra: renderBadgeRow(badgeContext()) })}
+      <div data-slot="online" style="margin-bottom:14px;">${renderOnlineBar()}</div>
+      <div data-slot="chat" style="margin-bottom:18px;">${renderChatTile()}</div>
       ${myStatus() === 'guest' ? folded.first : ''}
       ${renderStories(newsContext())}
       ${renderNewCards(newsContext())}
@@ -2493,9 +2500,6 @@ function renderYearbook() {
   });
 
   const roomReps = activeRoom ? getRoomReps(state, activeRoom.id) : [];
-  const roomMsgs = activeRoom && hasRoomAccess
-    ? state.roomMessages.filter((m) => Number(m.roomId) === Number(activeRoom.id))
-    : [];
   const activeRoomCount = activeRoom
     ? state.profiles.filter((p) => Number(p.roomId) === activeRoom.id).length
     : state.profiles.length;
@@ -2661,62 +2665,8 @@ function renderYearbook() {
           </div>
         </div>
 
-        <!-- Internal Classroom Group Chat (แชทรวมคุยกันภายในห้อง ม.6.x) -->
-        <div class="card card-warm">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
-            <div>
-              <h3 style="font-size:1.12rem;">💬 แชทห้อง ${activeRoom.code}</h3>
-              <p style="font-size:0.86rem;color:var(--ink-muted);margin:0;">เห็นเฉพาะเพื่อนในห้องนี้</p>
-            </div>
-            <span class="badge-soft badge-green">${roomMsgs.length} ข้อความ</span>
-          </div>
-
-          <div class="lounge-messages">
-            ${
-              roomMsgs.length
-                ? roomMsgs
-                    .map(
-                      (m) => `
-                  <div class="lounge-msg ${m.type === 'line_invite' ? 'type-line' : m.type === 'intro' ? 'type-intro' : ''}">
-                    <div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:4px;font-size:0.84rem;">
-                      <strong style="color:var(--navy);">${esc(m.authorName)}</strong>
-                      <span style="color:var(--ink-muted);">${esc(m.createdAt)}</span>
-                    </div>
-                    <p style="margin:0;font-size:0.95rem;">${esc(m.content)}</p>
-                    ${
-                      m.audioDataUrl
-                        ? `<div style="margin-top:8px;">
-                             <audio controls preload="none" src="${m.audioDataUrl}" style="width:100%;max-width:340px;height:40px;"></audio>
-                             <div style="font-size:0.74rem;color:var(--ink-muted);">🎙️ ข้อความเสียง ${esc(m.audioDuration || '')} (${m.audioKb || 30} KB • ล้างอัตโนมัติทุก ${state.chatRetentionDays || 90} วัน)</div>
-                           </div>`
-                        : ''
-                    }
-                  </div>`
-                    )
-                    .join('')
-                : `<p style="color:var(--ink-muted);text-align:center;padding:10px 0;">ยังไม่มีข้อความในห้อง ${activeRoom.code} — ทักทายเพื่อนเป็นคนแรกเลย!</p>`
-            }
-          </div>
-
-          <form id="roomLoungeForm" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-            <select id="loungeMsgType" class="input" style="max-width:210px;min-height:42px;">
-              <option value="intro">👋 แนะนำตัวเพื่อนร่วมห้อง</option>
-              <option value="chat">💬 คุยกันภายในห้อง</option>
-              <option value="line_invite">📱 ชวนเข้ากลุ่ม LINE ห้อง</option>
-            </select>
-            <input type="text" id="loungeMsgInput" class="input" style="flex:1;min-width:200px;min-height:42px;"
-              placeholder="พิมพ์ข้อความคุยกับเพื่อน ${activeRoom.code}..." required />
-            <button type="submit" class="btn btn-navy btn-sm">ส่งข้อความ</button>
-            <button type="button" id="roomVoiceRecBtn" class="btn btn-primary btn-sm" title="อัดเสียงทักทายเพื่อนในห้อง (สูงสุด 30 วินาที)">🎙️ อัดเสียงส่งห้อง</button>
-          </form>
-          <div id="voiceRecStatusBar" style="display:none;margin-top:10px;padding:10px 14px;border-radius:12px;background:var(--coral-soft);border:1.5px solid var(--coral);align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-            <strong style="color:var(--coral);" id="voiceRecTimerLbl">🔴 กำลังอัดเสียง 00:00 / 00:30 ...</strong>
-            <div class="btn-row" style="gap:8px;">
-              <button type="button" id="voiceStopSendBtn" class="btn btn-green btn-sm" style="min-height:38px;">⏹️ หยุดและส่งเสียง</button>
-              <button type="button" id="voiceCancelBtn" class="btn btn-outline btn-sm" style="min-height:38px;">ยกเลิก</button>
-            </div>
-          </div>
-        </div>
+        <!-- แชทสดของห้อง (js/live-chat.js) -->
+        <div style="margin-bottom:18px;">${renderRoomTile(activeRoom.id)}</div>
       `
           : ''
       }
@@ -3037,133 +2987,6 @@ function bindYearbookEvents() {
         setTab('stories');
       };
     }
-
-    const loungeForm = document.getElementById('roomLoungeForm');
-    if (loungeForm) {
-      loungeForm.onsubmit = (e) => {
-        e.preventDefault();
-        const input = document.getElementById('loungeMsgInput');
-        const type = document.getElementById('loungeMsgType').value;
-        const text = input.value.trim();
-        if (!text) return;
-        const me = getActiveProfile(state);
-        state.roomMessages.push({
-          id: `rm-${Date.now()}`,
-          roomId: activeRoom.id,
-          authorId: me.id,
-          authorName: `${me.nickname} (${getRoomCode(state, me.roomId)})`,
-          type,
-          content: text,
-          createdAt: 'เมื่อสักครู่',
-          createdAtMs: Date.now()
-        });
-        persist();
-        render();
-        showToast(`ส่งข้อความเข้ากระดานห้อง ${activeRoom.code} แล้ว!`);
-      };
-    }
-
-    // Voice Note Recorder for Classroom Chat (30s max, ultra-lightweight ~24kbps Opus/MP4)
-    const recBtn = document.getElementById('roomVoiceRecBtn');
-    const statusBar = document.getElementById('voiceRecStatusBar');
-    const timerLbl = document.getElementById('voiceRecTimerLbl');
-    const stopSendBtn = document.getElementById('voiceStopSendBtn');
-    const cancelRecBtn = document.getElementById('voiceCancelBtn');
-
-    const cleanupMic = () => {
-      if (voiceTimerInterval) clearInterval(voiceTimerInterval);
-      voiceTimerInterval = null;
-      if (activeMicStream) {
-        activeMicStream.getTracks().forEach((t) => t.stop());
-        activeMicStream = null;
-      }
-      activeRecorder = null;
-      if (statusBar) statusBar.style.display = 'none';
-      if (recBtn) recBtn.disabled = false;
-    };
-
-    if (recBtn && statusBar) {
-      recBtn.onclick = async () => {
-        if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
-          showToast('เบราว์เซอร์นี้ไม่รองรับการอัดเสียง แนะนำเปิดผ่าน Chrome / Safari ครับ');
-          return;
-        }
-        try {
-          activeMicStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-          const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
-            ? 'audio/webm;codecs=opus'
-            : MediaRecorder.isTypeSupported('audio/mp4')
-            ? 'audio/mp4'
-            : '';
-          const opts = mimeType ? { mimeType, audioBitsPerSecond: 24000 } : { audioBitsPerSecond: 24000 };
-          activeRecorder = new MediaRecorder(activeMicStream, opts);
-          const chunks = [];
-          let seconds = 0;
-          let shouldSave = true;
-
-          activeRecorder.ondataavailable = (ev) => {
-            if (ev.data && ev.data.size > 0) chunks.push(ev.data);
-          };
-          activeRecorder.onstop = () => {
-            const finalSeconds = seconds;
-            cleanupMic();
-            if (!shouldSave || !chunks.length) return;
-            const blob = new Blob(chunks, { type: mimeType || 'audio/webm' });
-            const reader = new FileReader();
-            reader.onloadend = () => {
-              const dataUrl = reader.result;
-              const kb = Math.max(1, Math.round(blob.size / 1024));
-              const me = getActiveProfile(state);
-              const caption = document.getElementById('loungeMsgInput')?.value.trim() || `🎙️ ส่งข้อความเสียงทักทายเพื่อนห้อง ${activeRoom.code}`;
-              state.roomMessages.push({
-                id: `rm-${Date.now()}`,
-                roomId: activeRoom.id,
-                authorId: me.id,
-                authorName: `${me.nickname} (${getRoomCode(state, me.roomId)})`,
-                type: 'chat',
-                content: caption,
-                audioDataUrl: dataUrl,
-                audioDuration: `0:${String(finalSeconds).padStart(2, '0')} นาที`,
-                audioKb: kb,
-                createdAt: 'เมื่อสักครู่',
-                createdAtMs: Date.now()
-              });
-              persist();
-              render();
-              showToast(`ส่งข้อความเสียงเข้าห้อง ${activeRoom.code} แล้ว (${kb} KB) 🎙️`);
-            };
-            reader.readAsDataURL(blob);
-          };
-
-          activeRecorder.start();
-          recBtn.disabled = true;
-          statusBar.style.display = 'flex';
-          timerLbl.textContent = '🔴 กำลังอัดเสียง 00:00 / 00:30 ...';
-
-          voiceTimerInterval = setInterval(() => {
-            seconds += 1;
-            timerLbl.textContent = `🔴 กำลังอัดเสียง 00:${String(seconds).padStart(2, '0')} / 00:30 ...`;
-            if (seconds >= 30 && activeRecorder?.state === 'recording') {
-              activeRecorder.stop();
-            }
-          }, 1000);
-
-          stopSendBtn.onclick = () => {
-            shouldSave = true;
-            if (activeRecorder?.state === 'recording') activeRecorder.stop();
-          };
-          cancelRecBtn.onclick = () => {
-            shouldSave = false;
-            if (activeRecorder?.state === 'recording') activeRecorder.stop();
-            else cleanupMic();
-            showToast('ยกเลิกการอัดเสียงแล้ว');
-          };
-        } catch {
-          cleanupMic();
-          showToast('กรุณาอนุญาตการใช้ไมโครโฟนบนเบราว์เซอร์เพื่ออัดเสียงทักทายเพื่อนครับ 🎙️');
-        }
-      };
-    }
   }
 }
 
@@ -3288,7 +3111,7 @@ function renderStoriesAndChat() {
       <div class="section-head" style="margin-top:4px;">
         <div>
           <h2 class="section-title">${titleIcon('chat')}<span>คุยกันทั้งรุ่น</span></h2>
-          <p class="section-sub">เล่าเรื่องเก่า อวดภาพ และแชทข้ามห้องได้ที่นี่</p>
+          <p class="section-sub">ทักปุ๊บเห็นปั๊บ คุยสดได้ทั้งห้องรวมและห้องของเรา</p>
         </div>
       </div>
 
@@ -3296,9 +3119,9 @@ function renderStoriesAndChat() {
 
       <!-- 3 Large Gen-X Sub-Tabs: Stories | Global Chat | Doctor & Nurse Health Q&A -->
       <div class="subtab-bar">
+        <button class="subtab-btn ${storiesSubTab === 'global_chat' ? 'active' : ''}" id="subGlobalChatBtn">${icon('chat', 20)}<span>แชทสด</span></button>
         <button class="subtab-btn ${storiesSubTab === 'stories' ? 'active' : ''}" id="subStoriesBtn">${icon('book', 20)}<span>เรื่องเล่า (${ownStories.length})</span></button>
         <button class="subtab-btn ${storiesSubTab === 'photos' ? 'active' : ''}" id="subPhotosBtn">${icon('camera', 20)}<span>อวดภาพ</span></button>
-        <button class="subtab-btn ${storiesSubTab === 'global_chat' ? 'active' : ''}" id="subGlobalChatBtn">${icon('chat', 20)}<span>แชทรวม (${state.globalChat.length})</span></button>
         <button class="subtab-btn ${storiesSubTab === 'health_qa' ? 'active' : ''}" id="subHealthQaBtn">${icon('leaf', 20)}<span>วัยเรา (${(state.healthQA || []).length})</span></button>
       </div>
 
@@ -3358,60 +3181,12 @@ function renderStoriesAndChat() {
       `
           : ''
       }
-      ${storiesSubTab === 'photos' ? renderClassCards(newsContext()) + renderPhotoCorner(photoApp) : ''}
+      ${storiesSubTab === 'photos' ? renderPhotoCorner(photoApp) + more('class-cards', 'การ์ดของเพื่อนในสัปดาห์นี้', renderClassCards(newsContext())) : ''}
       ${
         storiesSubTab === 'global_chat'
           ? `
-        <!-- Whole-Class Global Chat -->
-        <div class="card">
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
-            <div>
-              <h3 style="font-size:1.15rem;">💬 แชทรวมทั้งรุ่น</h3>
-              <p style="font-size:0.86rem;color:var(--ink-muted);margin:0;">โพสต์ขึ้นทันทีเพื่อให้บรรยากาศคึกคัก โดยมีประธานรุ่นและตัวแทนห้องช่วยดูแลความเรียบร้อย</p>
-            </div>
-          </div>
-
-          <!-- 1-Tap 90s Greeting Chips -->
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
-            <button type="button" class="react-chip" data-quick-greet="👋 รายงานตัวครับ/ค่ะ คิดถึงเพื่อน ฉ.ส. 35 ทุกคนมาก!">👋 รายงานตัวคิดถึงทุกคน</button>
-            <button type="button" class="react-chip" data-quick-greet="🎉 ปีนี้เจอกันงานเลี้ยงรุ่นแน่นอน เคลียร์คิวรอแล้ว!">🎉 เจอกันงานเลี้ยงรุ่นแน่นอน</button>
-            <button type="button" class="react-chip" data-quick-greet="✈️ จบทริปเลี้ยงรุ่นแล้ว จัดทริปเที่ยววัยเก๋ากันต่อเลยนะเพื่อนๆ!">✈️ ชวนเที่ยววัยเก๋า</button>
-          </div>
-
-          <div class="lounge-messages" style="max-height:420px;">
-            ${state.globalChat
-              .map(
-                (c) => `
-              <div class="lounge-msg">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;font-size:0.84rem;flex-wrap:wrap;">
-                  <div>
-                    <strong style="color:var(--navy);">${esc(c.authorName)}</strong>
-                    <span class="badge-soft" style="font-size:0.72rem;margin-left:6px;">${esc(c.topic)}</span>
-                  </div>
-                  <div style="display:flex;align-items:center;gap:6px;">
-                    <span style="color:var(--ink-muted);">${esc(c.createdAt)}</span>
-                    ${canModerate ? `<button class="btn btn-outline btn-sm" data-del-gchat="${c.id}" style="min-height:28px;padding:1px 8px;font-size:0.75rem;">ลบ</button>` : ''}
-                  </div>
-                </div>
-                <p style="margin:0;">${esc(c.content)}</p>
-              </div>`
-              )
-              .join('')}
-          </div>
-
-          <form id="globalChatForm" style="display:flex;gap:8px;flex-wrap:wrap;">
-            <select id="gcTopic" class="input" style="max-width:210px;min-height:44px;">
-              <option value="ทักทายทั้ง 12 ห้อง">👋 ทักทายทั้ง 12 ห้อง</option>
-              <option value="ตามหาเพื่อนต่างจังหวัด">🔍 ตามหาเพื่อนต่างจังหวัด</option>
-              <option value="นัดซ้อมโชว์ / กิจกรรม">🎤 นัดซ้อมโชว์ / กิจกรรม</option>
-              <option value="ชวนเที่ยววัยเก๋า">✈️ ชวนเที่ยววัยเก๋า</option>
-            </select>
-            <input type="text" id="gcInput" class="input" style="flex:1;min-width:220px;min-height:44px;"
-              placeholder="พิมพ์ข้อความคุยรวมกับเพื่อนทั้ง 12 ห้อง..." required />
-            <button type="submit" class="btn btn-primary btn-sm">ส่งแชทรวม</button>
-          </form>
-          <p style="font-size:0.78rem;color:var(--ink-muted);margin:10px 0 0;">🧹 ระบบล้างข้อความแชทเก่าอัตโนมัติทุก <strong>${state.chatRetentionDays || 90} วัน (3 เดือน)</strong> เพื่อประหยัดพื้นที่ฟรีของรุ่น</p>
-        </div>
+        ${renderChatList()}
+        ${more('chat-safe', 'คุยอย่างปลอดภัย', '<p style="margin:0;">กรรมการไม่เคยขอรหัส OTP หรือให้โอนเงินทางแชท ถ้าเพื่อนขอยืมเงิน โทรถามด้วยเบอร์ที่รู้จักก่อนเสมอ ข้อความเก่าลบเองอัตโนมัติตามที่กรรมการตั้งไว้</p>')}
       `
           : ''
       }
@@ -3556,51 +3331,6 @@ function bindStoriesEvents() {
         showToast('ตอบกลับแล้วค่ะ');
       };
     });
-  } else if (storiesSubTab === 'global_chat') {
-    document.querySelectorAll('[data-quick-greet]').forEach((b) => {
-      b.onclick = () => {
-        state.globalChat.push({
-          id: `gc-${Date.now()}`,
-          authorId: me.id,
-          authorName: `${me.nickname} (${getRoomCode(state, me.roomId)})`,
-          topic: 'ทักทายทั้ง 12 ห้อง',
-          content: b.dataset.quickGreet,
-          createdAt: 'เมื่อสักครู่',
-          createdAtMs: Date.now()
-        });
-        persist();
-        render();
-      };
-    });
-
-    document.querySelectorAll('[data-del-gchat]').forEach((b) => {
-      b.onclick = () => {
-        state.globalChat = state.globalChat.filter((x) => x.id !== b.dataset.delGchat);
-        persist();
-        render();
-        showToast('ลบข้อความเรียบร้อย (โดยผู้ดูแล)');
-      };
-    });
-
-    const gcForm = document.getElementById('globalChatForm');
-    if (gcForm) {
-      gcForm.onsubmit = (e) => {
-        e.preventDefault();
-        const text = document.getElementById('gcInput').value.trim();
-        if (!text) return;
-        state.globalChat.push({
-          id: `gc-${Date.now()}`,
-          authorId: me.id,
-          authorName: `${me.nickname} (${getRoomCode(state, me.roomId)})`,
-          topic: document.getElementById('gcTopic').value,
-          content: text,
-          createdAt: 'เมื่อสักครู่',
-          createdAtMs: Date.now()
-        });
-        persist();
-        render();
-      };
-    }
   } else if (storiesSubTab === 'health_qa') {
     const askBtn = document.getElementById('askHealthQBtn');
     if (askBtn) {
@@ -5552,6 +5282,7 @@ function bindAdminEvents() {
     if (pruneBtn) {
       pruneBtn.onclick = () => {
         const removed = pruneOldChats(state, true);
+        chatPurge().catch(() => showToast('ยังล้างห้องแชทสดไม่ได้ กรุณาลองใหม่ค่ะ'));
         persist();
         render();
         showToast(`รีเซตล้างแชทเรียบร้อยแล้ว (เคลียร์ ${removed} ข้อความ — ทำเนียบ 12 ห้องและโพลอยู่ครบ!) 🧹`);
@@ -6212,9 +5943,11 @@ function removeMembers(ids, withPosts) {
     [state.announcements, 'participants']
   ])
     (list || []).forEach((x) => x[key] && (x[key] = without(x[key])));
-  if (withPosts)
+  if (withPosts) {
+    chatPurge(ids).catch(() => showToast('ยังลบข้อความในห้องแชทสดไม่ได้ กรุณาลองใหม่ค่ะ'));
     for (const key of ['roomMessages', 'globalChat', 'stories', 'healthQA', 'carePosts', 'polls', 'announcements'])
       state[key] = (state[key] || []).filter((x) => !gone.has(x.authorId));
+  }
 }
 
 function openAppointRoomRepsModal(roomId) {
@@ -6695,6 +6428,7 @@ function render() {
   }
   watchBadges(badgeContext);
   bindFolds();
+  refreshChat();
 }
 
 function initApp() {
@@ -6754,6 +6488,7 @@ function initApp() {
   });
 
   startFaces();
+  initChat(newsContext);
   initMotion();
   moveNavGlow(currentTab);
   render();
