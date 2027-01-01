@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>ฉ.ส. 35 V55 — คลิปชวนแข่งรวมพล 13 ห้อง & บิงโกทายชื่อเล่น (1:02 นาที)</title>
+  <link rel="preload" as="image" href="./promo-shots/v55-01-desktop-race.png" />
+  <link rel="preload" as="image" href="./promo-shots/v55-02-mobile-race.png" />
+  <link rel="preload" as="image" href="./promo-shots/v55-03-bingo.png" />
+  <link rel="preload" as="image" href="./promo-shots/v55-04-welcome.png" />
+  <link rel="preload" as="image" href="./promo-shots/06-live-now.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@500;600;700&family=Mali:wght@600;700&family=Mitr:wght@600;700&family=Space+Grotesk:wght@700&family=Sriracha&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100dvh; display: grid; place-items: center;
+      background: radial-gradient(circle at 20% 10%, #2a183a 0%, #0e0e12 65%);
+      color: #111; font-family: 'Anuphan', sans-serif; padding: 10px;
+    }
+    .reel {
+      position: relative; width: min(100%, 405px); aspect-ratio: 9 / 16; max-height: 94dvh;
+      background: #F8F6F0;
+      background-image: radial-gradient(rgba(17,17,17,.1) 1.4px, transparent 1.4px);
+      background-size: 18px 18px;
+      border: 4px solid #111; border-radius: 32px; overflow: hidden;
+      box-shadow: 0 28px 70px rgba(0,0,0,.72), 0 0 0 3px #C6F135;
+      display: flex; flex-direction: column;
+      transform: translateZ(0);
+    }
+    .start-ov {
+      position: absolute; inset: 0; z-index: 30;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 15px;
+      background: linear-gradient(155deg, rgba(17,17,17,.9), rgba(45,18,58,.92));
+      padding: 24px; text-align: center;
+      transition: opacity .35s ease, visibility .35s ease;
+    }
+    .start-ov.hide { opacity: 0; visibility: hidden; pointer-events: none; }
+    .start-btn {
+      border: 3px solid #111; border-radius: 999px; background: #C6F135; color: #111;
+      font-family: 'Mitr', sans-serif; font-weight: 700; font-size: 1.18rem;
+      padding: 15px 30px; cursor: pointer; box-shadow: 5px 5px 0 #FF70A6;
+      animation: btnBeat 1s ease-in-out infinite alternate;
+      will-change: transform;
+    }
+    @keyframes btnBeat { from { transform: translate3d(0,0,0) scale(1); } to { transform: translate3d(0,-3px,0) scale(1.05); } }
+    .start-btn:active { transform: translate3d(2px,2px,0) scale(.97); box-shadow: 1px 1px 0 #FF70A6; }
+
+    .bars { display: flex; gap: 4px; padding: 10px 12px 6px; background: #111; z-index: 5; }
+    .bar { flex: 1; height: 5px; border-radius: 9px; background: rgba(255,255,255,.24); overflow: hidden; }
+    .bar > i { display: block; height: 100%; width: 100%; background: #C6F135; transform-origin: left center; transform: scaleX(0); will-change: transform; }
+    .bar.done > i { transform: scaleX(1); }
+
+    .mq {
+      background: #111; color: #C6F135; white-space: nowrap; overflow: hidden;
+      padding: 5px 0; font-family: 'Space Grotesk','Mitr',sans-serif; font-weight: 700; font-size: .78rem;
+      border-bottom: 2px solid #111; z-index: 5;
+    }
+    .mq-track { display: inline-block; will-change: transform; animation: mq 13s linear infinite; }
+    @keyframes mq { from { transform: translate3d(0,0,0); } to { transform: translate3d(-50%,0,0); } }
+
+    .stage { flex: 1; position: relative; overflow: hidden; min-height: 0; }
+    .slide {
+      position: absolute; inset: 0; padding: 14px 14px 12px;
+      display: flex; flex-direction: column; align-items: center; gap: 10px;
+      opacity: 0; visibility: hidden; pointer-events: none;
+      transform: translate3d(0, 18px, 0) scale(0.96);
+      transition: opacity .42s cubic-bezier(.22,1,.36,1), transform .48s cubic-bezier(.34,1.35,.64,1), visibility .42s;
+      will-change: opacity, transform;
+    }
+    .slide.bg-a { background: linear-gradient(165deg, #FFF7D6 0%, #FFE4EE 60%, #F8F6F0 100%); }
+    .slide.bg-b { background: linear-gradient(165deg, #E0F5FF 0%, #F8F6F0 55%, #ECFFC0 100%); }
+    .slide.bg-c { background: linear-gradient(165deg, #FFE4EE 0%, #FFF3B0 100%); }
+    .slide.bg-d { background: linear-gradient(165deg, #ECFFC0 0%, #E0F5FF 100%); }
+    .slide.on { opacity: 1; visibility: visible; pointer-events: auto; transform: translate3d(0,0,0) scale(1); z-index: 2; }
+    .slide.prev { opacity: 0; transform: translate3d(0,-14px,0) scale(1.03); z-index: 1; }
+
+    .head { width: 100%; text-align: center; flex: 0 0 auto; position: relative; }
+    .pill {
+      display: inline-block; padding: 3px 13px; border-radius: 999px; border: 2.5px solid #111;
+      background: #C6F135; color: #111; font-family: 'Space Grotesk','Mitr',sans-serif;
+      font-weight: 800; font-size: .74rem; box-shadow: 2.5px 2.5px 0 #111; transform: rotate(-2.5deg);
+    }
+    .pill.pink { background: #FF70A6; transform: rotate(2deg); }
+    .pill.sky  { background: #70D6FF; transform: rotate(-1.5deg); }
+    .pill.yel  { background: #FFD670; transform: rotate(2.5deg); }
+    .slide.on .pill { animation: popBadge .5s cubic-bezier(.34,1.56,.64,1) both; }
+    @keyframes popBadge { from { transform: scale(.65) rotate(-8deg); opacity: 0; } to { opacity: 1; } }
+
+    .title {
+      margin: 6px 0 0; font-family: 'Sriracha','Mitr',cursive;
+      font-size: clamp(1.42rem, 5.4vw, 1.78rem); line-height: 1.16; text-shadow: 2.5px 2.5px 0 #fff;
+    }
+
+    .frame {
+      flex: 1; min-height: 0; width: 96%;
+      border: 3px solid #111; border-radius: 22px; overflow: hidden;
+      background: #fff; box-shadow: 6px 6px 0 #111; position: relative;
+      display: flex; align-items: center; justify-content: center;
+      transform: translateZ(0);
+    }
+    .frame.narrow { width: 74%; max-width: 248px; }
+    .frame img {
+      display: block; width: 100%; height: 100%; object-fit: cover; object-position: top center;
+      will-change: transform;
+    }
+    .frame.contain img { object-fit: contain; object-position: center center; background: #F8F6F0; }
+    .frame.center-crop img { object-position: center 26%; }
+    .slide.on .frame img { animation: smoothZoom 10s ease-out forwards; }
+    @keyframes smoothZoom { from { transform: translate3d(0,0,0) scale(1); } to { transform: translate3d(0,-1%,0) scale(1.055); } }
+
+    /* TikTok / Reels kinetic highlight caption */
+    .cap {
+      flex: 0 0 auto; width: 100%; background: #fff; border: 2.5px solid #111; border-radius: 18px;
+      box-shadow: 4px 4px 0 #111; padding: 10px 12px; text-align: center;
+      font-family: 'Mitr', sans-serif; font-size: .9rem; line-height: 1.38;
+    }
+    .cap mark {
+      background: #C6F135; color: #111; padding: 0 5px; border-radius: 6px; font-weight: 700;
+    }
+    .cap.pink mark { background: #FF70A6; }
+    .cap.sky  mark { background: #70D6FF; }
+    .cap.yel  mark { background: #FFD670; }
+
+    .cta-card {
+      flex: 1; width: 100%; display: flex; flex-direction: column; justify-content: center; gap: 12px;
+      padding: 6px 2px;
+    }
+    .stat-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .st {
+      background: #fff; border: 2.5px solid #111; border-radius: 16px; padding: 10px 4px;
+      text-align: center; box-shadow: 3px 3px 0 #111;
+    }
+    .st strong { display: block; font-family: 'Space Grotesk', sans-serif; font-size: 1.45rem; line-height: 1.1; }
+    .st span { font-size: .74rem; font-weight: 700; }
+    .st.l { background: #C6F135; } .st.p { background: #FF70A6; } .st.s { background: #70D6FF; }
+    .step {
+      display: flex; align-items: center; gap: 10px; background: #fff;
+      border: 2.5px solid #111; border-radius: 15px; box-shadow: 3px 3px 0 #111;
+      padding: 10px 12px; font-size: .88rem; font-weight: 700; line-height: 1.36;
+    }
+    .step b {
+      flex: 0 0 auto; width: 28px; height: 28px; display: grid; place-items: center;
+      border-radius: 9px; background: #FFD670; border: 2px solid #111; font-family: 'Space Grotesk', sans-serif;
+    }
+    .go-app {
+      display: block; width: 100%; text-align: center; text-decoration: none;
+      padding: 13px 16px; border-radius: 999px; border: 3px solid #111;
+      background: #C6F135; color: #111; font-family: 'Mitr', sans-serif; font-weight: 700; font-size: 1.05rem;
+      box-shadow: 4px 4px 0 #FF2E63;
+    }
+    .go-app:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #FF2E63; }
+
+    .eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; }
+    .eq i { width: 3px; height: 100%; background: #111; border-radius: 2px; transform-origin: bottom; animation: eqb .65s ease-in-out infinite alternate; }
+    .eq i:nth-child(2) { animation-delay: .18s; } .eq i:nth-child(3) { animation-delay: .36s; }
+    .paused .eq i { animation-play-state: paused; }
+    @keyframes eqb { from { transform: scaleY(.25); } to { transform: scaleY(1); } }
+
+    .ctrl {
+      display: flex; gap: 5px; padding: 8px 10px; background: #fff; border-top: 2.5px solid #111;
+      align-items: center; justify-content: space-between; z-index: 5;
+    }
+    .ctrl button {
+      border: 2px solid #111; border-radius: 11px; background: #C6F135; color: #111;
+      font-family: 'Mitr',sans-serif; font-weight: 700; font-size: .8rem; padding: 6px 9px; cursor: pointer;
+      box-shadow: 2px 2px 0 #111; white-space: nowrap;
+    }
+    .ctrl button.sec { background: #fff; }
+    .ctrl button.on { background: #FF70A6; }
+    .tm { font-family: 'Space Grotesk',sans-serif; font-weight: 700; font-size: .8rem; display: inline-flex; align-items: center; gap: 5px; }
+  </style>
+</head>
+<body>
+  <div class="reel paused" id="reel">
+    <div class="start-ov" id="startOv">
+      <div class="pill" id="durBadge" style="font-size:.86rem;padding:4px 14px;">V55 DROP • 1:02 นาที</div>
+      <h1 style="margin:0;font-family:'Sriracha',cursive;color:#fff;font-size:2rem;line-height:1.22;text-shadow:3px 3px 0 #111;">ศึกแข่งรวมพล 13 ห้อง!<br/>+ บิงโกทายชื่อเล่น</h1>
+      <button type="button" class="start-btn" id="startBtn">▶ เล่นคลิปเลย</button>
+      <small style="color:#E5E7EB;font-weight:600;line-height:1.5;">เสียงพากย์สไตล์ Gen Z สดใส + เพลงประกอบ<br/>ภาพจากแอพจริง ฉ.ส. 35 เวอร์ชัน V55 ล่าสุด</small>
+    </div>
+
+    <div class="bars" id="bars"></div>
+    <div class="mq"><div class="mq-track">🏆 ฉ.ส. 35 V55 • แข่งรวมพล 13 ห้องขึ้นบนสุด! &nbsp;✦&nbsp; บิงโกทายชื่อเล่น • ต้อนรับเพื่อนใหม่ • LIVE เปิดกล้อง! &nbsp;✦&nbsp; 🏆 ฉ.ส. 35 V55 • แข่งรวมพล 13 ห้องขึ้นบนสุด! &nbsp;✦&nbsp; บิงโกทายชื่อเล่น • ต้อนรับเพื่อนใหม่ • LIVE เปิดกล้อง! &nbsp;✦&nbsp;</div></div>
+
+    <main class="stage" id="stage">
+      <!-- 1 -->
+      <section class="slide bg-a on" data-sec="9.74" data-audio="./public/audio/v55-1.mp3">
+        <div class="head"><span class="pill pink">V55 DROP!</span><h1 class="title">แข่งรวมพล 13 ห้อง ขึ้นบนสุด!</h1></div>
+        <div class="frame contain"><img src="./promo-shots/v55-01-desktop-race.png" alt="หน้าแรกจริงทั้งคอม แข่งรวมพล 13 ห้อง" decoding="sync" /></div>
+        <div class="cap"><mark>เปิดแอพปุ๊บเจอเลย!</mark> ทั้งบนคอมและมือถือ เด่นสุดทั้งรุ่น!</div>
+      </section>
+      <!-- 2 -->
+      <section class="slide bg-b" data-sec="9.53" data-audio="./public/audio/v55-2.mp3">
+        <div class="head"><span class="pill yel">TOP RACE • 13 ห้อง</span><h2 class="title">กดเข้าห้องตัวเอง 1 แตะ!</h2></div>
+        <div class="frame narrow"><img src="./promo-shots/v55-02-mobile-race.png" alt="หน้าจอมือถือ แข่งรวมพล 13 ห้อง" decoding="sync" /></div>
+        <div class="cap sky">ครบ <mark>ม.6.1 – ม.6.12 + ม.ต้น</mark> ดันห้องเราขึ้นที่ 1 กันเถอะ!</div>
+      </section>
+      <!-- 3 -->
+      <section class="slide bg-c" data-sec="10.78" data-audio="./public/audio/v55-3.mp3">
+        <div class="head"><span class="pill">NEW • เกมรวมร่าง</span><h2 class="title">บิงโก + ทายชื่อเล่น 3×3!</h2></div>
+        <div class="frame contain"><img src="./promo-shots/v55-03-bingo.png" alt="เกมบิงโกทายชื่อเล่น ฉ.ส. 35" decoding="sync" /></div>
+        <div class="cap pink">ทายถูกปั๊มเขียวมะนาว • เรียงครบ <mark>3 ช่อง = BINGO!</mark></div>
+      </section>
+      <!-- 4 -->
+      <section class="slide bg-d" data-sec="10.56" data-audio="./public/audio/v55-4.mp3">
+        <div class="head"><span class="pill sky">NEW FRIEND ★</span><h2 class="title">ป้ายต้อนรับ + เสียงทักทาย!</h2></div>
+        <div class="frame contain center-crop"><img src="./promo-shots/v55-04-welcome.png" alt="ป้ายต้อนรับเพื่อนใหม่ค้างจอพร้อมเสียงทักทาย" decoding="sync" /></div>
+        <div class="cap yel">ขึ้นชื่อ+ห้องค้างจอ • ทักเสียง <mark>“สวัสดี สบายดีหรือเปล่า?”</mark></div>
+      </section>
+      <!-- 5 -->
+      <section class="slide bg-a" data-sec="10.15" data-audio="./public/audio/v55-5.mp3">
+        <div class="head"><span class="pill pink">ALL-IN-ONE</span><h2 class="title">ของเดิมครบ LIVE &amp; แก้รูปได้!</h2></div>
+        <div class="frame contain"><img src="./promo-shots/06-live-now.png" alt="ป้าย LIVE NOW เปิดกล้องคุยสด" decoding="sync" /></div>
+        <div class="cap">แชทสดรูปจริง • <mark>LIVE Google Meet</mark> • แก้ข้อมูลได้ที่ “บัญชีของฉัน”</div>
+      </section>
+      <!-- 6 -->
+      <section class="slide bg-b" data-sec="11.30" data-audio="./public/audio/v55-6.mp3">
+        <div class="head"><span class="pill">CHECK IN NOW!</span><h2 class="title">รีบดันห้องเราขึ้นที่ 1 เลย!</h2></div>
+        <div class="cta-card">
+          <div class="stat-row">
+            <div class="st l"><strong>73+</strong><span>เพื่อนกลับมาแล้ว</span></div>
+            <div class="st s"><strong>13</strong><span>ห้องแข่งรวมพล</span></div>
+            <div class="st p"><strong>0 MB</strong><span>ไม่ต้องโหลดสโตร์</span></div>
+          </div>
+          <div class="step"><b>1</b><span>เพื่อนเดิม<strong>ปิดแอพแล้วเปิดใหม่ 1 รอบ</strong> ใช้ต่อได้เลย!</span></div>
+          <div class="step"><b>2</b><span>เพื่อนใหม่เข้าด้วยรหัสรุ่น → ลงทะเบียนเลือกห้อง</span></div>
+          <div class="step"><b>3</b><span>ชวนเพื่อนห้องเดียวกันมากดเช็กชื่อ + แข่งบิงโก!</span></div>
+          <a class="go-app" href="./?openExternalBrowser=1" target="_blank" rel="noopener">เข้าแอพ ฉ.ส. 35 เลย! →</a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="ctrl">
+      <button type="button" id="prevBtn" class="sec" aria-label="ก่อนหน้า">‹</button>
+      <button type="button" id="playBtn" aria-label="เล่นหรือหยุด">▶</button>
+      <button type="button" id="voiceBtn" class="on" aria-label="เสียงพากย์">พากย์</button>
+      <button type="button" id="bgmBtn" class="on" aria-label="เพลงประกอบ">♪ เพลง</button>
+      <span class="tm"><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span><span id="tm">0:00</span></span>
+      <button type="button" id="nextBtn" class="sec" aria-label="ถัดไป">›</button>
+    </footer>
+
+    <audio id="vo" preload="auto" playsinline></audio>
+    <audio id="bgm" src="./public/audio/bgm-pop.m4a" preload="auto" loop playsinline></audio>
+  </div>
+
+  <script>
+    const reel = document.getElementById('reel');
+    const slides = [...document.querySelectorAll('.slide')];
+    const barsEl = document.getElementById('bars');
+    const vo = document.getElementById('vo');
+    const bgm = document.getElementById('bgm');
+    const startOv = document.getElementById('startOv');
+    const playBtn = document.getElementById('playBtn');
+    const tm = document.getElementById('tm');
+
+    barsEl.innerHTML = slides.map(() => '<div class="bar"><i></i></div>').join('');
+    const barDivs = [...barsEl.querySelectorAll('.bar')];
+    const fills = [...barsEl.querySelectorAll('i')];
+
+    slides.forEach((s) => { const a = new Audio(); a.preload = 'auto'; a.src = s.dataset.audio; });
+    const durs = slides.map((s) => Number(s.dataset.sec));
+    const total = durs.reduce((a, b) => a + b, 0);
+
+    let idx = 0, elapsed = 0, playing = false, voiceOn = true, bgmOn = true, started = false, last = performance.now();
+    bgm.volume = 0.16;
+
+    function syncBgm() {
+      bgm.muted = !bgmOn;
+      bgm.volume = voiceOn ? 0.16 : 0.34;
+      if (playing && bgmOn) bgm.play().catch(() => {});
+      else bgm.pause();
+    }
+    function playVoice(i) {
+      vo.src = slides[i].dataset.audio;
+      vo.currentTime = 0;
+      vo.muted = !voiceOn;
+      vo.volume = 1.0;
+      if (playing && voiceOn) vo.play().catch(() => {});
+    }
+    function show(n) {
+      const old = idx;
+      idx = (n + slides.length) % slides.length;
+      elapsed = 0;
+      slides.forEach((s, i) => {
+        s.classList.toggle('on', i === idx);
+        s.classList.toggle('prev', i === old && old !== idx);
+      });
+      barDivs.forEach((b, i) => {
+        b.classList.toggle('done', i < idx);
+        if (i !== idx) fills[i].style.transform = i < idx ? 'scaleX(1)' : 'scaleX(0)';
+      });
+      if (started) { playVoice(idx); syncBgm(); }
+    }
+    vo.addEventListener('ended', () => {
+      if (!playing) return;
+      if (idx < slides.length - 1) show(idx + 1);
+      else finish();
+    });
+    function finish() {
+      playing = false;
+      reel.classList.add('paused');
+      playBtn.textContent = '▶';
+      fills[idx].style.transform = 'scaleX(1)';
+      bgm.volume = 0.25;
+      setTimeout(() => bgm.pause(), 1800);
+    }
+    const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+    function loop(now) {
+      const dt = Math.min(0.1, (now - last) / 1000);
+      last = now;
+      if (playing) {
+        const dur = (vo.duration && isFinite(vo.duration) && vo.duration > 1) ? vo.duration : durs[idx];
+        elapsed = (!vo.paused && !vo.ended && vo.currentTime > 0) ? vo.currentTime : elapsed + dt;
+        fills[idx].style.transform = `scaleX(${Math.min(1, elapsed / dur).toFixed(4)})`;
+        const before = durs.slice(0, idx).reduce((a, b) => a + b, 0);
+        tm.textContent = fmt(Math.min(total, before + elapsed));
+        if (elapsed >= dur + 0.35 && (vo.paused || vo.ended)) {
+          if (idx < slides.length - 1) show(idx + 1);
+          else finish();
+        }
+      }
+      requestAnimationFrame(loop);
+    }
+    function startClip() {
+      started = true;
+      startOv.classList.add('hide');
+      playing = true;
+      reel.classList.remove('paused');
+      playBtn.textContent = '❚❚';
+      show(0);
+    }
+    document.getElementById('startBtn').onclick = startClip;
+    playBtn.onclick = () => {
+      if (!started) return startClip();
+      if (!playing && idx === slides.length - 1 && elapsed >= durs[idx] - 0.5) {
+        playing = true; reel.classList.remove('paused'); playBtn.textContent = '❚❚'; return show(0);
+      }
+      playing = !playing;
+      reel.classList.toggle('paused', !playing);
+      playBtn.textContent = playing ? '❚❚' : '▶';
+      if (playing) { if (voiceOn) vo.play().catch(() => {}); } else vo.pause();
+      syncBgm();
+    };
+    document.getElementById('voiceBtn').onclick = (e) => {
+      voiceOn = !voiceOn; vo.muted = !voiceOn;
+      e.currentTarget.classList.toggle('on', voiceOn); e.currentTarget.classList.toggle('sec', !voiceOn);
+      if (voiceOn && playing && started) vo.play().catch(() => {});
+      syncBgm();
+    };
+    document.getElementById('bgmBtn').onclick = (e) => {
+      bgmOn = !bgmOn;
+      e.currentTarget.classList.toggle('on', bgmOn); e.currentTarget.classList.toggle('sec', !bgmOn);
+      syncBgm();
+    };
+    document.getElementById('prevBtn').onclick = () => { if (!started) return startClip(); show(idx - 1); };
+    document.getElementById('nextBtn').onclick = () => { if (!started) return startClip(); show(idx + 1); };
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
