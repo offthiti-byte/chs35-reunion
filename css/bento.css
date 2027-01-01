@@ -110,7 +110,8 @@ html[data-theme="midnight"] .sk::after { background: linear-gradient(100deg, tra
 @media (min-width: 900px) {
   .bento { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
   .bento { grid-auto-flow: dense; }
-  .bento > .half, .bento > .member-card, .bento > .tile-w, .bento > #sec-line { grid-column: span 2; }
+  .bento > .half, .bento > .member-card, .bento > .tile-w, .bento > #sec-line, .bento > #heroSpotlight, .bento > #sec-race { grid-column: span 2; }
+  .bento > #heroSpotlight, .bento > #sec-race { height: 100%; margin: 0 !important; align-self: stretch; }
   .bento > .half > .card, .bento > .half > .chat-tile { height: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {

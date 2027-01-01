@@ -85,6 +85,8 @@ import { renderRoomRace, bindRoomRace, raceOf, leaderLabel } from './room-race.j
 import { renderLineGroup, inviteLink, LINK_HELP } from './line-group.js';
 import { bindFriendProfileClicks, openFriendModal, openInboxModal, refreshNoteBadge, getUnreadNoteCount, onUnreadChange } from './friend-notes.js';
 import { renderLiveVideoBanner, bindLiveVideoButtons, liveMarqueeText } from './live-video.js';
+import { openBingoNicknameGame } from './bingo-game.js';
+import { renderWelcomeSpotlight, bindWelcomeSpotlight, markJustRegistered, speakWelcome } from './welcome-spotlight.js';
 import { openPollEditor, askDeletePoll, openAnnouncementEditor, askDeleteAnnouncement, confirmDelete, canEditPost } from './editors.js';
 import { initChat, refreshChat, chatUserChanged, renderOnlineBar, renderChatTile, renderChatList, renderRoomTile, openChat, sentCount, lastShared, chatPurge } from './live-chat.js';
 import { renderBadgeRow, bindBadgeRow, badgeButton, openBadges, watchBadges, awardBadge, forgetBadges } from './badges.js';
@@ -1549,89 +1551,25 @@ function bindActivities() {
 }
 
 function openNicknameGame() {
-  hapticTap(10);
   const me = getActiveProfile(state);
-  const round = buildRound({
+  openBingoNicknameGame({
     profiles: state.profiles,
     meId: me.id,
-    canSeePhoto: (p) => canAccessRoom(state, me, p.roomId)
-  });
-  if (!round.length) return showToast('ยังมีเพื่อนในทำเนียบไม่พอสำหรับเล่นเกม ชวนเพื่อนมาลงทะเบียนเพิ่มกันค่ะ');
-  let score = 0;
-
-  const ask = (i) => {
-    const q = round[i];
-    const room = getRoomCode(state, q.roomId);
-    openModal(`
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
-        <strong style="color:var(--navy);">🎮 ข้อ ${i + 1}/${round.length} • ถูก ${score}</strong>
-        <button type="button" class="icon-circle-btn" id="gameCloseBtn" aria-label="ปิดเกม">✕</button>
-      </div>
-      ${
-        q.kind === 'photo'
-          ? `<div style="width:100%;height:min(38vh,300px);border-radius:16px;overflow:hidden;background:var(--cream-warm);"><img src="${esc(q.photo)}" alt="รูปเพื่อนที่ให้ทาย" style="${WHOLE_PHOTO_STYLE}display:block;" /></div>
-             <h3 style="margin:12px 0;text-align:center;">${q.isThen ? 'รูปสมัยเรียน เพื่อน' : 'เพื่อน'}ห้อง ${esc(room)} คนนี้ชื่อเล่นอะไร?</h3>`
-          : `<div style="padding:22px 16px;border-radius:16px;background:var(--cream-warm);text-align:center;">
-               <div style="font-size:1.35rem;font-weight:700;color:var(--navy);overflow-wrap:anywhere;">${esc(q.fullName)}</div>
-               <div style="color:var(--ink-muted);">ห้อง ${esc(room)}${q.province ? ` • อยู่ ${esc(q.province)}` : ''}</div>
-             </div>
-             <h3 style="margin:12px 0;text-align:center;">เพื่อนคนนี้ชื่อเล่นอะไร?</h3>`
-      }
-      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;">
-        ${q.options.map((o, n) => `<button type="button" class="btn btn-outline" data-game-option="${n}" style="min-height:56px;font-size:1.1rem;overflow-wrap:anywhere;">${esc(o)}</button>`).join('')}
-      </div>
-      <div id="gameFeedback" role="status" style="margin-top:12px;text-align:center;min-height:86px;"></div>
-    `);
-    document.getElementById('gameCloseBtn').onclick = closeModal;
-    const buttons = [...document.querySelectorAll('[data-game-option]')];
-    buttons.forEach((b, n) => {
-      b.onclick = () => {
-        const right = q.options[n] === q.answer;
-        if (right) score += 1;
-        buttons.forEach((x, k) => {
-          x.disabled = true;
-          if (q.options[k] === q.answer) x.style.cssText += 'background:#1F7A5C;color:#FFF;border-color:#1F7A5C;opacity:1;';
-          else if (k === n) x.style.cssText += 'background:#FDECEC;color:#B3261E;border-color:#B3261E;opacity:1;';
-        });
-        document.getElementById('gameFeedback').innerHTML = `
-          <p style="margin:0 0 8px;font-weight:700;color:${right ? '#1F7A5C' : '#B3261E'};">${right ? '✅ ถูกต้อง! จำเพื่อนได้แม่นมาก' : `เกือบแล้ว เพื่อนคนนี้คือ “${esc(q.answer)}” ค่ะ`}</p>
-          <button type="button" class="btn btn-primary" id="gameNextBtn">${i + 1 < round.length ? 'ข้อต่อไป ›' : 'ดูคะแนน 🏆'}</button>`;
-        const next = document.getElementById('gameNextBtn');
-        next.onclick = () => (i + 1 < round.length ? ask(i + 1) : finish());
-        next.focus();
-        next.scrollIntoView({ block: 'nearest' });
-      };
-    });
-  };
-
-  const finish = () => {
-    const ratio = score / round.length;
-    if (ratio >= 0.7) celebrateBlossoms();
-    awardBadge('game');
-    openModal(`
-      <div style="text-align:center;">
-        <div style="font-size:2.6rem;">${ratio >= 0.7 ? '🏆' : '🌸'}</div>
-        <h3>${ratio >= 0.7 ? 'ความจำดีเยี่ยม!' : ratio >= 0.4 ? 'จำเพื่อนได้หลายคนเลย' : 'ไม่ได้เจอกันนาน มารื้อฟื้นกันใหม่นะ'}</h3>
-        <p style="font-size:1.3rem;font-weight:700;color:var(--navy);margin:6px 0 14px;">ทายถูก ${score} จาก ${round.length} ข้อ</p>
-        <div class="btn-row" style="justify-content:center;">
-          <button type="button" class="btn btn-primary" id="gameShareBtn">📣 อวดคะแนนให้ทุกห้องเห็น</button>
-          <button type="button" class="btn btn-navy" id="gameAgainBtn">🔄 เล่นอีกรอบ</button>
-          <a class="btn btn-line" href="${activityLineUrl(`🎮 ฉันทายชื่อเล่นเพื่อน ฉ.ส. 35 ถูก ${score}/${round.length} ข้อ ใครจำเพื่อนได้มากกว่านี้มาแข่งกัน!`)}" target="_blank" rel="noopener">💬 ท้าเพื่อนใน LINE</a>
-          <button type="button" class="btn btn-outline" id="gameDoneBtn">ปิด</button>
-        </div>
-      </div>
-    `);
-    document.getElementById('gameDoneBtn').onclick = closeModal;
-    document.getElementById('gameAgainBtn').onclick = openNicknameGame;
-    document.getElementById('gameShareBtn').onclick = () => {
-      postToGlobalChat('🎮 เกมทายชื่อเล่นเพื่อน', `ทายชื่อเล่นเพื่อนถูก ${score}/${round.length} ข้อ ใครจำเพื่อนได้มากกว่านี้มาแข่งกัน!`, { gameScore: score, gameTotal: round.length });
-      closeModal();
+    canSeePhoto: (p) => canAccessRoom(state, me, p.roomId),
+    roomCode: (id) => getRoomCode(state, id),
+    esc,
+    openModal,
+    closeModal,
+    showToast,
+    celebrate: celebrateBlossoms,
+    haptic: hapticTap,
+    awardBadge,
+    lineUrl: activityLineUrl,
+    postScore: (topic, text, meta) => {
+      postToGlobalChat(topic, text, meta);
       render();
-      showToast('ประกาศคะแนนให้เพื่อนทุกห้องแล้วค่ะ');
-    };
-  };
-
-  ask(0);
+    }
+  });
 }
 
 /** "ฉันอยู่ไหน?" ป้ายเต็มบนหน้าแรก และป้ายย่อในหน้าแชทรวม */
@@ -1801,7 +1739,7 @@ function homeTiles(lostCount, dash) {
     yearbook: tile({ go: 'yearbook', ico: 'book', tone: '#3B4FCB', title: 'หนังสือรุ่น', line: `เพื่อน ${dash.totalMembers} คน`, art: faces.length === 3 ? stack(faces.map((p) => facePic(p, esc, 40))) : ART.yearbook }),
     photos: tile({ go: 'photos', ico: 'camera', tone: '#A21CAF', title: 'อวดภาพ', line: 'ภาพเก่า ภาพใหม่ มาอวดกัน', art: ART.photos }),
     polls: tile({ go: 'polls', ico: 'vote', tone: '#C2570C', size: 'w', title: open.length ? esc(open[0].question) : 'โหวตของรุ่น', line: open.length ? `เปิดโหวตอยู่ ${open.length} เรื่อง • เรื่องนี้ ${open[0].options.reduce((n, o) => n + o.votes.length, 0)} เสียง` : 'ดูผลโหวต หรือตั้งหัวข้อใหม่' }),
-    game: tile({ go: 'game', ico: 'game', tone: '#BE185D', title: 'ทายชื่อเล่น', line: best ? `แชมป์ 7 วัน: ${esc(best.name)}` : 'เล่นเป็นคนแรกของสัปดาห์', art: ART.game }),
+    game: tile({ go: 'game', ico: 'game', tone: '#BE185D', title: 'บิงโกทายชื่อเล่น', line: best ? `แชมป์ 7 วัน: ${esc(best.name)} • กดเล่นเลย!` : 'ทายชื่อเล่นเรียงครบ 3 ช่อง = BINGO!', art: ART.game }),
     songs: tile({ go: 'songs', ico: 'music', tone: '#6D28D9', title: 'เพลงรุ่นเรา', line: top?.votes.length ? `นำอยู่: ${esc(top.label)}` : 'ฟังและโหวตเพลง', art: ART.songs }),
     shops: tile({ go: 'shops', ico: 'shop', tone: '#047857', title: 'ร้านเพื่อน', line: shops ? `ฝากร้านไว้ ${shops} ร้าน` : 'ฝากร้านของคุณได้เลย', art: ART.shops }),
     lost: tile({ go: 'lost', ico: 'search', tone: '#0E7490', title: 'ฉันอยู่ไหน?', line: lostCount ? `ช่วยทายห้องเพื่อน ${lostCount} คน` : 'จำห้องไม่ได้ ให้เพื่อนช่วยทาย', art: ART.lost })
@@ -2042,7 +1980,9 @@ function renderHome() {
   return `
     <section class="view-section">
       <div class="bento">
+      ${renderRoomRace({ rows: dash.roomRows, me, esc, unlocked: (id) => canAccessRoom(state, me, id), url: `${location.origin}${location.pathname}` })}
       ${heroSpotlight}
+      ${renderWelcomeSpotlight(newsContext())}
       ${renderHello({ me, status: myStatus(), room: getRoomCode(state, me.roomId), esc, extra: renderBadgeRow(badgeContext()) })}
       ${installCardFront}
       ${myStatus() === 'guest' ? folded.first : ''}
@@ -2079,8 +2019,6 @@ function renderHome() {
       ${renderNews(newsContext())}
       ${tiles.polls}
 
-      <!-- แข่งรวมพล 13 ห้อง และทางลัดเข้าห้อง (js/room-race.js) -->
-      <div class="card half">${renderRoomRace({ rows: dash.roomRows, me, esc, unlocked: (id) => canAccessRoom(state, me, id), url: `${location.origin}${location.pathname}` })}</div>
       ${me.id === 'guest' ? '' : renderLineGroup({ room: state.rooms.find((r) => Number(r.id) === Number(me.roomId)), canEdit: canManageRoom(me, me.roomId), esc })}
       ${tiles.shops}
       ${tiles.lost}
@@ -2438,6 +2376,7 @@ function bindHomeEvents() {
   if (homePostAnn) homePostAnn.onclick = () => openNewAnnouncementModal();
 
   bindLiveVideoButtons(newsContext, () => { renderGlobalBroadcast(); render(); });
+  bindWelcomeSpotlight(newsContext());
   // Google Meet Hub Handlers
   const createMeetBtn = document.getElementById('homeCreateMeetBtn');
   if (createMeetBtn) createMeetBtn.onclick = () => openMeetEditorModal(null);
@@ -4746,6 +4685,7 @@ function bindTravelBodyEvents() {
   if (homePostAnn) homePostAnn.onclick = () => openNewAnnouncementModal();
 
   bindLiveVideoButtons(newsContext, () => { renderGlobalBroadcast(); render(); });
+  bindWelcomeSpotlight(newsContext());
   // Google Meet Hub Handlers
   const createMeetBtn = document.getElementById('homeCreateMeetBtn');
   if (createMeetBtn) createMeetBtn.onclick = () => openMeetEditorModal(null);
@@ -5522,7 +5462,7 @@ function openOnboardingModal({ forgot = false } = {}) {
     const isMedical = /แพทย์|หมอ|พยาบาล|เภสัช/.test(occ);
     const newId = `p-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const trusted = IS_DEMO || isCommittee() || isRoomRep();
-    state.profiles.push({
+    const newProf = {
       id: newId,
       roomId,
       nickname: document.getElementById('obNick').value.trim(),
@@ -5547,7 +5487,10 @@ function openOnboardingModal({ forgot = false } = {}) {
       showLine: document.getElementById('obShowLine').checked,
       heartsCount: 1,
       friendshipNotes: []
-    });
+    };
+    state.profiles.push(newProf);
+    markJustRegistered(newProf);
+    speakWelcome(newProf.nickname, Number(roomId) ? getRoomCode(state, roomId) : '', { force: true, profileId: newId });
     if (!IS_DEMO) state.activeProfileId = newId;
     persist();
     closeModal();
@@ -5824,7 +5767,7 @@ function openProfileEditorModal(existing, defaultRoomId = 1, lockRoom = false) {
     if (isNew) {
       const autoVerified = canManageRoom(me, roomId);
       const tones = ['#123370', '#D62828', '#1F7A5C', '#1E4A99', '#6B4E71'];
-      state.profiles.push({
+      const added = {
         id: `p-${Date.now()}`,
         ...payload,
         avatarTone: tones[state.profiles.length % tones.length],
@@ -5832,7 +5775,10 @@ function openProfileEditorModal(existing, defaultRoomId = 1, lockRoom = false) {
         isVerified: autoVerified,
         heartsCount: 1,
         friendshipNotes: []
-      });
+      };
+      state.profiles.push(added);
+      markJustRegistered(added);
+      speakWelcome(added.nickname, Number(roomId) ? getRoomCode(state, roomId) : '', { force: true, profileId: added.id });
       selectedRoomFilter = roomId;
       celebrateBlossoms();
       showToast(`เพิ่ม “${payload.nickname}” เข้าห้อง ${getRoomCode(state, roomId)} และอัปเดตสถิติรวมแล้ว!`);

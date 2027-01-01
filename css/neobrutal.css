@@ -604,7 +604,7 @@ html[data-theme="midnight"] .bottom-nav button.active { color: #111111 !importan
     linear-gradient(135deg, #FF70A6 0%, #FFD670 52%, #C6F135 100%) !important;
   color: #111111 !important;
   overflow: visible !important;
-  margin-top: 8px !important;
+  margin-top: 0 !important;
 }
 .nb-hero-tag {
   position: absolute;
