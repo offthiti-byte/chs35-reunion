@@ -35,7 +35,8 @@ export function liveMarqueeText(ctx) {
 const canHostLive = (ctx) => Boolean(ctx?.committee || ctx?.me?.role === 'room_rep');
 
 const CSS = `
-.lv-banner{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 14px;border-radius:16px;background:linear-gradient(120deg,#FF2E63,#FF70A6);color:#fff;border:2.5px solid #111;box-shadow:4px 4px 0 #111;margin:0 0 12px}
+.lv-banner{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 14px;border-radius:20px;background:linear-gradient(125deg,#FF2E63,#FF70A6 55%,#FFD670);color:#111;border:2.5px solid #111;box-shadow:5px 5px 0 #111;margin:0 0 14px;overflow:hidden}
+.lv-poster{width:100%;border-radius:14px;border:2px solid #111;box-shadow:3px 3px 0 #111;display:block;margin-bottom:8px;background:#fff}
 .lv-banner.compact{margin:6px 0 12px;padding:8px 12px;border-width:2px;box-shadow:2px 2px 0 #111}
 .lv-pill{display:inline-flex;align-items:center;gap:6px;background:#111;color:#C6F135;padding:2px 10px;border-radius:999px;font-family:'Space Grotesk','Mitr',sans-serif;font-weight:800;font-size:.76rem;letter-spacing:.04em}
 .lv-dot{width:9px;height:9px;border-radius:50%;background:#FF2E63;box-shadow:0 0 0 0 rgba(255,46,99,.8);animation:lvPulse 1.3s ease-out infinite}
@@ -62,17 +63,21 @@ export function renderLiveVideoBanner(ctx, { insideChat = false } = {}) {
     .map((mt) => {
       const canStop = ctx.committee || (ctx.me.role === 'room_rep' && Number(mt.roomId) === Number(ctx.me.roomId));
       const roomTag = mt.scope === 'all' || !mt.roomId ? 'ทั้งรุ่น 12 ห้อง' : ctx.roomCode(mt.roomId);
+      const appUrl = `${location.origin}${location.pathname}?openExternalBrowser=1`;
+      const shareMsg = `🔴 LIVE NOW! เปิดห้องกล้องสด ฉ.ส. 35 แล้วจ้าา\n${mt.title} (${roomTag})\nใครว่างแวะเข้ามาเห็นหน้าทักทายกันเลย เปิด/ปิดกล้อง ไมค์ แชร์หน้าจอได้ครบ!\n👉 แตะปุ่ม "เข้าเปิดกล้องเลย" ในแอพ:\n${appUrl}`;
       return `<div class="lv-banner${insideChat ? ' compact' : ''}" role="region" aria-label="กำลังไลฟ์เปิดกล้อง">
+        ${insideChat ? '' : '<img src="./public/images/live-meet-poster.svg" alt="ฉ.ส. 35 กำลังไลฟ์เปิดกล้องคุยกันสดๆ" class="lv-poster" loading="lazy" />'}
         <div style="min-width:0;flex:1 1 180px;">
-          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:3px;">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
             <span class="lv-pill"><i class="lv-dot"></i>LIVE NOW</span>
-            <span style="font-size:.78rem;font-weight:700;background:rgba(255,255,255,.25);padding:1px 8px;border-radius:999px;">${esc(roomTag)}</span>
+            <span style="font-size:.78rem;font-weight:700;background:#fff;color:#111;border:1.5px solid #111;padding:1px 8px;border-radius:999px;">${esc(roomTag)}</span>
           </div>
-          <strong style="display:block;font-size:1rem;line-height:1.35;color:#111;background:#fff;display:inline-block;padding:1px 8px;border-radius:8px;border:1.5px solid #111;">${esc(mt.title)}</strong>
+          <strong style="display:inline-block;font-size:1.02rem;line-height:1.35;color:#111;background:#fff;padding:2px 10px;border-radius:10px;border:2px solid #111;box-shadow:2px 2px 0 #111;">${esc(mt.title)}</strong>
         </div>
-        <div class="btn-row" style="gap:6px;flex:0 0 auto;">
-          <a href="${esc(mt.meetUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-green btn-sm" style="min-height:40px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;">${icon('video', 18)}<span>เข้าเปิดกล้องเลย</span></a>
-          ${canStop ? `<button type="button" class="btn btn-outline btn-sm" data-lv-stop="${esc(mt.id)}" style="min-height:40px;">⏹ จบไลฟ์</button>` : ''}
+        <div class="btn-row" style="gap:6px;flex:0 0 auto;flex-wrap:wrap;">
+          <a href="${esc(mt.meetUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-green btn-sm" style="min-height:42px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;">${icon('video', 18)}<span>เข้าเปิดกล้องเลย</span></a>
+          <a href="https://line.me/R/share?text=${encodeURIComponent(shareMsg)}" target="_blank" rel="noopener noreferrer" class="btn btn-gold btn-sm" style="min-height:42px;white-space:nowrap;">ชวนเพื่อนใน LINE</a>
+          ${canStop ? `<button type="button" class="btn btn-outline btn-sm" data-lv-stop="${esc(mt.id)}" style="min-height:42px;">⏹ จบไลฟ์</button>` : ''}
         </div>
       </div>`;
     })

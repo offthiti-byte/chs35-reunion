@@ -1,13 +1,13 @@
-const CACHE_NAME = 'chs35-pwa-v52';
+const CACHE_NAME = 'chs35-pwa-v53';
 const STATIC_ASSETS = [
   './',
   './index.html',
   './demo-guide.html',
   './manifest.webmanifest',
-  './css/styles.css?v=52',
-  './css/premium.css?v=52',
-  './css/bento.css?v=52',
-  './css/neobrutal.css?v=52',
+  './css/styles.css?v=53',
+  './css/premium.css?v=53',
+  './css/bento.css?v=53',
+  './css/neobrutal.css?v=53',
   './js/icons.js',
   './js/emoji-icons.js',
   './js/bento.js',
@@ -52,9 +52,10 @@ const STATIC_ASSETS = [
   './js/pics.js',
   './js/faces.js',
   './js/editors.js',
-  './js/app.js?v=52',
+  './js/app.js?v=53',
   './public/images/chslogo.png',
-  './public/images/happy-genx-animated.svg'
+  './public/images/happy-genx-animated.svg',
+  './public/images/live-meet-poster.svg'
 ];
 
 self.addEventListener('install', (event) => {

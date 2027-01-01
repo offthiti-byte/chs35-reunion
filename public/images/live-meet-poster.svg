@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 320" role="img" aria-label="ฉ.ส. 35 กำลังไลฟ์เปิดกล้องคุยกันสดๆ">
+  <defs>
+    <linearGradient id="lvbg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FF70A6"/>
+      <stop offset="52%" stop-color="#FFD670"/>
+      <stop offset="100%" stop-color="#C6F135"/>
+    </linearGradient>
+    <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="4" cy="4" r="1.8" fill="#111111" opacity="0.1"/>
+    </pattern>
+  </defs>
+  <rect width="800" height="320" rx="22" fill="url(#lvbg)"/>
+  <rect width="800" height="320" rx="22" fill="url(#dots)"/>
+
+  <!-- Video call window grid (4 adorable friend tiles!) -->
+  <g transform="translate(38, 34)">
+    <!-- Tile 1 -->
+    <g transform="translate(0, 0)">
+      <rect x="4" y="4" width="168" height="118" rx="18" fill="#111"/>
+      <rect width="168" height="118" rx="18" fill="#70D6FF" stroke="#111" stroke-width="3.5"/>
+      <circle cx="84" cy="52" r="26" fill="#FCD5B5" stroke="#111" stroke-width="2.5"/>
+      <path d="M58 46 Q84 20 110 46 Q98 36 84 37 Q70 36 58 46 Z" fill="#1E1B4B"/>
+      <circle cx="75" cy="52" r="3" fill="#111"/><circle cx="93" cy="52" r="3" fill="#111"/>
+      <path d="M77 62 Q84 69 91 62" fill="none" stroke="#BE123C" stroke-width="2.8" stroke-linecap="round"/>
+      <path d="M46 116 C50 86 118 86 122 116 Z" fill="#FFFFFF" stroke="#111" stroke-width="2.5"/>
+      <circle cx="146" cy="20" r="8" fill="#16A34A" stroke="#111" stroke-width="2"/>
+    </g>
+    <!-- Tile 2 -->
+    <g transform="translate(182, 0)">
+      <rect x="4" y="4" width="168" height="118" rx="18" fill="#111"/>
+      <rect width="168" height="118" rx="18" fill="#FFE4EE" stroke="#111" stroke-width="3.5"/>
+      <circle cx="84" cy="52" r="26" fill="#FBD0AE" stroke="#111" stroke-width="2.5"/>
+      <path d="M56 49 Q58 20 84 20 Q110 20 112 49 Q98 34 84 36 Q70 34 56 49 Z" fill="#4C1D95"/>
+      <circle cx="75" cy="52" r="3" fill="#111"/><circle cx="93" cy="52" r="3" fill="#111"/>
+      <path d="M76 62 Q84 71 92 62" fill="none" stroke="#E11D48" stroke-width="3" stroke-linecap="round"/>
+      <path d="M46 116 C50 86 118 86 122 116 Z" fill="#FF70A6" stroke="#111" stroke-width="2.5"/>
+      <circle cx="146" cy="20" r="8" fill="#16A34A" stroke="#111" stroke-width="2"/>
+    </g>
+    <!-- Tile 3 -->
+    <g transform="translate(0, 132)">
+      <rect x="4" y="4" width="168" height="118" rx="18" fill="#111"/>
+      <rect width="168" height="118" rx="18" fill="#FEF3C7" stroke="#111" stroke-width="3.5"/>
+      <circle cx="84" cy="52" r="26" fill="#F6C69F" stroke="#111" stroke-width="2.5"/>
+      <path d="M58 46 Q84 20 110 46 Q98 36 84 37 Q70 36 58 46 Z" fill="#1F2937"/>
+      <rect x="66" y="46" width="15" height="10" rx="4" fill="#111"/><rect x="87" y="46" width="15" height="10" rx="4" fill="#111"/>
+      <line x1="81" y1="51" x2="87" y2="51" stroke="#111" stroke-width="2"/>
+      <path d="M77 63 Q84 69 91 63" fill="none" stroke="#BE123C" stroke-width="2.8" stroke-linecap="round"/>
+      <path d="M46 116 C50 86 118 86 122 116 Z" fill="#4F46E5" stroke="#111" stroke-width="2.5"/>
+      <circle cx="146" cy="20" r="8" fill="#16A34A" stroke="#111" stroke-width="2"/>
+    </g>
+    <!-- Tile 4 -->
+    <g transform="translate(182, 132)">
+      <rect x="4" y="4" width="168" height="118" rx="18" fill="#111"/>
+      <rect width="168" height="118" rx="18" fill="#D1FAE5" stroke="#111" stroke-width="3.5"/>
+      <circle cx="84" cy="52" r="26" fill="#FCD5B5" stroke="#111" stroke-width="2.5"/>
+      <circle cx="84" cy="22" r="11" fill="#27272A" stroke="#111" stroke-width="2"/>
+      <path d="M58 46 Q84 22 110 46 Q98 36 84 37 Q70 36 58 46 Z" fill="#27272A"/>
+      <circle cx="75" cy="52" r="3" fill="#111"/><circle cx="93" cy="52" r="3" fill="#111"/>
+      <path d="M76 61 Q84 70 92 61" fill="none" stroke="#BE123C" stroke-width="3" stroke-linecap="round"/>
+      <path d="M46 116 C50 86 118 86 122 116 Z" fill="#10B981" stroke="#111" stroke-width="2.5"/>
+      <circle cx="146" cy="20" r="8" fill="#16A34A" stroke="#111" stroke-width="2"/>
+    </g>
+  </g>
+
+  <!-- Right side ON AIR / Meet Poster -->
+  <g transform="translate(425, 48)">
+    <g transform="rotate(-4)">
+      <rect x="3" y="3" width="144" height="40" rx="20" fill="#111"/>
+      <rect width="144" height="40" rx="20" fill="#FF2E63" stroke="#111" stroke-width="3"/>
+      <circle cx="24" cy="20" r="7" fill="#C6F135"/>
+      <text x="82" y="27" text-anchor="middle" fill="#FFFFFF" font-family="'Space Grotesk','Mitr',sans-serif" font-weight="800" font-size="18">ON AIR</text>
+    </g>
+    <text x="0" y="96" fill="#111111" font-family="'Sriracha','Mitr',sans-serif" font-weight="700" font-size="42">ฉ.ส. 35 LIVE!</text>
+    <text x="0" y="132" fill="#111111" font-family="'Mitr',sans-serif" font-weight="600" font-size="22">เปิดกล้องเม้าท์สดทั้งรุ่น</text>
+    <g transform="translate(0, 152)">
+      <rect x="4" y="4" width="318" height="58" rx="16" fill="#111"/>
+      <rect width="318" height="58" rx="16" fill="#FFFFFF" stroke="#111" stroke-width="3"/>
+      <text x="159" y="37" text-anchor="middle" fill="#111111" font-family="'Mitr',sans-serif" font-weight="700" font-size="20">Google Meet • สูงสุด 100 คน</text>
+    </g>
+    <!-- Floating sparkles -->
+    <g fill="#FFFFFF" stroke="#111" stroke-width="2">
+      <path d="M292 8 L297 21 L310 26 L297 31 L292 44 L287 31 L274 26 L287 21 Z"/>
+      <circle cx="322" cy="70" r="8" fill="#C6F135"/>
+      <circle cx="204" cy="22" r="7" fill="#70D6FF"/>
+    </g>
+  </g>
+</svg>
