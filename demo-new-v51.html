@@ -3,11 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>ฉ.ส. 35 — คลิปสาธิตฟีเจอร์ใหม่ (1:09 นาที • เสียงพากย์ + เพลงประกอบ)</title>
+  <title>ฉ.ส. 35 — คลิปสาธิตฟีเจอร์ใหม่ + LIVE เปิดกล้อง (1:39 นาที • เสียงพากย์ + เพลงประกอบ)</title>
   <link rel="preload" as="image" href="./promo-shots/01-hero.png" />
   <link rel="preload" as="image" href="./promo-shots/02-member-vip.png" />
   <link rel="preload" as="image" href="./promo-shots/03-unified-chat.png" />
   <link rel="preload" as="image" href="./promo-shots/04-live-chat.png" />
+  <link rel="preload" as="image" href="./promo-shots/05-live-schedule.png" />
+  <link rel="preload" as="image" href="./promo-shots/06-live-now.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@500;600;700&family=Mali:wght@600;700&family=Mitr:wght@600;700&family=Space+Grotesk:wght@700&family=Sriracha&display=swap" rel="stylesheet" />
@@ -108,6 +110,12 @@
       transform: translate3d(0, 0, 0) scale(1);
       will-change: transform;
     }
+    .phone-frame.card-shot {
+      width: 96%; max-width: 345px; background: #F8F6F0;
+    }
+    .phone-frame.card-shot img {
+      object-fit: contain; object-position: center center;
+    }
     .slide.on .phone-frame img { animation: smoothZoom 10.5s ease-out forwards; }
     @keyframes smoothZoom {
       from { transform: translate3d(0, 0, 0) scale(1); }
@@ -179,19 +187,19 @@
 <body>
   <div class="reel paused" id="reel">
     <div class="start-ov" id="startOv">
-      <div class="pill" style="font-size:.86rem;padding:4px 14px;transform:rotate(-2deg);">VIDEO DEMO • 1:09 นาที</div>
-      <h1 style="margin:0;font-family:'Sriracha',cursive;color:#fff;font-size:2.05rem;line-height:1.25;text-shadow:3px 3px 0 #111;">ฉ.ส. 35 โฉมใหม่<br/>เสียงพากย์ + เพลงสดใส!</h1>
+      <div class="pill" style="font-size:.86rem;padding:4px 14px;transform:rotate(-2deg);">VIDEO DEMO • 1:39 นาที • NEW LIVE!</div>
+      <h1 style="margin:0;font-family:'Sriracha',cursive;color:#fff;font-size:1.95rem;line-height:1.25;text-shadow:3px 3px 0 #111;">ฉ.ส. 35 โฉมใหม่<br/>+ LIVE เปิดกล้องทั้งรุ่น!</h1>
       <button type="button" class="start-btn" id="startBtn">▶ เล่นคลิปเลย</button>
       <small style="color:#E5E7EB;font-weight:600;line-height:1.5;">เสียงพิธีกรสาวไทยยุคใหม่ • ลื่นไหล 60fps<br/>ภาพจากแอพจริง ฉ.ส. 35 เวอร์ชันล่าสุด</small>
     </div>
 
     <div class="bars" id="bars"></div>
-    <div class="mq"><div class="mq-track">⚡ ฉ.ส. 35 REUNION HUB โฉมใหม่! &nbsp;✦&nbsp; แชทสด • โพสต์อิท • โน้ตลับ • ติดตั้ง 1 คลิก! &nbsp;✦&nbsp; ⚡ ฉ.ส. 35 REUNION HUB โฉมใหม่! &nbsp;✦&nbsp; แชทสด • โพสต์อิท • โน้ตลับ • ติดตั้ง 1 คลิก! &nbsp;✦&nbsp;</div></div>
+    <div class="mq"><div class="mq-track">⚡ ฉ.ส. 35 REUNION HUB V54! &nbsp;✦&nbsp; LIVE เปิดกล้อง • นัด 24-1-LIVE • แชทสด • โพสต์อิท • ติดตั้ง 1 คลิก! &nbsp;✦&nbsp; ⚡ ฉ.ส. 35 REUNION HUB V54! &nbsp;✦&nbsp; LIVE เปิดกล้อง • นัด 24-1-LIVE • แชทสด • โพสต์อิท • ติดตั้ง 1 คลิก! &nbsp;✦&nbsp;</div></div>
 
     <main class="stage" id="stage">
       <!-- 1 -->
       <section class="slide on" data-sec="8.42" data-audio="./public/audio/v51-1.mp3">
-        <div class="head"><span class="pill">REAL APP • V51</span><h1 class="title">แอพ ฉ.ส. 35 โฉมใหม่ Gen Z!</h1></div>
+        <div class="head"><span class="pill">REAL APP • V54</span><h1 class="title">แอพ ฉ.ส. 35 โฉมใหม่ Gen Z!</h1></div>
         <div class="phone-frame"><img src="./promo-shots/01-hero.png" alt="หน้าแรกจริง ฉ.ส. 35" decoding="sync" /></div>
         <div class="cap lime">สีเขียวมะนาว ชมพู เหลือง ฟ้า ขอบดำคมๆ + แถบวิ่งไฟนีออน!</div>
       </section>
@@ -237,7 +245,19 @@
           <div class="cap sky">ใช้ได้ทั้งเพื่อนห้องเดียวกัน &amp; ข้ามห้องทั้ง 12 ห้อง!</div>
         </div>
       </section>
-      <!-- 7 -->
+      <!-- 7: LIVE NOW เปิดกล้องทั้งรุ่น -->
+      <section class="slide" data-sec="14.54" data-audio="./public/audio/v51-live1.mp3">
+        <div class="head"><span class="pill pink">NEW • LIVE NOW</span><h2 class="title">เปิดกล้องคุยสดสูงสุด 100 คน!</h2></div>
+        <div class="phone-frame card-shot"><img src="./promo-shots/06-live-now.png" alt="ป้าย LIVE NOW เปิดกล้องคุยสดผ่าน Google Meet" decoding="sync" /></div>
+        <div class="cap pink">Google Meet เปิดกล้อง-ไมค์-แชร์จอ • เข้าจากในแอพ ปลอดภัย!</div>
+      </section>
+      <!-- 8: สูตร 24-1-LIVE นัดล่วงหน้า -->
+      <section class="slide" data-sec="15.17" data-audio="./public/audio/v51-live2.mp3">
+        <div class="head"><span class="pill sky">NEW • สูตร 24–1–LIVE</span><h2 class="title">นัดล่วงหน้า + ปฏิทิน + เมล BCC!</h2></div>
+        <div class="phone-frame card-shot"><img src="./promo-shots/05-live-schedule.png" alt="การ์ดนัดไลฟ์ครั้งหน้า เตือนปฏิทินและส่งเมล BCC" decoding="sync" /></div>
+        <div class="cap yel">เตือนอัตโนมัติ 24 ชม. &amp; 1 ชม. • ชวนใน LINE &amp; เมลแตะเดียว!</div>
+      </section>
+      <!-- 9 -->
       <section class="slide" data-sec="9.62" data-audio="./public/audio/v51-7.mp3">
         <div class="head"><span class="pill">INSTALL • 0 MB</span><h2 class="title">ติดตั้งหน้าจอ + รหัสเดิมใช้ได้!</h2></div>
         <div class="steps">
