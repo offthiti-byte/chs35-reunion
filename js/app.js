@@ -78,7 +78,7 @@ import { confetti } from './confetti.js';
 import { fold, more, bindFolds, keepOpen } from './home-parts.js';
 import { enterPage, moveNavGlow, setDigits, initMotion } from './motion.js';
 import { avatarOf, avatarPicker, bindAvatarPicker, realPhoto } from './avatars.js';
-import { renderPhotoCorner, bindPhotoCorner, removePhotosOf, shrinkPhoto } from './photos.js';
+import { renderPhotoCorner, bindPhotoCorner, renderHomePhotoSpotlight, bindHomePhotoSpotlight, removePhotosOf, shrinkPhoto } from './photos.js';
 import { isLost, renderLostRoom, bindLostRoom } from './lost-room.js';
 import { renderRegulars, bindRegulars } from './regulars.js';
 import { renderRoomRace, bindRoomRace, raceOf, leaderLabel } from './room-race.js';
@@ -1989,6 +1989,7 @@ function renderHome() {
       <div data-slot="chat">${renderLiveVideoBanner(newsContext())}${renderChatTile()}</div>
       ${tiles.yearbook}
       ${tiles.photos}
+      ${renderHomePhotoSpotlight(newsContext())}
       ${renderStories(newsContext())}
       ${renderBirthdayStage(newsContext())}
 
@@ -2377,6 +2378,7 @@ function bindHomeEvents() {
 
   bindLiveVideoButtons(newsContext, () => { renderGlobalBroadcast(); render(); });
   bindWelcomeSpotlight(newsContext());
+  bindHomePhotoSpotlight(photoApp, () => { storiesSubTab = 'photos'; setTab('stories'); });
   // Google Meet Hub Handlers
   const createMeetBtn = document.getElementById('homeCreateMeetBtn');
   if (createMeetBtn) createMeetBtn.onclick = () => openMeetEditorModal(null);
@@ -4686,6 +4688,7 @@ function bindTravelBodyEvents() {
 
   bindLiveVideoButtons(newsContext, () => { renderGlobalBroadcast(); render(); });
   bindWelcomeSpotlight(newsContext());
+  bindHomePhotoSpotlight(photoApp, () => { storiesSubTab = 'photos'; setTab('stories'); });
   // Google Meet Hub Handlers
   const createMeetBtn = document.getElementById('homeCreateMeetBtn');
   if (createMeetBtn) createMeetBtn.onclick = () => openMeetEditorModal(null);

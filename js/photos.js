@@ -4,6 +4,7 @@
  * สไตล์อยู่ในไฟล์นี้ เพื่อให้หน้าไม่เพี้ยนบนเครื่องที่ยังค้าง styles.css เก่า
  */
 import { IS_DEMO, access, loadCloudConfig } from './store.js';
+import { icon } from './icons.js';
 
 const STYLE = `<style>
 .ph-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:14px}
@@ -97,10 +98,16 @@ const demoItem = (id, author, caption, daysAgo, likes, src, notes = []) => {
   return { id, author, caption, at: new Date(at).toISOString(), expires: plus2Months(at), likes, liked: false, canDelete: false, thumb: src, notes };
 };
 let demo = !IS_DEMO ? [] : [
-  demoItem(3, 'นก (ม.6.5)', 'ซ้อมถ่ายภาพหมู่ก่อนวันจริง สวยทุกคนเลย', 1, 14, './public/images/hero-chs35.jpg', [
-    { id: 'n1', author: 'อ้อย (ม.6.4)', text: 'คิดถึงทุกคนเลย เจอกันวันงานนะ', at: new Date(Date.now() - DAY / 2).toISOString() }
+  demoItem(7, 'นก (ม.6.5)', 'ซ้อมถ่ายภาพหมู่ก่อนวันจริง สวยทุกคนเลย', 0.2, 14, './public/images/hero-chs35.jpg', [
+    { id: 'n1', author: 'อ้อย (ม.6.4)', text: 'คิดถึงทุกคนเลย เจอกันวันงานนะ', at: new Date(Date.now() - DAY / 4).toISOString() }
   ]),
-  demoItem(2, 'น้อย (ม.6.8)', 'เปิดกรุอัลบั้มเก่า ใครจำวันนี้ได้บ้าง', 9, 21, './public/images/yearbook-scrapbook.jpg')
+  demoItem(6, 'เก๋ (ม.6.1)', 'เตรียมโปสเตอร์ไลฟ์เปิดกล้องทั้งรุ่นพร้อมแล้ว!', 1, 19, './public/images/live-meet-poster.svg', [
+    { id: 'n2', author: 'ตุ๊กตา (ม.6.2)', text: 'น่ารักมาก รอเข้าไลฟ์เลย', at: new Date(Date.now() - DAY / 3).toISOString() }
+  ]),
+  demoItem(5, 'น้อย (ม.6.8)', 'เปิดกรุอัลบั้มเก่า ใครจำวันนี้ได้บ้าง', 3, 21, './public/images/yearbook-scrapbook.jpg'),
+  demoItem(4, 'เอ๋ (ม.6.1)', 'ภาพการ์ตูนรวมรุ่น น่ารักสดใสสุดๆ', 5, 11, './public/images/happy-genx-animated.svg'),
+  demoItem(3, 'ติ๋ม (ม.6.7)', 'แวะกินก๋วยเตี๋ยวเจ้าเดิมหน้าโรงเรียน', 8, 16, './public/images/hero-chs35.jpg'),
+  demoItem(2, 'หมวย (ม.6.12)', 'ย้อนวัย ฉ.ส. สมุดเฟรนด์ชิปยังเก็บไว้เลย', 12, 24, './public/images/yearbook-scrapbook.jpg')
 ];
 const demoCard = ({ notes, ...x }) => ({ ...x, comments: notes.length });
 const demoApi = {
@@ -170,7 +177,9 @@ async function load(app, next = false) {
   redraw(app);
 }
 
-const redraw = (app) => document.getElementById('photoCorner') && app.render();
+const redraw = (app) => {
+  if (document.getElementById('photoCorner') || document.getElementById('homePhotoSpotlight')) app.render();
+};
 const src = (s) => (/^(data:image\/(webp|jpeg);base64,[A-Za-z0-9+/=]+|\.\/public\/[\w./-]+)$/.test(s) ? s : '');
 const dateOf = (iso) => new Date(iso).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
 const likeLabel = (x) => `${x.liked ? '❤️' : '🤍'} ${Number(x.likes)}`;
@@ -249,6 +258,173 @@ function update(item) {
     b.textContent = likeLabel(item);
   });
   document.querySelectorAll(`#photoCorner .react-chip[data-ph-open="${Number(item.id)}"]`).forEach((b) => (b.textContent = `💬 ${Number(item.comments)}`));
+  document.querySelectorAll(`[data-phs-cmt="${Number(item.id)}"]`).forEach((el) => (el.innerHTML = `${icon('chat', 12)} ${Number(item.comments)}`));
+  document.querySelectorAll(`[data-phs-like="${Number(item.id)}"]`).forEach((el) => (el.innerHTML = `${icon('heart', 12)} ${Number(item.likes)}`));
+}
+
+/* ==========================================================================
+ * ไฮไลท์ "อวดภาพ" บนหน้าแรก:
+ * - มี 1–5 ภาพ: โชว์ภาพล่าสุดครบทั้งหมด (สูงสุด 5 ภาพ)
+ * - มีมากกว่า 5 ภาพ: ดัน 2 ภาพใหม่ล่าสุด + สุ่ม 3 ภาพเก่าหมุนเวียน (รวม 5 ภาพเด่น!)
+ *   พร้อมปุ่ม "สุ่มภาพอื่น" ให้เพื่อนกดดูภาพวนไปได้เรื่อยๆ
+ * - แตะภาพไหนก็เปิดดูภาพใหญ่ กดไลก์ และคอมเมนต์พูดคุยใต้ภาพได้ทันที!
+ * ========================================================================== */
+const SPOT_CSS = `
+.phs-spot{position:relative;background:linear-gradient(145deg,#FFE4EE 0%,#FFFDF5 52%,#FFF3B0 100%);border:2.5px solid #111;border-radius:26px;box-shadow:6px 6px 0 #111;padding:15px 15px 14px;color:#111;min-width:0;max-width:100%;box-sizing:border-box}
+.phs-badge{position:absolute;top:-12px;right:14px;background:#FF2E63;color:#FFF;border:2px solid #111;border-radius:999px;padding:3px 12px;font-family:'Space Grotesk','Mitr',sans-serif;font-weight:800;font-size:.75rem;transform:rotate(3deg);box-shadow:2px 2px 0 #111}
+.phs-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.phs-head h2{margin:0;font-family:'Sriracha','Mitr',cursive !important;font-size:clamp(1.28rem,4.6vw,1.58rem);line-height:1.18;color:#111 !important;text-shadow:2px 2px 0 #FFF}
+.phs-sub{margin:3px 0 0;font-size:.86rem;font-weight:600;color:#333;line-height:1.35}
+.phs-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+.phs-acts .btn{min-height:38px;padding:6px 11px !important;font-size:.84rem !important;white-space:nowrap}
+.phs-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;width:100%}
+@media (min-width:720px){.phs-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.phs-card.is-hero{grid-column:span 2;grid-row:span 2}}
+.phs-card{position:relative;display:flex;flex-direction:column;border:2.5px solid #111;border-radius:18px;background:#FFF;box-shadow:4px 4px 0 #111;overflow:hidden;padding:0;text-align:left;cursor:pointer;color:#111;font-family:inherit;min-width:0;transition:transform .12s ease,box-shadow .12s ease}
+.phs-card:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #111}
+.phs-card.is-hero{grid-column:1 / -1;border-color:#111;box-shadow:5px 5px 0 #FF2E63}
+.phs-imgwrap{position:relative;width:100%;aspect-ratio:4/3;background:#F1F5F9;overflow:hidden}
+.phs-card.is-hero .phs-imgwrap{aspect-ratio:16/10}
+@media (min-width:720px){.phs-card.is-hero .phs-imgwrap{aspect-ratio:auto;flex:1;min-height:220px}}
+.phs-imgwrap img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 35%;display:block}
+.phs-tag{position:absolute;top:7px;left:7px;padding:2px 8px;border-radius:999px;border:1.5px solid #111;font-family:'Space Grotesk','Mitr',sans-serif;font-size:.7rem;font-weight:800;line-height:1.25;background:#C6F135;color:#111;box-shadow:1.5px 1.5px 0 #111}
+.phs-tag.rand{background:#70D6FF}
+.phs-meta{padding:7px 9px 8px;display:flex;flex-direction:column;gap:3px;min-width:0;background:#FFF}
+.phs-cap{margin:0;font-size:.84rem;font-weight:700;line-height:1.28;color:#111;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.phs-card.is-hero .phs-cap{font-size:.94rem}
+.phs-row{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:.76rem;font-weight:700;color:#444}
+.phs-row .phs-by{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.phs-pills{display:inline-flex;gap:6px;flex:0 0 auto;color:#111}
+.phs-pills > span{display:inline-flex;align-items:center;gap:2px}
+.phs-pills svg{flex:0 0 auto;display:block}
+.phs-empty{padding:18px 12px;border-radius:16px;border:2px dashed #111;background:rgba(255,255,255,.75);text-align:center;font-weight:700}
+`;
+function ensureSpotCss() {
+  if (!document.getElementById('phsSpotCss')) {
+    document.head.insertAdjacentHTML('beforeend', `<style id="phsSpotCss">${SPOT_CSS}</style>`);
+  }
+}
+
+let spotSeed = Math.floor(Math.random() * 1e6);
+let spotPickIds = null;
+
+function shuffleWithSeed(list, seed) {
+  const arr = [...list];
+  let s = seed || 1;
+  const rnd = () => {
+    s = (s * 1664525 + 1013904223) % 4294967296;
+    return s / 4294967296;
+  };
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function pickSpotlightPhotos(all) {
+  if (!all || !all.length) return [];
+  const newest = [...all].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
+  if (newest.length <= 5) {
+    return newest.map((x, i) => ({ x, kind: i === 0 ? 'latest' : 'new' }));
+  }
+  // มีมากกว่า 5 ภาพ: ดัน 2 ภาพใหม่ล่าสุด + สุ่ม 3 ภาพจากที่เหลือ (จำชุดไว้จนกว่าจะกดสุ่มใหม่)
+  const top2 = newest.slice(0, 2);
+  const rest = newest.slice(2);
+  let pickedRest;
+  if (spotPickIds && spotPickIds.length === 3) {
+    const byId = new Map(rest.map((r) => [r.id, r]));
+    const kept = spotPickIds.map((id) => byId.get(id)).filter(Boolean);
+    pickedRest = kept.length === 3 ? kept : shuffleWithSeed(rest, spotSeed).slice(0, 3);
+  } else {
+    pickedRest = shuffleWithSeed(rest, spotSeed).slice(0, 3);
+  }
+  spotPickIds = pickedRest.map((r) => r.id);
+  return [
+    { x: top2[0], kind: 'latest' },
+    { x: top2[1], kind: 'new' },
+    ...pickedRest.map((x) => ({ x, kind: 'rand' }))
+  ];
+}
+
+export function renderHomePhotoSpotlight(ctx) {
+  if (!ctx?.trusted) return '';
+  ensureSpotCss();
+  const { esc } = ctx;
+  const total = items?.length || 0;
+  const shown = pickSpotlightPhotos(items);
+  const hasMany = total > 5;
+  const sub = !items && !error
+    ? 'กำลังดึงภาพล่าสุดจากเพื่อนๆ...'
+    : error
+      ? 'เปิดดูภาพจากปุ่ม “ดูทั้งหมด” ได้ค่ะ'
+      : total === 0
+        ? 'ยังไม่มีภาพเลย มาลงภาพแรกให้เพื่อนคอมเมนต์กัน!'
+        : hasMany
+          ? `ไฮไลท์ 2 ภาพล่าสุด + สุ่ม 3 ภาพจาก ${total} ภาพ • แตะภาพเพื่อคอมเมนต์ได้เลย!`
+          : `แสดงภาพล่าสุด ${total} ภาพ • แตะภาพเพื่อกดไลก์และคอมเมนต์ได้เลย!`;
+
+  const grid = shown.length
+    ? `<div class="phs-grid">
+        ${shown
+          .map(({ x, kind }, idx) => {
+            const isHero = idx === 0;
+            const badge = kind === 'latest' ? 'ใหม่ล่าสุด!' : kind === 'new' ? 'ใหม่' : 'สุ่มเด่น';
+            return `<button type="button" class="phs-card${isHero ? ' is-hero' : ''}" data-ph-open="${Number(x.id)}" aria-label="ดูภาพและคอมเมนต์ ${esc(x.caption || x.author)}">
+              <div class="phs-imgwrap">
+                <img src="${src(x.thumb)}" alt="${esc(x.caption || `ภาพของ ${x.author}`)}" loading="lazy" />
+                <span class="phs-tag${kind === 'rand' ? ' rand' : ''}">${badge}</span>
+              </div>
+              <div class="phs-meta">
+                <p class="phs-cap">${esc(x.caption || 'แตะดูภาพใหญ่และคอมเมนต์')}</p>
+                <div class="phs-row">
+                  <span class="phs-by">${esc(x.author)}</span>
+                  <span class="phs-pills"><span data-phs-like="${Number(x.id)}">${icon('heart', 12)} ${Number(x.likes)}</span><span data-phs-cmt="${Number(x.id)}">${icon('chat', 12)} ${Number(x.comments)}</span></span>
+                </div>
+              </div>
+            </button>`;
+          })
+          .join('')}
+      </div>`
+    : `<div class="phs-empty">${!items && !error ? 'กำลังโหลดภาพ...' : 'กดปุ่ม “ลงภาพ” เพื่ออวดภาพแรกให้เพื่อนๆ แซวและคอมเมนต์ได้เลยค่ะ'}</div>`;
+
+  return `<section id="homePhotoSpotlight" class="phs-spot" aria-label="อวดภาพเด่นของรุ่น">
+      <span class="phs-badge">HOT! ★</span>
+      <div class="phs-head">
+        <div style="min-width:0;flex:1 1 200px;">
+          <h2>📸 อวดภาพเด่นของรุ่น</h2>
+          <p class="phs-sub">${esc(sub)}</p>
+        </div>
+        <div class="phs-acts">
+          <button type="button" class="btn btn-primary btn-sm" id="phsAddBtn">ลงภาพ</button>
+          ${hasMany ? '<button type="button" class="btn btn-gold btn-sm" id="phsShuffleBtn">สุ่มภาพอื่น</button>' : ''}
+          <button type="button" class="btn btn-outline btn-sm" id="phsAllBtn">ดูทั้งหมด ›</button>
+        </div>
+      </div>
+      ${grid}
+    </section>`;
+}
+
+export function bindHomePhotoSpotlight(app, goAllPhotos) {
+  const root = document.getElementById('homePhotoSpotlight');
+  if (!root) return;
+  const add = document.getElementById('phsAddBtn');
+  if (add) add.onclick = () => openAddPhoto(app);
+  const all = document.getElementById('phsAllBtn');
+  if (all) all.onclick = () => goAllPhotos?.();
+  const shuf = document.getElementById('phsShuffleBtn');
+  if (shuf) {
+    shuf.onclick = () => {
+      spotSeed = Math.floor(Math.random() * 1e6);
+      spotPickIds = null;
+      app.render();
+    };
+  }
+  root.querySelectorAll('[data-ph-open]').forEach((b) => {
+    b.onclick = () => openPhoto(app, Number(b.dataset.phOpen));
+  });
+  if (!loading && (!items || Date.now() - loadedAt > 60000)) {
+    load(app);
+  }
 }
 
 export function openAddPhoto(app) {
