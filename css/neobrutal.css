@@ -591,6 +591,210 @@ html[data-theme="midnight"] .bottom-nav {
 }
 html[data-theme="midnight"] .bottom-nav button { color: #E5E5E5 !important; }
 html[data-theme="midnight"] .bottom-nav button.active { color: #111111 !important; }
+html[data-theme="midnight"] .desktop-nav button {
+  color: #F4F4F6 !important;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+html[data-theme="midnight"] .desktop-nav button:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+html[data-theme="midnight"] .desktop-nav button.active {
+  background: var(--nb-lime) !important;
+  color: #111111 !important;
+  border-color: #C6F135 !important;
+  box-shadow: 2.5px 2.5px 0 #FF70A6 !important;
+}
+html[data-theme="midnight"] .subtab-btn {
+  color: #F4F4F6 !important;
+  background: #2B2B34 !important;
+  border: 2px solid #52525E !important;
+}
+html[data-theme="midnight"] .subtab-btn.active,
+html[data-theme="midnight"] .room-pill.active {
+  background: var(--nb-lime) !important;
+  color: #111111 !important;
+  border-color: #C6F135 !important;
+}
+html[data-theme="midnight"] .subtab-btn.active .ico { color: #111111 !important; }
+html[data-theme="midnight"] .room-pill {
+  background: #2B2B34 !important;
+  color: #F4F4F6 !important;
+  border-color: #6B7280 !important;
+  box-shadow: 2px 2px 0 #000000 !important;
+}
+html[data-theme="midnight"] .btn-outline,
+html[data-theme="midnight"] .btn-ghost {
+  background: #2D2D38 !important;
+  color: #F4F4F6 !important;
+  border-color: #8B92A5 !important;
+}
+html[data-theme="midnight"] .section-title,
+html[data-theme="midnight"] .section-sub,
+html[data-theme="midnight"] h1,
+html[data-theme="midnight"] h2,
+html[data-theme="midnight"] h3,
+html[data-theme="midnight"] h4,
+html[data-theme="midnight"] .card,
+html[data-theme="midnight"] .fold summary,
+html[data-theme="midnight"] .modal-sheet,
+html[data-theme="midnight"] .modal-sheet label,
+html[data-theme="midnight"] .toggle-row,
+html[data-theme="midnight"] .poll-option,
+html[data-theme="midnight"] .ph-card,
+html[data-theme="midnight"] .ph-cap,
+html[data-theme="midnight"] .data-table td {
+  color: #F4F4F6 !important;
+}
+html[data-theme="midnight"] .ph-card,
+html[data-theme="midnight"] .poll-option,
+html[data-theme="midnight"] .toggle-row,
+html[data-theme="midnight"] .data-table td,
+html[data-theme="midnight"] .yb-quote-box {
+  background: #24242E !important;
+  border-color: #4B5563 !important;
+}
+html[data-theme="midnight"] .input,
+html[data-theme="midnight"] select,
+html[data-theme="midnight"] textarea {
+  background: #1B1B23 !important;
+  color: #FFFFFF !important;
+  border-color: #6B7280 !important;
+}
+html[data-theme="midnight"] .input::placeholder,
+html[data-theme="midnight"] textarea::placeholder { color: #9CA3AF !important; }
+html[data-theme="midnight"] .card small,
+html[data-theme="midnight"] .ph-by,
+html[data-theme="midnight"] .section-sub { color: #CBD5E1 !important; }
+html[data-theme="midnight"] .card-navy { color: #FFFFFF !important; }
+html[data-theme="midnight"] .card-navy h2,
+html[data-theme="midnight"] .card-navy h3,
+html[data-theme="midnight"] .card-navy p { color: #F8FAFC !important; }
+/* คงตัวหนังสือสีดำคมชัดบนการ์ดสีสด/พาสเทลในโหมดมืด */
+html[data-theme="midnight"] .nb-hero,
+html[data-theme="midnight"] .nb-hero :is(h1,h2,h3,p,span,strong,div),
+html[data-theme="midnight"] .rr-spot,
+html[data-theme="midnight"] .rr-spot :is(h2,p,span,strong),
+html[data-theme="midnight"] .ws-banner,
+html[data-theme="midnight"] .ws-banner :is(h2,p,strong),
+html[data-theme="midnight"] .phs-spot,
+html[data-theme="midnight"] .phs-spot :is(h2,p,strong,span),
+html[data-theme="midnight"] .nb-nostalgia,
+html[data-theme="midnight"] .nb-nostalgia :is(h2,p,strong,span),
+html[data-theme="midnight"] .nb-ann-vip,
+html[data-theme="midnight"] .nb-ann-vip :is(h3,p,strong,div),
+html[data-theme="midnight"] .member-card,
+html[data-theme="midnight"] .member-card :is(strong,div,span),
+html[data-theme="midnight"] .install-app-card,
+html[data-theme="midnight"] .install-app-card :is(strong,div),
+html[data-theme="midnight"] .lc-unified,
+html[data-theme="midnight"] .lc-unified :is(h2,p,strong,span,small),
+html[data-theme="midnight"] .lv-banner,
+html[data-theme="midnight"] .lv-banner :is(strong,div,span),
+html[data-theme="midnight"] .plk-strip,
+html[data-theme="midnight"] .plk-strip span,
+html[data-theme="midnight"] .bg-qbox,
+html[data-theme="midnight"] .bg-qbox :is(p,strong),
+html[data-theme="midnight"] .btn-primary,
+html[data-theme="midnight"] .btn-gold,
+html[data-theme="midnight"] .btn-green { color: #111111 !important; }
+html[data-theme="midnight"] .nb-ann-ribbon span,
+html[data-theme="midnight"] .rr-rank.top1,
+html[data-theme="midnight"] .rr-chip:not(.lead),
+html[data-theme="midnight"] .ws-room,
+html[data-theme="midnight"] .lv-pill:not(.sched),
+html[data-theme="midnight"] .nb-hero-tag,
+html[data-theme="midnight"] .phs-badge { color: #FFFFFF !important; }
+html[data-theme="midnight"] .lv-pill:not(.sched),
+html[data-theme="midnight"] .rr-chip:not(.lead),
+html[data-theme="midnight"] .nb-hero-tag { color: #C6F135 !important; }
+html[data-theme="midnight"] .phs-spot .btn-outline,
+html[data-theme="midnight"] .nb-nostalgia .btn-outline,
+html[data-theme="midnight"] .rr-spot .btn-outline,
+html[data-theme="midnight"] .lv-banner .btn-outline,
+html[data-theme="midnight"] .nb-hero .btn-outline,
+html[data-theme="midnight"] .lc-unified .btn-outline {
+  background: #FFFFFF !important;
+  color: #111111 !important;
+  border-color: #111111 !important;
+}
+html[data-theme="midnight"] .modal-sheet :is(.btn-outline,.btn-ghost) {
+  background: #2D2D38 !important;
+  color: #F4F4F6 !important;
+  border-color: #8B92A5 !important;
+}
+/* 7 จุดแก้คอนทราสต์โหมดมืดครบทุกแท็บ */
+html[data-theme="midnight"] #musicBtn,
+html[data-theme="midnight"] #musicBtn svg,
+html[data-theme="midnight"] .role-pill-btn .owner-room,
+html[data-theme="midnight"] .role-pill-btn small {
+  color: #FFFFFF !important;
+}
+html[data-theme="midnight"] .nb-hero .nb-hero-tag {
+  background: #111111 !important;
+  color: #C6F135 !important;
+  border-color: #C6F135 !important;
+}
+html[data-theme="midnight"] .nb-hero .nb-hero-tag.right {
+  background: #70D6FF !important;
+  color: #111111 !important;
+  border-color: #111111 !important;
+}
+html[data-theme="midnight"] .rr-spot .rr-rank {
+  background: #111111 !important;
+  color: #C6F135 !important;
+}
+html[data-theme="midnight"] .rr-spot .rr-rank.top1 {
+  background: #FF2E63 !important;
+  color: #FFFFFF !important;
+}
+html[data-theme="midnight"] .lc-unified button.says em,
+html[data-theme="midnight"] .lc-u-strip button.says em {
+  background: #FFFFFF !important;
+  color: #111111 !important;
+  border: 1.5px solid #111111 !important;
+}
+html[data-theme="midnight"] .room-hub-banner {
+  background: linear-gradient(135deg, #1E3A8A 0%, #0F172A 100%) !important;
+  color: #FFFFFF !important;
+  border-color: #60A5FA !important;
+}
+html[data-theme="midnight"] .room-hub-banner :is(h3,p,strong,summary) {
+  color: #F8FAFC !important;
+}
+html[data-theme="midnight"] .room-hub-banner .badge-gold {
+  color: #111111 !important;
+}
+html[data-theme="midnight"] .lc-row {
+  background: #24242E !important;
+  color: #F4F4F6 !important;
+  border-color: #4B5563 !important;
+}
+html[data-theme="midnight"] .lc-row.has-online {
+  background: #133122 !important;
+  color: #F4F4F6 !important;
+  border-color: #4ADE80 !important;
+}
+html[data-theme="midnight"] .lc-row :is(strong,span,small) {
+  color: #F4F4F6 !important;
+}
+html[data-theme="midnight"] .lc-row .lc-on-pill {
+  background: #DCFCE7 !important;
+  color: #14532D !important;
+}
+html[data-theme="midnight"] .card div[style*="background:#E8F7F1"] {
+  background: #14332A !important;
+  border-color: #34D399 !important;
+  color: #F0FDF4 !important;
+}
+html[data-theme="midnight"] .card div[style*="background:var(--cream)"] {
+  background: #24242E !important;
+  border-color: #4B5563 !important;
+  color: #F4F4F6 !important;
+}
+html[data-theme="midnight"] .qr-frame,
+html[data-theme="midnight"] .qr-frame :is(h3,p,strong,div,span) {
+  color: #1B2440 !important;
+}
 
 /* ---------- Hero Spotlight หน้าแรก: โดดเด่น สดใส น่ารัก ทันทีที่เปิดแอพ ---------- */
 .nb-hero {

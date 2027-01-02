@@ -1,13 +1,13 @@
-const CACHE_NAME = 'chs35-pwa-v60';
+const CACHE_NAME = 'chs35-pwa-v61';
 const STATIC_ASSETS = [
   './',
   './index.html',
   './demo-guide.html',
   './manifest.webmanifest',
-  './css/styles.css?v=60',
-  './css/premium.css?v=60',
-  './css/bento.css?v=60',
-  './css/neobrutal.css?v=60',
+  './css/styles.css?v=61',
+  './css/premium.css?v=61',
+  './css/bento.css?v=61',
+  './css/neobrutal.css?v=61',
   './js/icons.js',
   './js/emoji-icons.js',
   './js/bento.js',
@@ -38,7 +38,7 @@ const STATIC_ASSETS = [
   './js/class-cards.js',
   './js/shops.js',
   './js/songs.js',
-  './js/photos.js?v=60',
+  './js/photos.js?v=61',
   './js/lost-room.js',
   './js/room-race.js',
   './js/line-group.js',
@@ -57,7 +57,7 @@ const STATIC_ASSETS = [
   './js/pics.js',
   './js/faces.js',
   './js/editors.js',
-  './js/app.js?v=60',
+  './js/app.js?v=61',
   './public/images/chslogo.png',
   './public/images/happy-genx-animated.svg',
   './public/images/live-meet-poster.svg'

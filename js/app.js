@@ -78,7 +78,7 @@ import { confetti } from './confetti.js';
 import { fold, more, bindFolds, keepOpen } from './home-parts.js';
 import { enterPage, moveNavGlow, setDigits, initMotion } from './motion.js';
 import { avatarOf, avatarPicker, bindAvatarPicker, realPhoto } from './avatars.js';
-import { renderPhotoCorner, bindPhotoCorner, renderHomePhotoSpotlight, bindHomePhotoSpotlight, refreshHomePhotos, removePhotosOf, shrinkPhoto } from './photos.js?v=60';
+import { renderPhotoCorner, bindPhotoCorner, renderHomePhotoSpotlight, bindHomePhotoSpotlight, refreshHomePhotos, removePhotosOf, shrinkPhoto } from './photos.js?v=61';
 import { isLost, renderLostRoom, bindLostRoom } from './lost-room.js';
 import { renderRegulars, bindRegulars } from './regulars.js';
 import { renderRoomRace, bindRoomRace, raceOf, leaderLabel } from './room-race.js';
@@ -150,7 +150,7 @@ window.addEventListener('appinstalled', () => {
 if ('storage' in navigator && navigator.storage.persist) {
   navigator.storage.persist().catch(() => {});
 }
-const APP_VERSION = 60;
+const APP_VERSION = 61;
 function showPwaUpdateBanner(reg, newLabel = '') {
   if (document.getElementById('pwaUpdateBar')) return;
   const bar = document.createElement('div');
@@ -1883,7 +1883,7 @@ function renderHome() {
                   ${!unlocked ? '<span style="position:absolute;top:8px;left:8px;font-size:0.85rem;" title="ล็อกห้อง (ขออนุญาตแอดมิน)">🔒</span>' : ''}
                   <div style="margin-top:4px;">${renderRoomStudentAvatarSvg(r.room.id, 78)}</div>
                   <strong style="font-family:var(--font-display);color:var(--navy);font-size:1.05rem;">ห้อง ${r.room.code}</strong>
-                  <div style="font-size:0.76rem;color:var(--ink-muted);">ตัวแทน: ${reps.length ? esc(reps[0].nickname) : 'รอแต่งตั้ง'}</div>
+                  <div style="font-size:0.76rem;color:var(--ink-muted);">ตัวแทน: ${reps.length ? reps.map((x) => esc(x.nickname)).join(', ') : 'รอแต่งตั้ง'}</div>
                   <div class="leaderboard-bar-bg" style="width:100%;height:9px;">
                     <div class="leaderboard-bar-fill" style="width:${widthPct}%;"></div>
                   </div>
@@ -5201,7 +5201,7 @@ function renderAdmin() {
                     <tr>
                       <td><strong>${r.code}</strong></td>
                       <td><strong>${sum.totalProfiles} คน</strong></td>
-                      <td>${reps.length ? reps.map((x) => esc(x.nickname)).join(', ') : '<span style="color:var(--coral);">รอแต่งตั้ง</span>'}</td>
+                      <td>${reps.length ? reps.map((x) => esc(x.nickname)).join(', ') : '<span style="color:var(--coral);">รอแต่งตั้ง</span>'}${presidentMode ? ` <button type="button" class="btn btn-navy btn-sm" data-appoint-rep="${r.id}" style="min-height:30px;padding:2px 9px;font-size:.78rem;margin-left:4px;white-space:nowrap;">ตั้งตัวแทน</button>` : ''}</td>
                       <td>${r.lineGroupUrl ? '<span class="badge-soft badge-green">เชื่อมแล้ว ✓</span>' : '<span class="badge-soft">ยังไม่ใส่</span>'}</td>
                       <td><strong>${sum.going}</strong> (+${sum.guests})</td>
                       <td style="color:var(--green);font-weight:700;">฿${sum.paidAmount.toLocaleString('th-TH')}</td>
