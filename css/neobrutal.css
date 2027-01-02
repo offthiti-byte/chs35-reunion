@@ -1056,3 +1056,156 @@ html[data-theme="midnight"] .qr-frame :is(h3,p,strong,div,span) {
 @media (prefers-reduced-motion: reduce) {
   .neo-marquee-track, .lc-new .lc-b, .lc-typing i { animation: none !important; }
 }
+
+/* ============================================================================
+   UI/UX Pro Commercial Polish Layer (Light, Ambient Glow, Depth & Rhythm)
+   ============================================================================ */
+body {
+  background-image:
+    radial-gradient(620px 420px at 8% -4%, rgba(255, 214, 112, 0.28), transparent 62%),
+    radial-gradient(560px 380px at 94% 6%, rgba(112, 214, 255, 0.26), transparent 60%),
+    radial-gradient(520px 420px at 50% 92%, rgba(255, 112, 166, 0.14), transparent 65%);
+  background-attachment: fixed;
+}
+html[data-theme="midnight"] body {
+  background-image:
+    radial-gradient(640px 420px at 10% -5%, rgba(99, 102, 241, 0.22), transparent 62%),
+    radial-gradient(540px 380px at 95% 8%, rgba(236, 72, 153, 0.14), transparent 60%),
+    radial-gradient(500px 400px at 50% 95%, rgba(16, 185, 129, 0.10), transparent 65%);
+}
+
+/* Frosted elevated header */
+.app-header {
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  box-shadow: 0 10px 26px -14px rgba(17, 17, 17, 0.28);
+}
+
+/* Balanced vertical rhythm across home sections */
+.app-main {
+  padding-top: 14px;
+  padding-bottom: 108px;
+}
+.bento {
+  gap: 16px !important;
+}
+.section-head {
+  margin-top: 26px !important;
+  margin-bottom: 12px !important;
+  padding-bottom: 6px;
+  border-bottom: 2px dashed rgba(17, 17, 17, 0.14);
+}
+html[data-theme="midnight"] .section-head {
+  border-bottom-color: rgba(255, 255, 255, 0.16);
+}
+
+/* Soft specular sheen + ambient layered shadow on key hero cards */
+.card, .nb-nostalgia, .gh-card, .phs-spot, .fo-card, .nb-ann-vip {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    5px 5px 0 #111111,
+    0 14px 28px -18px rgba(17, 17, 17, 0.34) !important;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+html[data-theme="midnight"] .card {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    4px 4px 0 rgba(0, 0, 0, 0.75),
+    0 16px 32px -18px rgba(0, 0, 0, 0.65) !important;
+}
+@media (hover: hover) {
+  .gh-tile:hover, .phs-card:hover, .btn:hover:not(:disabled) {
+    transform: translateY(-2px);
+  }
+}
+
+/* Crisp floating capsule bottom nav */
+.bottom-nav {
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.78),
+    0 12px 28px -8px rgba(17, 17, 17, 0.34),
+    4px 4px 0 #111111 !important;
+}
+html[data-theme="midnight"] .bottom-nav {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 14px 32px -8px rgba(0, 0, 0, 0.72),
+    4px 4px 0 rgba(0, 0, 0, 0.8) !important;
+}
+
+/* Elevated modal glass backdrop */
+.modal-backdrop, #modalRoot > .open, #modalRoot .modal-overlay {
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.modal-card, .modal-content {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    0 24px 60px -16px rgba(17, 17, 17, 0.45),
+    6px 6px 0 #111111 !important;
+}
+html[data-theme="midnight"] .modal-card,
+html[data-theme="midnight"] .modal-content {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 28px 64px -16px rgba(0, 0, 0, 0.82),
+    5px 5px 0 rgba(0, 0, 0, 0.85) !important;
+}
+
+/* Tactile specular button sheen */
+.btn-primary, .btn-gold, .btn-navy, .btn-line {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    3px 3px 0 #111111 !important;
+}
+.btn-primary:active, .btn-gold:active, .btn-navy:active, .btn-line:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 #111111 !important;
+}
+
+/* Luxury Glossy Sheen & Subtle Metallic Shimmer (respects reduced motion) */
+@keyframes proSheen {
+  0% { transform: translateX(-140%) skewX(-22deg); opacity: 0; }
+  18% { opacity: 0.42; }
+  45% { transform: translateX(220%) skewX(-22deg); opacity: 0; }
+  100% { transform: translateX(220%) skewX(-22deg); opacity: 0; }
+}
+.btn-primary, .btn-gold, .gh-tile.gh-c0, .gh-tile.gh-c7, .nb-ann-ribbon, .gh-ribbon {
+  position: relative;
+  overflow: hidden;
+}
+.gh-tile.gh-c0::after, .gh-tile.gh-c7::after, .btn-gold::after {
+  content: '';
+  position: absolute;
+  top: 0; left: 0;
+  width: 45%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  transform: translateX(-140%) skewX(-22deg);
+  animation: proSheen 5.5s ease-in-out infinite;
+  pointer-events: none;
+}
+.gh-tile.gh-c7::after { animation-delay: 1.8s; }
+.btn-gold::after { animation-delay: 2.6s; }
+.gh-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.28);
+  border: 1.5px solid rgba(17, 17, 17, 0.25);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  flex: 0 0 auto;
+}
+.gh-c0 .gh-ico {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(253, 224, 71, 0.55);
+  color: #FDE047;
+}
+@media (prefers-reduced-motion: reduce) {
+  .gh-tile.gh-c0::after, .gh-tile.gh-c7::after, .btn-gold::after { animation: none !important; display: none; }
+}

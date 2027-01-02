@@ -143,6 +143,15 @@ const demoFinishBj = (t) => {
 const api = IS_DEMO
   ? {
       list: async () => ({ ok: true, meId: 'demo-me', tables: demoTables.map((t) => ({ id: t.id, game: t.game, title: t.title, hostId: t.hostId, hostName: t.hostName, maxSeats: t.maxSeats, seatCount: t.seats.length, status: t.status, roundNo: t.roundNo })) }),
+      chat: async (tableId, text) => {
+        const t = demoTables.find((x) => x.id === tableId.trim().toUpperCase());
+        if (!t) throw new Error('gone');
+        t.chat = t.chat || [];
+        const hhmm = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', hour12: false });
+        t.chat.push({ id: `c-${Date.now()}`, who: 'demo-me', name: 'คุณ (ประธาน)', text: String(text || '').trim().slice(0, 120), at: hhmm });
+        if (t.chat.length > 20) t.chat = t.chat.slice(-20);
+        return { ok: true, meId: 'demo-me', table: demoView(t) };
+      },
       op: async (game, act, tableId = '', title = '', max = 4, arg = -1) => {
         if (act === 'create') {
           const g = GAMES[game] ? game : 'blackjack21';
@@ -252,6 +261,7 @@ const api = IS_DEMO
     }
   : {
       list: () => rpc('chs35_table_list'),
+      chat: (tableId, text) => rpc('chs35_game_chat', { p_table_id: tableId, p_text: text }),
       op: (game, act, tableId = '', title = '', max = 4, arg = -1) =>
         rpc('chs35_game_op', { p_game: game, p_act: act, p_table_id: tableId, p_title: title, p_max: Number(max) || 4, p_arg: Number(arg) })
     };
@@ -285,6 +295,13 @@ const CSS = `
 .mt-sn-cell.even{background:#FFFDF5}.mt-sn-cell.odd{background:#FDE68A}.mt-sn-cell.lad{background:linear-gradient(160deg,#DCFCE7,#86EFAC);border:1.5px solid #15803D}.mt-sn-cell.snk{background:linear-gradient(160deg,#FFE4E6,#FDA4AF);border:1.5px solid #BE123C}.mt-sn-cell.goal{background:linear-gradient(135deg,#C6F135,#FDE047);border:1.5px solid #111}
 .mt-sn-toks{position:absolute;bottom:2px;display:flex;gap:1px}.mt-sn-tok{width:13px;height:13px;border-radius:50%;border:1.5px solid #FFF;box-shadow:0 1px 2px rgba(0,0,0,.5);color:#FFF;font-size:.5rem;line-height:10px;text-align:center}
 .mt-die-badge{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:8px;background:linear-gradient(160deg,#FFF,#E2E8F0);border:2px solid #111;box-shadow:2px 2px 0 #111;font-family:'Space Grotesk',sans-serif;font-weight:900;font-size:1rem;color:#111;flex:0 0 auto}
+.mt-chat{margin-top:10px;padding:9px;border-radius:16px;background:var(--cream,#F8F6F0);border:2px solid #111;color:#111}
+.mt-chat-list{max-height:92px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;margin-bottom:6px;font-size:.79rem}
+.mt-chat-msg{padding:3px 8px;border-radius:10px;background:#FFF;border:1.5px solid #E2E8F0;line-height:1.35;overflow-wrap:anywhere}
+.mt-chat-msg.me{background:#DCFCE7;border-color:#86EFAC;align-self:flex-end}
+.mt-quick{display:flex;gap:5px;overflow-x:auto;padding-bottom:4px;margin-bottom:6px;scrollbar-width:none}
+.mt-qbtn{flex:0 0 auto;padding:3px 9px;border-radius:999px;border:1.5px solid #111;background:#FFF3B0;color:#111;font-family:'Mitr',sans-serif;font-size:.74rem;font-weight:700;cursor:pointer;white-space:nowrap}
+.mt-qbtn:active{transform:scale(.95)}
 `;
 function ensureCss() {
   if (!document.getElementById('multiCardCss')) {
@@ -483,6 +500,21 @@ export async function openMultiCardLobby(ctx, directTableId = '', defaultGame = 
           <button type="button" class="btn btn-outline btn-sm" id="mtBackLobby">‹ รายชื่อวง</button>
           <button type="button" class="btn btn-outline btn-sm" id="mtLeaveBtn" style="color:#B91C1C;">ออกจากวง</button>
         </div>
+        <div class="mt-chat">
+          <div style="font-size:.75rem;font-weight:800;margin-bottom:4px;">💬 แชทแซวในวงเกม (20 ข้อความล่าสุด)</div>
+          <div class="mt-chat-list" id="mtChatList">
+            ${(t.chat || []).length
+              ? (t.chat || []).map((m) => `<div class="mt-chat-msg${m.who === meId ? ' me' : ''}"><strong>${ctx.esc(m.name)}:</strong> ${ctx.esc(m.text)} <span style="font-size:.66rem;opacity:.6;">${ctx.esc(m.at || '')}</span></div>`).join('')
+              : '<div style="font-size:.75rem;color:#666;text-align:center;padding:4px;">ยังไม่มีข้อความ กดปุ่มแซวด่วนด้านล่างทักเพื่อนได้เลย!</div>'}
+          </div>
+          <div class="mt-quick">
+            ${['😂 ฮามาก!', '🔥 ปังสุดๆ!', '😱 เกือบไปแล้ว!', '⏳ เร็วๆ หน่อย!', '👏 เก่งมาก!', '🙏 ขอรอบหน้า!'].map((q) => `<button type="button" class="mt-qbtn" data-mt-q="${q}">${q}</button>`).join('')}
+          </div>
+          <form id="mtChatForm" style="display:flex;gap:6px;">
+            <input class="input" id="mtChatInp" maxlength="120" placeholder="พิมพ์แซวเพื่อนในวง..." style="flex:1;min-width:0;padding:6px 10px;font-size:.82rem;background:#FFF;color:#111;" />
+            <button type="submit" class="btn btn-primary btn-sm" style="padding:6px 12px;">ส่ง</button>
+          </form>
+        </div>
         <p style="margin:6px 0 0;font-size:.71rem;color:var(--ink-muted);text-align:center;">*อัปเดตสดทุก 2 วิ ข้ามเครื่องได้จริง • เหรียญเสมือนเล่นสนุก ไม่มีมูลค่าเงินจริง${IS_DEMO ? ' • โหมดสาธิต' : ''}</p>
       </div>
     `);
@@ -503,6 +535,26 @@ export async function openMultiCardLobby(ctx, directTableId = '', defaultGame = 
     actBtn('mtStandBtn', 'stand');
     actBtn('mtRollBtn', 'roll');
     actBtn('mtSkipBtn', 'skip');
+    const chatList = document.getElementById('mtChatList');
+    if (chatList) chatList.scrollTop = chatList.scrollHeight;
+    const sendChat = async (txt) => {
+      const msg = String(txt || '').trim();
+      if (!msg) return;
+      try {
+        const out = await api.chat(t.id, msg);
+        paintTable(out.table);
+      } catch (ex) { ctx.toast(errMsg(ex)); }
+    };
+    document.querySelectorAll('[data-mt-q]').forEach((b) => { b.onclick = () => sendChat(b.dataset.mtQ); });
+    const cf = document.getElementById('mtChatForm');
+    if (cf) cf.onsubmit = (e) => {
+      e.preventDefault();
+      const inp = document.getElementById('mtChatInp');
+      if (!inp) return;
+      const v = inp.value;
+      inp.value = '';
+      sendChat(v);
+    };
     document.querySelectorAll('[data-mt-flip]').forEach((b) => {
       b.onclick = async () => {
         b.disabled = true;
