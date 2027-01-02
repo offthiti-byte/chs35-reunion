@@ -99,9 +99,9 @@ h1, h2, h3, .brand-title, .stat-num, .countdown-num, .member-card-name {
   to { transform: translateX(-50%); }
 }
 
-/* ---------- Header Neo-Brutalist ---------- */
+/* ---------- Header Neo-Brutalist (Frosted Glass Ready) ---------- */
 .app-header {
-  background: #FFFFFF !important;
+  background: rgba(255, 255, 255, 0.86) !important;
   color: #111111 !important;
   border-bottom: 2px solid #111111 !important;
   box-shadow: 0 4px 0 #111111 !important;
@@ -395,11 +395,11 @@ h1, h2, h3, .brand-title, .stat-num, .countdown-num, .member-card-name {
     bottom: max(10px, env(safe-area-inset-bottom, 0px)) !important;
     border-radius: 999px !important;
     border: 2px solid #111111 !important;
-    background: #FFFFFF !important;
+    background: rgba(255, 255, 255, 0.84) !important;
     box-shadow: 4px 4px 0 #111111 !important;
     height: 70px !important;
-    -webkit-backdrop-filter: none !important;
-    backdrop-filter: none !important;
+    -webkit-backdrop-filter: blur(18px) saturate(150%) !important;
+    backdrop-filter: blur(18px) saturate(150%) !important;
     overflow: hidden;
   }
   .bottom-nav::before {
@@ -1061,17 +1061,41 @@ html[data-theme="midnight"] .qr-frame :is(h3,p,strong,div,span) {
    UI/UX Pro Commercial Polish Layer (Light, Ambient Glow, Depth & Rhythm)
    ============================================================================ */
 body {
-  background-image:
-    radial-gradient(620px 420px at 8% -4%, rgba(255, 214, 112, 0.28), transparent 62%),
-    radial-gradient(560px 380px at 94% 6%, rgba(112, 214, 255, 0.26), transparent 60%),
-    radial-gradient(520px 420px at 50% 92%, rgba(255, 112, 166, 0.14), transparent 65%);
-  background-attachment: fixed;
+  position: relative;
 }
-html[data-theme="midnight"] body {
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
   background-image:
-    radial-gradient(640px 420px at 10% -5%, rgba(99, 102, 241, 0.22), transparent 62%),
-    radial-gradient(540px 380px at 95% 8%, rgba(236, 72, 153, 0.14), transparent 60%),
-    radial-gradient(500px 400px at 50% 95%, rgba(16, 185, 129, 0.10), transparent 65%);
+    radial-gradient(620px 420px at 8% -4%, rgba(255, 214, 112, 0.30), transparent 62%),
+    radial-gradient(560px 380px at 94% 6%, rgba(112, 214, 255, 0.28), transparent 60%),
+    radial-gradient(520px 420px at 50% 92%, rgba(255, 112, 166, 0.16), transparent 65%);
+}
+html[data-theme="midnight"] body::before {
+  background-image:
+    radial-gradient(640px 420px at 10% -5%, rgba(99, 102, 241, 0.26), transparent 62%),
+    radial-gradient(540px 380px at 95% 8%, rgba(236, 72, 153, 0.16), transparent 60%),
+    radial-gradient(500px 400px at 50% 95%, rgba(16, 185, 129, 0.12), transparent 65%);
+}
+html[data-theme="midnight"] .app-header {
+  background: rgba(24, 26, 40, 0.84) !important;
+}
+html[data-theme="midnight"] .bottom-nav {
+  background: rgba(24, 26, 40, 0.84) !important;
+}
+html[data-theme="midnight"] .gh-card,
+html[data-theme="midnight"] .gh-card .gh-head h2,
+html[data-theme="midnight"] .gh-card .gh-head p,
+html[data-theme="midnight"] .phs-spot,
+html[data-theme="midnight"] .phs-spot .phs-head h2,
+html[data-theme="midnight"] .phs-spot .phs-sub,
+html[data-theme="midnight"] .fo-card,
+html[data-theme="midnight"] .fo-card .fo-head h2,
+html[data-theme="midnight"] .fo-card .fo-head p {
+  color: #111111 !important;
 }
 
 /* Frosted elevated header */
@@ -1172,11 +1196,11 @@ html[data-theme="midnight"] .modal-content {
   45% { transform: translateX(220%) skewX(-22deg); opacity: 0; }
   100% { transform: translateX(220%) skewX(-22deg); opacity: 0; }
 }
-.btn-primary, .btn-gold, .gh-tile.gh-c0, .gh-tile.gh-c7, .nb-ann-ribbon, .gh-ribbon {
+.btn-primary, .btn-gold, .gh-tile.gh-c7 {
   position: relative;
   overflow: hidden;
 }
-.gh-tile.gh-c0::after, .gh-tile.gh-c7::after, .btn-gold::after {
+.gh-tile.gh-c7::after, .btn-gold::after {
   content: '';
   position: absolute;
   top: 0; left: 0;
@@ -1184,11 +1208,10 @@ html[data-theme="midnight"] .modal-content {
   height: 100%;
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
   transform: translateX(-140%) skewX(-22deg);
-  animation: proSheen 5.5s ease-in-out infinite;
+  animation: proSheen 6s ease-in-out infinite;
   pointer-events: none;
 }
-.gh-tile.gh-c7::after { animation-delay: 1.8s; }
-.btn-gold::after { animation-delay: 2.6s; }
+.btn-gold::after { animation-delay: 2.8s; }
 .gh-ico {
   display: inline-flex;
   align-items: center;
@@ -1207,5 +1230,5 @@ html[data-theme="midnight"] .modal-content {
   color: #FDE047;
 }
 @media (prefers-reduced-motion: reduce) {
-  .gh-tile.gh-c0::after, .gh-tile.gh-c7::after, .btn-gold::after { animation: none !important; display: none; }
+  .gh-tile.gh-c7::after, .btn-gold::after { animation: none !important; display: none; }
 }

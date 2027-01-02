@@ -45,20 +45,20 @@ export function renderGameHubCard() {
       </div>
       <div style="font-size:.76rem;font-weight:800;color:#14532D;margin:0 0 6px;">🌐 เล่นออนไลน์หลายคนพร้อมกัน (ข้ามเครื่องจริง • แจกฟรี 100 🪙)</div>
       <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-bottom:11px;">
-        <button type="button" class="gh-tile gh-c0" id="ghMultiBtn" style="flex-direction:column;align-items:flex-start;min-height:74px;padding:9px 9px;">
+        <button type="button" class="gh-tile gh-c0" id="ghMultiBtn" style="flex-direction:column;align-items:flex-start;min-height:78px;padding:9px 9px;">
           <span class="gh-ico" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="12" height="16" rx="2"/><path d="M9 8h9a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-3"/></svg></span>
-          <strong style="font-size:.82rem;">ไพ่ 21</strong>
-          <span style="font-size:.68rem;">ออนไลน์ 2–6 คน</span>
+          <strong style="font-size:.86rem;">ไพ่ 21</strong>
+          <span style="font-size:.76rem;">ออนไลน์ 2–6</span>
         </button>
-        <button type="button" class="gh-tile gh-c0" id="ghMultiFrogBtn" style="flex-direction:column;align-items:flex-start;min-height:74px;padding:9px 9px;background:linear-gradient(135deg,#0F766E,#115E59);">
+        <button type="button" class="gh-tile gh-c0" id="ghMultiFrogBtn" style="flex-direction:column;align-items:flex-start;min-height:78px;padding:9px 9px;background:linear-gradient(135deg,#0F766E,#115E59);">
           <span class="gh-ico" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg></span>
-          <strong style="font-size:.82rem;">กบดำกบแดง</strong>
-          <span style="font-size:.68rem;">ออนไลน์ 2–4 คน</span>
+          <strong style="font-size:.86rem;">กบดำกบแดง</strong>
+          <span style="font-size:.76rem;">ออนไลน์ 2–4</span>
         </button>
-        <button type="button" class="gh-tile gh-c0" id="ghMultiSnakeBtn" style="flex-direction:column;align-items:flex-start;min-height:74px;padding:9px 9px;background:linear-gradient(135deg,#1D4ED8,#1E3A8A);">
+        <button type="button" class="gh-tile gh-c0" id="ghMultiSnakeBtn" style="flex-direction:column;align-items:flex-start;min-height:78px;padding:9px 9px;background:linear-gradient(135deg,#1D4ED8,#1E3A8A);">
           <span class="gh-ico" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="8.5" cy="8.5" r="1" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1" fill="currentColor"/></svg></span>
-          <strong style="font-size:.82rem;">บันไดงู</strong>
-          <span style="font-size:.68rem;">ออนไลน์ 2–4 คน</span>
+          <strong style="font-size:.86rem;">บันไดงู</strong>
+          <span style="font-size:.76rem;">ออนไลน์ 2–4</span>
         </button>
       </div>
       <div style="font-size:.76rem;font-weight:800;color:#333;margin:0 0 6px;">🎮 เล่นเดี่ยว / ฝึกกับ AI &amp; กิจกรรมสนุกๆ</div>
