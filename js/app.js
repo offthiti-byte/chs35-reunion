@@ -78,7 +78,7 @@ import { confetti } from './confetti.js';
 import { fold, more, bindFolds, keepOpen } from './home-parts.js';
 import { enterPage, moveNavGlow, setDigits, initMotion } from './motion.js';
 import { avatarOf, avatarPicker, bindAvatarPicker, realPhoto } from './avatars.js';
-import { renderPhotoCorner, bindPhotoCorner, renderHomePhotoSpotlight, bindHomePhotoSpotlight, refreshHomePhotos, removePhotosOf, shrinkPhoto } from './photos.js?v=61';
+import { renderPhotoCorner, bindPhotoCorner, renderHomePhotoSpotlight, bindHomePhotoSpotlight, refreshHomePhotos, removePhotosOf, shrinkPhoto } from './photos.js?v=62';
 import { isLost, renderLostRoom, bindLostRoom } from './lost-room.js';
 import { renderRegulars, bindRegulars } from './regulars.js';
 import { renderRoomRace, bindRoomRace, raceOf, leaderLabel } from './room-race.js';
@@ -150,7 +150,7 @@ window.addEventListener('appinstalled', () => {
 if ('storage' in navigator && navigator.storage.persist) {
   navigator.storage.persist().catch(() => {});
 }
-const APP_VERSION = 61;
+const APP_VERSION = 62;
 function showPwaUpdateBanner(reg, newLabel = '') {
   if (document.getElementById('pwaUpdateBar')) return;
   const bar = document.createElement('div');
@@ -5455,10 +5455,63 @@ function showSamePerson(form, p, allow) {
   };
 }
 
+const RESERVED_NICK_RE = /(ประธาน|กรรมการ|เหรัญญิก|แอดมิน)/;
+
+function openOnboardingFailModal({ nickname, maidenName, roomId, forgotRoom, reason = 'server' }) {
+  const roomLabel = Number(roomId) ? `ห้อง ${getRoomCode(state, roomId)}` : 'จำห้องไม่ได้';
+  const reasonText =
+    reason === 'network'
+      ? 'เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จระหว่างบันทึกข้อมูล ทำให้รายชื่อ<strong>ยังไม่ถูกเก็บในระบบ</strong>ค่ะ'
+      : 'ระบบเซิร์ฟเวอร์<strong>ยังไม่ได้บันทึกรายชื่อของคุณ</strong> อาจเกิดจาก:<br/>• เครื่องนี้เคยผูกกับชื่ออื่นในระบบอยู่แล้ว<br/>• ชื่อเล่นมีคำสงวน (เช่น ประธาน / กรรมการ / เหรัญญิก / แอดมิน)<br/>• สัญญาณเน็ตขาดช่วงระหว่างบันทึก';
+  const lineText = `⚠️ ${nickname || 'เพื่อน'} (${maidenName || '-'}) ${roomLabel} ลงทะเบียนแอพ ฉ.ส. 35 แต่ระบบแจ้งว่ายังไม่บันทึกค่ะ รบกวนกรรมการช่วยตรวจรายชื่อให้ด้วยนะคะ\n${location.origin}${location.pathname}`;
+  openModal(`
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+      <h3 style="margin:0;color:#B91C1C;">⚠️ ยังไม่พบชื่อบันทึกในระบบ</h3>
+      <button type="button" class="icon-circle-btn" id="obFailClose" aria-label="ปิดหน้าต่าง" style="width:auto;padding:0 12px;border-radius:999px;font-size:.88rem;">✕ ปิด</button>
+    </div>
+    <p style="font-size:.94rem;line-height:1.55;margin:6px 0 12px;">${reasonText}</p>
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      <button type="button" class="btn btn-primary" id="obFailRetry">🔄 ลองลงทะเบียนใหม่</button>
+      <button type="button" class="btn btn-outline" id="obFailPickOld">🔎 เลือกชื่อเดิม (ถ้าเคยสมัครแล้ว)</button>
+      <a class="btn btn-line" href="https://line.me/R/share?text=${encodeURIComponent(lineText)}" target="_blank" rel="noopener">💬 แจ้งกรรมการใน LINE</a>
+    </div>
+  `);
+  document.getElementById('obFailClose').onclick = closeModal;
+  document.getElementById('obFailRetry').onclick = () => openOnboardingModal({ forgot: Boolean(forgotRoom) });
+  document.getElementById('obFailPickOld').onclick = () => openIdentityModal();
+}
+
 function openOnboardingModal({ forgot = false } = {}) {
   const current = getActiveProfile(state);
   if (myStatus() === 'claiming') return openAccountModal();
   if (!IS_DEMO && !isCommittee() && current.id !== 'guest') return openProfileEditorModal(current, current.roomId, true);
+  if (!IS_DEMO && !isCommittee() && !isRoomRep() && access.mine.length > 0) {
+    const linked = state.profiles.find((p) => access.mine.some((m) => m.id === p.id));
+    const linkInfo = access.mine[0];
+    const statusLabel = linkInfo?.approved ? 'ยืนยันแล้ว' : 'รอกรรมการยืนยัน';
+    openModal(`
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+        <h3 style="margin:0;">📱 เครื่องนี้ผูกชื่อไว้แล้วค่ะ</h3>
+        <button type="button" class="icon-circle-btn" id="obBoundClose" aria-label="ปิดหน้าต่าง" style="width:auto;padding:0 12px;border-radius:999px;font-size:.88rem;">✕ ปิด</button>
+      </div>
+      <div style="padding:12px 14px;border-radius:14px;background:#FFF3B0;border:2px solid #111;color:#111;line-height:1.5;margin-bottom:12px;">
+        ${
+          linked
+            ? `ระบบผูกเครื่องนี้กับชื่อ <strong>${esc(linked.nickname)}</strong> (${esc(linked.maidenName)} • ${getRoomCode(state, linked.roomId)}) สถานะ: <strong>${statusLabel}</strong>`
+            : 'เครื่องนี้เคยส่งคำขอหรือผูกกับชื่อในระบบไว้แล้ว จึงไม่ควรลงทะเบียนซ้ำเพราะเซิร์ฟเวอร์จะไม่บันทึกชื่อใหม่ค่ะ'
+        }
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <button type="button" class="btn btn-primary" id="obBoundAccount">👤 เปิดบัญชีของฉัน</button>
+        <button type="button" class="btn btn-outline" id="obBoundPick">🔎 ตรวจชื่อเดิมในระบบ</button>
+        <a class="btn btn-line" href="https://line.me/R/share?text=${encodeURIComponent(`🙋 ช่วยตรวจชื่อในแอพ ฉ.ส. 35 ให้หน่อยค่ะ ระบบแจ้งว่าเครื่องนี้ผูกชื่อไว้แล้ว\n${location.origin}${location.pathname}`)}" target="_blank" rel="noopener">💬 แจ้งกรรมการใน LINE</a>
+      </div>
+    `);
+    document.getElementById('obBoundClose').onclick = closeModal;
+    document.getElementById('obBoundAccount').onclick = () => openAccountModal();
+    document.getElementById('obBoundPick').onclick = () => openIdentityModal();
+    return;
+  }
   let forgotRoom = false;
   let obPhotoNow = '';
   let obPhotoThen = '';
@@ -5533,9 +5586,10 @@ function openOnboardingModal({ forgot = false } = {}) {
         <label style="margin:0;cursor:pointer;"><input type="checkbox" id="obShowLine" /> ให้เพื่อนในห้องเห็น LINE ID ของฉัน</label>
         <label style="margin:0;cursor:pointer;"><input type="checkbox" id="obConsent" required /> ฉันยินยอมให้กรรมการรุ่นเก็บข้อมูลนี้เพื่อยืนยันตัวและจัดงานเลี้ยงรุ่น (ขอลบได้ทุกเมื่อ) *</label>
       </div>
+      <div id="obWarn" role="alert" style="display:none;grid-column:1/-1;padding:12px 14px;border-radius:14px;background:#FFE5E5;border:2px solid #D62828;color:#7F1D1D;font-weight:600;line-height:1.45;"></div>
       <div class="btn-row" style="grid-column:1/-1;justify-content:flex-end;margin-top:6px;">
         <button type="button" class="btn btn-outline btn-sm" id="cancelObBtn">ไว้ทีหลัง</button>
-        <button type="submit" class="btn btn-primary">🎉 ลงทะเบียนเข้าห้อง ฉ.ส. 35</button>
+        <button type="submit" id="obSubmitBtn" class="btn btn-primary">🎉 ลงทะเบียนเข้าห้อง ฉ.ส. 35</button>
       </div>
     </form>
   `);
@@ -5584,16 +5638,46 @@ function openOnboardingModal({ forgot = false } = {}) {
   if (forgot && !isRoomRep()) forgotBtn.click();
 
   let notDuplicate = IS_DEMO || isCommittee() || isRoomRep();
+  const showObWarn = (msg) => {
+    const warnEl = document.getElementById('obWarn');
+    if (!warnEl) return;
+    warnEl.innerHTML = msg;
+    warnEl.style.display = 'block';
+    warnEl.scrollIntoView({ block: 'center' });
+  };
   document.getElementById('onboardingForm').onsubmit = async (e) => {
     e.preventDefault();
+    const warnEl = document.getElementById('obWarn');
+    if (warnEl) warnEl.style.display = 'none';
+    const nickVal = document.getElementById('obNick').value.trim();
+    const maidenVal = document.getElementById('obMaiden').value.trim();
+    if (!nickVal || !maidenVal) {
+      showObWarn('⚠️ กรุณากรอกชื่อเล่นและชื่อ-สกุลเดิมให้ครบก่อนส่งค่ะ');
+      return;
+    }
+    const canUseReserved = isCommittee() || isRoomRep();
+    if (!canUseReserved && RESERVED_NICK_RE.test(nickVal)) {
+      showObWarn('⚠️ ชื่อเล่นมีคำสงวน (<strong>ประธาน, กรรมการ, เหรัญญิก, แอดมิน</strong>) ระบบจะไม่อนุญาตให้บันทึก กรุณาเปลี่ยนเป็นชื่อเล่นปกติก่อนกดลงทะเบียนค่ะ');
+      document.getElementById('obNick')?.focus();
+      return;
+    }
+    if (!IS_DEMO && !canUseReserved && access.mine.length > 0) {
+      showObWarn('⚠️ เครื่องนี้ผูกกับชื่อในระบบไว้แล้ว กรุณาปิดหน้านี้แล้วไปที่ <strong>บัญชีของฉัน</strong> หรือ <strong>เลือกชื่อเดิม</strong> แทนการสมัครซ้ำค่ะ');
+      return;
+    }
     const same = notDuplicate
       ? null
       : findSamePerson(state.profiles, {
-          nickname: document.getElementById('obNick').value,
-          maidenName: document.getElementById('obMaiden').value,
+          nickname: nickVal,
+          maidenName: maidenVal,
           roomId: forgotRoom ? 0 : roomSel.value
         });
     if (same) return showSamePerson(e.target, same, () => (notDuplicate = true));
+    const submitBtn = document.getElementById('obSubmitBtn');
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = '⏳ กำลังบันทึกขึ้นระบบ...';
+    }
     unlockGreeting();
     const roomId = forgotRoom ? 0 : Number(roomSel.value);
     const occ = document.getElementById('obOcc').value.trim();
@@ -5603,9 +5687,9 @@ function openOnboardingModal({ forgot = false } = {}) {
     const newProf = {
       id: newId,
       roomId,
-      nickname: document.getElementById('obNick').value.trim(),
-      maidenName: document.getElementById('obMaiden').value.trim(),
-      currentName: document.getElementById('obMaiden').value.trim(),
+      nickname: nickVal,
+      maidenName: maidenVal,
+      currentName: maidenVal,
       schoolAlias: '',
       phone: document.getElementById('obPhone').value.trim(),
       lineId: document.getElementById('obLine').value.trim(),
@@ -5627,19 +5711,39 @@ function openOnboardingModal({ forgot = false } = {}) {
       friendshipNotes: []
     };
     state.profiles.push(newProf);
-    markJustRegistered(newProf);
-    speakWelcome(newProf.nickname, Number(roomId) ? getRoomCode(state, roomId) : '', { force: true, profileId: newId });
     if (!IS_DEMO) state.activeProfileId = newId;
     persist();
-    closeModal();
     if (!IS_DEMO) {
-      if (!(await pushNow())) return holdMusic('greeting', false);
+      const pushed = await pushNow();
+      if (!pushed) {
+        holdMusic('greeting', false);
+        state.profiles = state.profiles.filter((p) => p.id !== newId);
+        if (state.activeProfileId === newId) state.activeProfileId = '';
+        persist();
+        render();
+        return openOnboardingFailModal({ nickname: nickVal, maidenName: maidenVal, roomId, forgotRoom, reason: 'network' });
+      }
+      const savedOnServer = state.profiles.some((p) => p.id === newId);
+      if (!savedOnServer) {
+        holdMusic('greeting', false);
+        if (state.activeProfileId === newId) state.activeProfileId = '';
+        persist();
+        render();
+        return openOnboardingFailModal({ nickname: nickVal, maidenName: maidenVal, roomId, forgotRoom, reason: 'server' });
+      }
+      markJustRegistered(newProf);
+      speakWelcome(newProf.nickname, Number(roomId) ? getRoomCode(state, roomId) : '', { force: true, profileId: newId });
+      closeModal();
       if (isCommittee() || isRoomRep()) await bindOwnProfile(newId);
       else {
         render();
         celebrateBlossoms();
         return openNotifyModal({ greet: true });
       }
+    } else {
+      markJustRegistered(newProf);
+      speakWelcome(newProf.nickname, Number(roomId) ? getRoomCode(state, roomId) : '', { force: true, profileId: newId });
+      closeModal();
     }
     selectedRoomFilter = forgotRoom ? 'all' : roomId;
     setTab('yearbook');
