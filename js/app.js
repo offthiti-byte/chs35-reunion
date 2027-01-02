@@ -78,7 +78,7 @@ import { confetti } from './confetti.js';
 import { fold, more, bindFolds, keepOpen } from './home-parts.js';
 import { enterPage, moveNavGlow, setDigits, initMotion } from './motion.js';
 import { avatarOf, avatarPicker, bindAvatarPicker, realPhoto } from './avatars.js';
-import { renderPhotoCorner, bindPhotoCorner, renderHomePhotoSpotlight, bindHomePhotoSpotlight, refreshHomePhotos, removePhotosOf, shrinkPhoto } from './photos.js?v=59';
+import { renderPhotoCorner, bindPhotoCorner, renderHomePhotoSpotlight, bindHomePhotoSpotlight, refreshHomePhotos, removePhotosOf, shrinkPhoto } from './photos.js?v=60';
 import { isLost, renderLostRoom, bindLostRoom } from './lost-room.js';
 import { renderRegulars, bindRegulars } from './regulars.js';
 import { renderRoomRace, bindRoomRace, raceOf, leaderLabel } from './room-race.js';
@@ -150,21 +150,44 @@ window.addEventListener('appinstalled', () => {
 if ('storage' in navigator && navigator.storage.persist) {
   navigator.storage.persist().catch(() => {});
 }
-function showPwaUpdateBanner(reg) {
+const APP_VERSION = 60;
+function showPwaUpdateBanner(reg, newLabel = '') {
   if (document.getElementById('pwaUpdateBar')) return;
   const bar = document.createElement('div');
   bar.id = 'pwaUpdateBar';
-  bar.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:9999;display:flex;align-items:center;gap:10px;padding:8px 12px 8px 16px;border-radius:999px;background:#111;color:#C6F135;border:2.5px solid #C6F135;box-shadow:4px 4px 0 #FF2E63;font-family:Mitr,Anuphan,sans-serif;font-size:.88rem;font-weight:700;max-width:94vw;';
-  bar.innerHTML = '<span>มีเวอร์ชันใหม่แล้ว!</span><button type="button" id="pwaReloadBtn" style="border:2px solid #111;border-radius:999px;background:#C6F135;color:#111;padding:5px 12px;font:inherit;font-weight:800;cursor:pointer;white-space:nowrap;">แตะอัปเดตเลย</button>';
+  bar.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:9999;display:flex;align-items:center;gap:10px;padding:8px 12px 8px 16px;border-radius:999px;background:#111;color:#C6F135;border:2.5px solid #C6F135;box-shadow:4px 4px 0 #FF2E63;font-family:Mitr,Anuphan,sans-serif;font-size:.86rem;font-weight:700;max-width:94vw;';
+  const msg = newLabel ? `ใช้เวอร์ชันเก่า (v${APP_VERSION}) • มี ${newLabel} แล้ว!` : 'มีเวอร์ชันใหม่แล้ว!';
+  bar.innerHTML = `<span style="line-height:1.25;">${msg}</span><button type="button" id="pwaReloadBtn" style="border:2px solid #111;border-radius:999px;background:#C6F135;color:#111;padding:6px 12px;font:inherit;font-weight:800;cursor:pointer;white-space:nowrap;flex:0 0 auto;">แตะอัปเดตเลย</button>`;
   document.body.appendChild(bar);
-  document.getElementById('pwaReloadBtn').onclick = () => {
-    if (reg?.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
-    location.reload();
+  document.getElementById('pwaReloadBtn').onclick = async () => {
+    try {
+      if (reg?.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.filter((k) => k.startsWith('chs35-pwa-')).map((k) => caches.delete(k)));
+      }
+    } catch { /* ignore */ }
+    const u = new URL(location.href);
+    u.searchParams.set('v', String(Date.now()).slice(-6));
+    location.replace(u.toString());
   };
+}
+let activeSwReg = null;
+async function checkAppVersion() {
+  if (!location.protocol.startsWith('http')) return;
+  try {
+    const res = await fetch(`./version.json?t=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) return;
+    const info = await res.json();
+    if (Number(info?.version) > APP_VERSION) {
+      showPwaUpdateBanner(activeSwReg, String(info.label || `v${info.version}`));
+    }
+  } catch { /* ignore offline */ }
 }
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   let hadSw = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.register('./sw.js').then((reg) => {
+    activeSwReg = reg;
     if (reg.waiting && hadSw) showPwaUpdateBanner(reg);
     reg.addEventListener('updatefound', () => {
       const nw = reg.installing;
@@ -174,13 +197,20 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       });
     });
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') reg.update().catch(() => {});
+      if (document.visibilityState === 'visible') {
+        reg.update().catch(() => {});
+        checkAppVersion();
+      }
     });
   }).catch(() => {});
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (hadSw) showPwaUpdateBanner(null);
+    if (hadSw) showPwaUpdateBanner(activeSwReg);
     hadSw = true;
   });
+}
+if (location.protocol.startsWith('http')) {
+  setTimeout(checkAppVersion, 1500);
+  setInterval(checkAppVersion, 15 * 60 * 1000);
 }
 
 // ============================================================================
@@ -1255,6 +1285,7 @@ function openAccountModal() {
       <button type="button" class="btn btn-outline" id="acTheme">🎨 เปลี่ยนสีแอพ</button>
       ${IS_DEMO ? '' : '<button type="button" class="btn btn-outline" id="acOut">🚪 ออกจากบัญชีบนเครื่องนี้</button>'}
       <button type="button" class="btn btn-outline" id="acClose">✕ ปิด</button>
+      <div style="text-align:center;font-size:.76rem;color:var(--ink-muted);margin-top:2px;">เวอร์ชันแอพปัจจุบัน: <strong>v${APP_VERSION}</strong> (เช็กอัปเดตอัตโนมัติทุกครั้งที่เปิดแอพ)</div>
     </div>
   `);
   const on = (id, fn) => {
