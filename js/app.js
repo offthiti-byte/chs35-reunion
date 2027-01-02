@@ -78,7 +78,7 @@ import { confetti } from './confetti.js';
 import { fold, more, bindFolds, keepOpen } from './home-parts.js';
 import { enterPage, moveNavGlow, setDigits, initMotion } from './motion.js';
 import { avatarOf, avatarPicker, bindAvatarPicker, realPhoto } from './avatars.js';
-import { renderPhotoCorner, bindPhotoCorner, renderHomePhotoSpotlight, bindHomePhotoSpotlight, refreshHomePhotos, removePhotosOf, shrinkPhoto } from './photos.js?v=71';
+import { renderPhotoCorner, bindPhotoCorner, renderHomePhotoSpotlight, bindHomePhotoSpotlight, refreshHomePhotos, removePhotosOf, shrinkPhoto } from './photos.js?v=72';
 import { isLost, renderLostRoom, bindLostRoom } from './lost-room.js';
 import { renderRegulars, bindRegulars } from './regulars.js';
 import { renderRoomRace, bindRoomRace, raceOf, leaderLabel } from './room-race.js';
@@ -153,7 +153,7 @@ window.addEventListener('appinstalled', () => {
 if ('storage' in navigator && navigator.storage.persist) {
   navigator.storage.persist().catch(() => {});
 }
-const APP_VERSION = 71;
+const APP_VERSION = 72;
 function showPwaUpdateBanner(reg, newLabel = '') {
   if (document.getElementById('pwaUpdateBar')) return;
   const bar = document.createElement('div');
@@ -5681,6 +5681,13 @@ function openOnboardingModal({ forgot = false } = {}) {
     <p style="font-size:0.9rem;color:var(--ink-muted);">
       กรอกข้อมูล แล้ว <strong>เลือกการ์ตูนแทนตัว หรืออัปโหลดภาพตัวเอง</strong> เพื่อดึงเข้าห้อง <strong>ม.6.1–ม.6.12</strong> หรือ <strong>เพื่อนเก่า ม.ต้น</strong> ให้เพื่อนร่วมห้องได้เจอและคุยกันในแชทรวมของห้องครับ
     </p>
+    <div style="margin:8px 0 10px;padding:10px 12px;border-radius:14px;background:#FFF3B0;border:2px solid #111;color:#111;font-size:.82rem;line-height:1.48;">
+      <strong>📌 สิ่งที่ควรรู้ก่อนลงทะเบียน:</strong><br/>
+      • <strong>ติดตั้งเป็นแอพ:</strong> แนะนำติดตั้งบน <strong>มือถือ, iPad, คอม หรือ MacBook</strong> จาก Safari/Chrome แล้วเปิดจากไอคอนที่เดิม (ชื่อจะไม่หลุดเหมือนเปิดผ่าน LINE)<br/>
+      • <strong>เปลี่ยนเครื่องไม่ยุ่งยาก:</strong> หลังยืนยันแล้ว สามารถตั้ง <strong>🔐 PIN 4 หลัก (ไม่บังคับ)</strong> ใน <em>บัญชีของฉัน</em> เพื่อเข้าเครื่องใหม่ทันทีไม่ต้องรอแอดมิน<br/>
+      • <strong>วิธีอัปเดตแอพ:</strong> เมื่อเห็นป้าย <strong>“มีเวอร์ชันใหม่แล้ว! แตะอัปเดตเลย”</strong> ด้านบนสุด แตะ 1 ครั้งได้ทันที (ข้อมูลและชื่อไม่หาย)<br/>
+      • <strong>หากติดปัญหา:</strong> กด <em>บัญชีของฉัน → 🤖 ถามผู้ช่วย AI</em> หรือทักชื่อเล่น+ห้องในกลุ่ม LINE ให้กรรมการช่วยได้เลยค่ะ
+    </div>
     <form id="onboardingForm" class="form-grid two-col" style="margin-top:10px;">
       <div class="form-group">
         <label>ชื่อเล่น * (จำง่ายสุด)</label>
