@@ -78,7 +78,7 @@ import { confetti } from './confetti.js';
 import { fold, more, bindFolds, keepOpen } from './home-parts.js';
 import { enterPage, moveNavGlow, setDigits, initMotion } from './motion.js';
 import { avatarOf, avatarPicker, bindAvatarPicker, realPhoto } from './avatars.js';
-import { renderPhotoCorner, bindPhotoCorner, renderHomePhotoSpotlight, bindHomePhotoSpotlight, refreshHomePhotos, removePhotosOf, shrinkPhoto } from './photos.js?v=70';
+import { renderPhotoCorner, bindPhotoCorner, renderHomePhotoSpotlight, bindHomePhotoSpotlight, refreshHomePhotos, removePhotosOf, shrinkPhoto } from './photos.js?v=71';
 import { isLost, renderLostRoom, bindLostRoom } from './lost-room.js';
 import { renderRegulars, bindRegulars } from './regulars.js';
 import { renderRoomRace, bindRoomRace, raceOf, leaderLabel } from './room-race.js';
@@ -153,7 +153,7 @@ window.addEventListener('appinstalled', () => {
 if ('storage' in navigator && navigator.storage.persist) {
   navigator.storage.persist().catch(() => {});
 }
-const APP_VERSION = 70;
+const APP_VERSION = 71;
 function showPwaUpdateBanner(reg, newLabel = '') {
   if (document.getElementById('pwaUpdateBar')) return;
   const bar = document.createElement('div');
@@ -1106,7 +1106,7 @@ function openGate(kind = '', note = '') {
         ${committee ? '<button type="button" id="gateCancel" class="btn btn-outline" style="width:100%;margin-top:8px;">ยกเลิก</button>' : ''}
         <div style="margin:12px 0 0;padding:10px 12px;border-radius:12px;background:#FFF3B0;border:2px solid #111;color:#111;font-size:.82rem;line-height:1.45;text-align:left;">
           <strong>💡 คำแนะนำสำหรับสมาชิก &amp; กรรมการ (กันชื่อหลุด):</strong><br/>
-          1) แนะนำเปิดจาก <strong>Safari / Chrome</strong> แล้วกด <strong>เพิ่มไปยังหน้าจอโฮม</strong> (อย่าสลับเปิดผ่านแชท LINE ทุกครั้ง)<br/>
+          1) แนะนำติดตั้งเป็นแอพบน <strong>มือถือ, iPad, คอม หรือ MacBook</strong> จาก <strong>Safari / Chrome</strong> แล้วเปิดจากไอคอนนั้นเพียงที่เดียว (จำชื่อยาว ไม่หลุดเหมือนแชท LINE)<br/>
           2) เข้าแอพแล้ว สามารถตั้ง <strong>🔐 PIN 4 หลัก (ไม่บังคับ)</strong> ใน <em>บัญชีของฉัน</em> เพื่อให้เปลี่ยนเครื่องแล้วเข้าได้ทันทีไม่ต้องรอยืนยันซ้ำ<br/>
           3) หากไม่ตั้ง PIN แล้วเข้าเครื่องอื่น → กดเลือก <strong>ชื่อเดิม</strong> (ห้ามสมัครซ้ำ!) แล้วทักกรรมการยืนยัน 1 ครั้งค่ะ
         </div>
@@ -1341,7 +1341,7 @@ function openAccountModal() {
       ${guest ? '' : `<details style="padding:10px 12px;border-radius:12px;background:#FFF3B0;border:2px solid #111;color:#111;">
         <summary style="cursor:pointer;font-weight:700;">💡 คำแนะนำสำคัญในการใช้แอพ (อ่านไว 10 วิ)</summary>
         <ul style="margin:8px 0 0;padding-left:18px;font-size:.88rem;line-height:1.55;">
-          <li><strong>เปิดจากไอคอนหน้าจอโฮม:</strong> ติดตั้งลงมือถือแล้วเปิดจากไอคอน จะจำชื่อไว้ตลอด ไม่หลุดเหมือนเปิดผ่าน LINE</li>
+          <li><strong>ติดตั้งเป็นแอพไว้เปิดที่เดียว:</strong> ติดตั้งลง <strong>มือถือ, iPad, คอม หรือ MacBook</strong> แล้วเปิดจากไอคอน จะจำชื่อไว้ตลอด ไม่หลุดเหมือนเปิดผ่าน LINE</li>
           <li><strong>ตั้ง PIN 4 หลัก (ไม่บังคับ):</strong> ตั้งไว้เพื่อเปลี่ยนเครื่อง/เปิดใน LINE หรือคอมแล้วเข้าได้ทันทีไม่ต้องรอแอดมิน • ถ้าไม่ตั้ง ให้เปิดจากไอคอนหน้าจอโฮมที่เดิม (ชื่อไม่หลุด) และหากเข้าเครื่องอื่นให้เลือก <strong>ชื่อเดิม</strong> แล้วทักกรรมการยืนยัน 1 ครั้ง (ห้ามสมัครซ้ำ!)</li>
           <li><strong>อ่านสบายตา:</strong> แตะ <strong>ก+</strong> ด้านบนขยายตัวหนังสือ / ปุ่มพระจันทร์สลับโหมดมืดได้</li>
           <li><strong>ออกจากห้องแชท/รูป:</strong> มองหาปุ่มสีชมพู <strong>✕ ปิด</strong> ด้านบนได้เลย</li>
@@ -1906,7 +1906,7 @@ function renderPinGuideBanner() {
         <strong>💡 คำแนะนำสำหรับสมาชิก &amp; กรรมการ (อ่านไว 10 วิ)</strong>
         <button type="button" id="pinGuideClose" aria-label="ปิดคำแนะนำ" style="border:1.5px solid #111;border-radius:999px;background:#FFF;color:#111;font-weight:800;font-size:.76rem;padding:2px 9px;cursor:pointer;">✕</button>
       </div>
-      • เปิดจาก <strong>ไอคอนหน้าจอโฮม</strong> ที่เดิมจะจำชื่อไว้ตลอด (อย่าสลับเปิดในแชท LINE)<br/>
+      • แนะนำติดตั้งเป็นแอพบน <strong>มือถือ, iPad, คอม หรือ MacBook</strong> แล้วเปิดจากไอคอนที่เดิม (จำชื่อตลอด ไม่หลุดเหมือนใน LINE)<br/>
       • อยากเปลี่ยนเครื่อง/เข้าคอมแล้ว <strong>ไม่ต้องรอแอดมินยืนยันซ้ำ</strong> → ตั้ง <strong>🔐 PIN 4 หลัก (ไม่บังคับ)</strong><br/>
       • ถ้าไม่ตั้ง PIN → เข้าเครื่องอื่นให้แตะ <strong>เลือกชื่อเดิม</strong> (ห้ามสมัครซ้ำ!) แล้วทักในกลุ่ม LINE 1 ครั้ง
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;">
