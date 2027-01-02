@@ -41,16 +41,25 @@ export function renderGameHubCard() {
       <span class="gh-ribbon">GAMES • FREE</span>
       <div class="gh-head">
         <h2>✨ ศูนย์รวมเกม &amp; ดวง ฉ.ส. 35</h2>
-        <p>รวมเกมไพ่ไร้เดิมพัน บิงโก เซียมซี และ AI แต่งคำพูดไว้ในที่เดียว เล่นเพลินทั้งรุ่น!</p>
+        <p>แยกชัดทั้ง <strong>🌐 ออนไลน์หลายคน</strong> (ข้ามเครื่องจริง!) และเกมเล่นเดี่ยว/เครื่องมือสนุกๆ</p>
       </div>
-      <div class="gh-grid">
-        <button type="button" class="gh-tile gh-c0" id="ghMultiBtn">
-          <div>
-            <strong>🃏 วงไพ่ 21 ออนไลน์ (2–6 คนพร้อมกัน!)</strong><br/>
-            <span>ตั้งวง เลือกจำนวนคน นัดเพื่อนแจกไพ่จริง • ไร้เดิมพัน</span>
-          </div>
-          <strong style="font-size:1.25rem;flex:0 0 auto;color:#C6F135 !important;">›</strong>
+      <div style="font-size:.76rem;font-weight:800;color:#14532D;margin:0 0 6px;">🌐 เล่นออนไลน์หลายคนพร้อมกัน (ข้ามเครื่องจริง • แจกฟรี 100 🪙)</div>
+      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-bottom:11px;">
+        <button type="button" class="gh-tile gh-c0" id="ghMultiBtn" style="flex-direction:column;align-items:flex-start;min-height:60px;padding:8px 9px;">
+          <strong style="font-size:.82rem;">🃏 ไพ่ 21</strong>
+          <span style="font-size:.68rem;">ออนไลน์ 2–6 คน</span>
         </button>
+        <button type="button" class="gh-tile gh-c0" id="ghMultiFrogBtn" style="flex-direction:column;align-items:flex-start;min-height:60px;padding:8px 9px;background:linear-gradient(135deg,#0F766E,#115E59);">
+          <strong style="font-size:.82rem;">🐸 กบดำกบแดง</strong>
+          <span style="font-size:.68rem;">ออนไลน์ 2–4 คน</span>
+        </button>
+        <button type="button" class="gh-tile gh-c0" id="ghMultiSnakeBtn" style="flex-direction:column;align-items:flex-start;min-height:60px;padding:8px 9px;background:linear-gradient(135deg,#1D4ED8,#1E3A8A);">
+          <strong style="font-size:.82rem;">🐍 บันไดงู</strong>
+          <span style="font-size:.68rem;">ออนไลน์ 2–4 คน</span>
+        </button>
+      </div>
+      <div style="font-size:.76rem;font-weight:800;color:#333;margin:0 0 6px;">🎮 เล่นเดี่ยว / ฝึกกับ AI &amp; กิจกรรมสนุกๆ</div>
+      <div class="gh-grid">
         <button type="button" class="gh-tile gh-c1" id="ghBjBtn">
           <strong>🃏 ไพ่ 21 แต้ม</strong>
           <span>แข่งแต้ม AI • เก็บ ⭐ ดาว</span>
@@ -99,7 +108,9 @@ export function bindGameHubCard(ctx) {
     const el = document.getElementById(id);
     if (el) el.onclick = fn;
   };
-  on('ghMultiBtn', () => openMultiCardLobby(ctx));
+  on('ghMultiBtn', () => openMultiCardLobby(ctx, '', 'blackjack21'));
+  on('ghMultiFrogBtn', () => openMultiCardLobby(ctx, '', 'frog'));
+  on('ghMultiSnakeBtn', () => openMultiCardLobby(ctx, '', 'snakes'));
   on('ghBjBtn', () => openBlackjack21Modal(ctx));
   on('ghFrogBtn', () => openFrogBlackRedModal(ctx));
   on('ghBingoBtn', () => ctx.openBingo?.());
