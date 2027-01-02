@@ -31,6 +31,7 @@ const ERRORS = {
   quota: 'ลงได้คนละไม่เกิน 20 ภาพในช่วง 2 เดือน ลบภาพเก่าของคุณก่อน แล้วลงใหม่ได้ค่ะ',
   full: 'ตอนนี้มุมอวดภาพเต็ม รอภาพเก่าครบกำหนดลบก่อนนะคะ',
   gone: 'ภาพนี้ถูกลบไปแล้วค่ะ',
+  bad_text: 'กรุณาพิมพ์ข้อความก่อนกดบันทึกค่ะ',
   too_big: 'ภาพใหญ่เกินไป ลองเลือกภาพอื่นค่ะ',
   image: 'เปิดภาพนี้ไม่ได้ ลองเลือกภาพอื่นค่ะ'
 };
@@ -98,9 +99,9 @@ const demoItem = (id, author, caption, daysAgo, likes, src, notes = []) => {
   return { id, author, caption, at: new Date(at).toISOString(), expires: plus2Months(at), likes, liked: false, canDelete: false, thumb: src, notes };
 };
 let demo = !IS_DEMO ? [] : [
-  demoItem(7, 'นก (ม.6.5)', 'ซ้อมถ่ายภาพหมู่ก่อนวันจริง สวยทุกคนเลย', 0.2, 14, './public/images/hero-chs35.jpg', [
-    { id: 'n1', author: 'อ้อย (ม.6.4)', text: 'คิดถึงทุกคนเลย เจอกันวันงานนะ', at: new Date(Date.now() - DAY / 4).toISOString() }
-  ]),
+  { ...demoItem(7, 'นก (ม.6.5)', 'ซ้อมถ่ายภาพหมู่ก่อนวันจริง สวยทุกคนเลย', 0.2, 14, './public/images/hero-chs35.jpg', [
+    { id: 'n1', author: 'อ้อย (ม.6.4)', text: 'คิดถึงทุกคนเลย เจอกันวันงานนะ', at: new Date(Date.now() - DAY / 4).toISOString(), canDelete: true }
+  ]), canDelete: true },
   demoItem(6, 'เก๋ (ม.6.1)', 'เตรียมโปสเตอร์ไลฟ์เปิดกล้องทั้งรุ่นพร้อมแล้ว!', 1, 19, './public/images/live-meet-poster.svg', [
     { id: 'n2', author: 'ตุ๊กตา (ม.6.2)', text: 'น่ารักมาก รอเข้าไลฟ์เลย', at: new Date(Date.now() - DAY / 3).toISOString() }
   ]),
@@ -124,11 +125,19 @@ const demoApi = {
   act: async (id, act, text, author) => {
     const x = demo.find((d) => d.id === id);
     if (act === 'delete') demo = demo.filter((d) => d.id !== id);
+    if (act === 'caption' && x) x.caption = String(text || '').trim().slice(0, 300);
     if (act === 'like' || act === 'unlike') {
       x.liked = act === 'like';
       x.likes += x.liked ? 1 : -1;
     }
     if (act === 'comment') x.notes.push({ id: `n${Date.now()}`, author, text, at: new Date().toISOString(), canDelete: true });
+    if (act === 'edit_comment' && x) {
+      const p = JSON.parse(text || '{}');
+      const n = x.notes.find((it) => it.id === p.id);
+      if (!n || !String(p.text || '').trim()) throw new Error('bad_text');
+      n.text = String(p.text).trim().slice(0, 300);
+      n.edited = true;
+    }
     if (act === 'uncomment') x.notes = x.notes.filter((n) => n.id !== text);
     return { item: demoCard(x) };
   }
@@ -202,7 +211,7 @@ export function renderPhotoCorner({ esc }) {
         <img class="ph-back" src="${src(x.thumb)}" alt="" aria-hidden="true" /><img class="ph-front" src="${src(x.thumb)}" alt="${esc(x.caption || `ภาพของ ${x.author}`)}" />
       </button>
       <div class="ph-info">
-        ${x.caption ? `<p class="ph-cap">${esc(x.caption)}</p>` : ''}
+        <p class="ph-cap" data-ph-cap="${Number(x.id)}" style="${x.caption ? '' : 'display:none;'}">${esc(x.caption)}</p>
         <p class="ph-by">${esc(x.author)}<br />${dateOf(x.at)}</p>
         <div class="ph-acts">${likeButton(x)}<button type="button" class="react-chip" data-ph-open="${Number(x.id)}" aria-label="ความเห็น">💬 ${Number(x.comments)}</button></div>
       </div>
@@ -269,6 +278,10 @@ function update(item) {
   document.querySelectorAll(`#photoCorner .react-chip[data-ph-open="${Number(item.id)}"]`).forEach((b) => (b.textContent = `💬 ${Number(item.comments)}`));
   document.querySelectorAll(`[data-phs-cmt="${Number(item.id)}"]`).forEach((el) => (el.innerHTML = `${icon('chat', 12)} ${Number(item.comments)}`));
   document.querySelectorAll(`[data-phs-like="${Number(item.id)}"]`).forEach((el) => (el.innerHTML = `${icon('heart', 12)} ${Number(item.likes)}`));
+  document.querySelectorAll(`#photoCorner [data-ph-cap="${Number(item.id)}"]`).forEach((el) => {
+    el.textContent = item.caption || '';
+    el.style.display = item.caption ? '' : 'none';
+  });
 }
 
 /* ==========================================================================
@@ -523,10 +536,19 @@ async function openPhoto(app, id) {
       <button type="button" class="icon-circle-btn" id="phTopClose" aria-label="ปิดหน้าภาพ" style="width:auto;padding:0 12px;border-radius:999px;font-weight:800;font-size:.88rem;">✕ ปิด</button>
     </div>
     <img id="phBig" src="${src(known.thumb)}" alt="${esc(known.caption || `ภาพของ ${known.author}`)}" style="display:block;width:100%;max-height:58vh;object-fit:contain;border-radius:12px;background:#EBF0FA;" />
-    ${known.caption ? `<p style="font-weight:600;margin:12px 0 0;overflow-wrap:anywhere;">${esc(known.caption)}</p>` : ''}
+    <div id="phCapBox" style="margin:12px 0 0;">
+      <p id="phCapText" style="font-weight:600;margin:0;overflow-wrap:anywhere;${known.caption ? '' : 'display:none;'}">${esc(known.caption)}</p>
+      <form id="phCapForm" style="display:none;margin-top:6px;flex-direction:column;gap:8px;">
+        <textarea class="input" id="phCapInput" maxlength="300" rows="3" aria-label="แก้ไขคำพูดใต้ภาพ" placeholder="เขียนคำบรรยายใต้ภาพ..."></textarea>
+        <div style="display:flex;gap:8px;justify-content:flex-end;">
+          <button type="button" class="btn btn-outline btn-sm" id="phCapCancel">ยกเลิก</button>
+          <button type="submit" class="btn btn-primary btn-sm" id="phCapSave">💾 บันทึกคำพูด</button>
+        </div>
+      </form>
+    </div>
     <p class="ph-by" style="margin:6px 0 10px;">${esc(known.author)} • ลงเมื่อ ${dateOf(known.at)} • ลบเอง ${dateOf(known.expires)}</p>
     <div class="btn-row" style="align-items:center;">${likeButton(known)}
-      ${known.canDelete ? '<button type="button" class="btn btn-outline btn-sm" id="phDelete">🗑️ ลบภาพ</button>' : ''}
+      ${known.canDelete ? `<button type="button" class="btn btn-outline btn-sm" id="phCapEdit">✏️ ${known.caption ? 'แก้คำพูด' : 'เพิ่มคำพูด'}</button><button type="button" class="btn btn-outline btn-sm" id="phDelete">🗑️ ลบภาพ</button>` : ''}
       <button type="button" class="btn btn-outline btn-sm" id="phClose" style="margin-left:auto;">ปิด</button></div>
     <div id="phNotes" style="margin-top:14px;"><p role="status">กำลังโหลด...</p></div>
     <form id="phNoteForm" style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -536,17 +558,67 @@ async function openPhoto(app, id) {
   const view = document.getElementById('phView');
   const part = (sel) => view.querySelector(sel);
 
+  const paintCaption = (text) => {
+    const capEl = part('#phCapText');
+    if (capEl) {
+      capEl.textContent = text || '';
+      capEl.style.display = text ? '' : 'none';
+    }
+    const editBtn = part('#phCapEdit');
+    if (editBtn) editBtn.textContent = text ? '✏️ แก้คำพูด' : '✏️ เพิ่มคำพูด';
+  };
+
+  let curNotes = [];
   const refresh = async () => {
     const out = await photoApi.get(id);
+    known.caption = out.item.caption;
     update(out.item);
     if (!view.isConnected) return;
     part('#phBig').src = src(out.photo);
-    part('#phNotes').innerHTML = out.notes.map((n) => `
-      <div class="ph-note"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;">
-        <span class="ph-by"><strong>${esc(n.author)}</strong> • ${dateOf(n.at)}</span>
-        ${n.canDelete ? `<button type="button" class="btn btn-outline btn-sm" data-note-del="${esc(n.id)}" style="min-height:32px;padding:2px 10px;">ลบ</button>` : ''}
-      </div><p>${esc(n.text)}</p></div>`).join('');
+    paintCaption(out.item.caption);
+    curNotes = out.notes || [];
+    part('#phNotes').innerHTML = curNotes.map((n) => `
+      <div class="ph-note" data-note-card="${esc(n.id)}"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;">
+        <span class="ph-by"><strong>${esc(n.author)}</strong> • ${dateOf(n.at)}${n.edited ? ' • แก้ไขแล้ว' : ''}</span>
+        ${n.canDelete ? `<span style="display:inline-flex;gap:6px;"><button type="button" class="btn btn-outline btn-sm" data-note-edit="${esc(n.id)}" style="min-height:32px;padding:2px 10px;">✏️ แก้ไข</button><button type="button" class="btn btn-outline btn-sm" data-note-del="${esc(n.id)}" style="min-height:32px;padding:2px 10px;">ลบ</button></span>` : ''}
+      </div><p data-note-text="${esc(n.id)}">${esc(n.text)}</p></div>`).join('');
     view.querySelectorAll('[data-note-del]').forEach((b) => (b.onclick = () => run(b, () => photoApi.act(id, 'uncomment', b.dataset.noteDel))));
+    view.querySelectorAll('[data-note-edit]').forEach((b) => {
+      b.onclick = () => {
+        const nid = b.dataset.noteEdit;
+        const note = curNotes.find((x) => x.id === nid);
+        const card = view.querySelector(`[data-note-card="${nid}"]`);
+        if (!note || !card || card.querySelector('form')) return;
+        const pEl = card.querySelector(`[data-note-text="${nid}"]`);
+        if (pEl) pEl.style.display = 'none';
+        b.style.display = 'none';
+        card.insertAdjacentHTML('beforeend', `
+          <form data-note-editform="${esc(nid)}" style="display:flex;flex-direction:column;gap:6px;margin-top:6px;">
+            <input class="input" maxlength="300" required value="${esc(note.text)}" style="width:100%;" />
+            <div style="display:flex;gap:6px;justify-content:flex-end;">
+              <button type="button" class="btn btn-outline btn-sm" data-edit-cancel style="min-height:32px;padding:2px 10px;">ยกเลิก</button>
+              <button type="submit" class="btn btn-primary btn-sm" style="min-height:32px;padding:2px 10px;">บันทึก</button>
+            </div>
+          </form>`);
+        const ef = card.querySelector('form');
+        const inp = ef.querySelector('input');
+        inp.focus();
+        ef.querySelector('[data-edit-cancel]').onclick = () => {
+          ef.remove();
+          if (pEl) pEl.style.display = '';
+          b.style.display = '';
+        };
+        ef.onsubmit = async (ev) => {
+          ev.preventDefault();
+          const newText = inp.value.trim();
+          if (!newText) return app.showToast('กรุณาพิมพ์ข้อความก่อนกดบันทึกค่ะ');
+          const saveBtn = ef.querySelector('button[type="submit"]');
+          if (await run(saveBtn, () => photoApi.act(id, 'edit_comment', JSON.stringify({ id: nid, text: newText })))) {
+            app.showToast('แก้ไขคอมเมนต์แล้วค่ะ');
+          }
+        };
+      };
+    });
   };
   const run = async (button, job) => {
     button.disabled = true;
@@ -566,6 +638,43 @@ async function openPhoto(app, id) {
   part('#phClose').onclick = app.closeModal;
   const topClose = part('#phTopClose');
   if (topClose) topClose.onclick = app.closeModal;
+  const capEdit = part('#phCapEdit');
+  const capForm = part('#phCapForm');
+  const capInput = part('#phCapInput');
+  const capCancel = part('#phCapCancel');
+  if (capEdit && capForm && capInput && capCancel) {
+    capEdit.onclick = () => {
+      capInput.value = known.caption || '';
+      capForm.style.display = 'flex';
+      if (part('#phCapText')) part('#phCapText').style.display = 'none';
+      capEdit.style.display = 'none';
+      capInput.focus();
+    };
+    capCancel.onclick = () => {
+      capForm.style.display = 'none';
+      capEdit.style.display = '';
+      paintCaption(known.caption);
+    };
+    capForm.onsubmit = async (e) => {
+      e.preventDefault();
+      const saveBtn = part('#phCapSave');
+      const newCap = capInput.value.trim();
+      saveBtn.disabled = true;
+      try {
+        const out = await photoApi.act(id, 'caption', newCap);
+        known.caption = out.item.caption;
+        update(out.item);
+        paintCaption(known.caption);
+        capForm.style.display = 'none';
+        capEdit.style.display = '';
+        redraw(app);
+        app.showToast('แก้ไขคำพูดใต้ภาพแล้วค่ะ');
+      } catch (err) {
+        app.showToast(photoError(err));
+      }
+      saveBtn.disabled = false;
+    };
+  }
   part('#phNoteForm').onsubmit = async (e) => {
     e.preventDefault();
     const input = part('#phNoteText');

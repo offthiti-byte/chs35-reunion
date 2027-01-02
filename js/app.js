@@ -78,7 +78,7 @@ import { confetti } from './confetti.js';
 import { fold, more, bindFolds, keepOpen } from './home-parts.js';
 import { enterPage, moveNavGlow, setDigits, initMotion } from './motion.js';
 import { avatarOf, avatarPicker, bindAvatarPicker, realPhoto } from './avatars.js';
-import { renderPhotoCorner, bindPhotoCorner, renderHomePhotoSpotlight, bindHomePhotoSpotlight, refreshHomePhotos, removePhotosOf, shrinkPhoto } from './photos.js?v=63';
+import { renderPhotoCorner, bindPhotoCorner, renderHomePhotoSpotlight, bindHomePhotoSpotlight, refreshHomePhotos, removePhotosOf, shrinkPhoto } from './photos.js?v=64';
 import { isLost, renderLostRoom, bindLostRoom } from './lost-room.js';
 import { renderRegulars, bindRegulars } from './regulars.js';
 import { renderRoomRace, bindRoomRace, raceOf, leaderLabel } from './room-race.js';
@@ -90,6 +90,7 @@ import { renderWelcomeSpotlight, bindWelcomeSpotlight, markJustRegistered, speak
 import { renderPlkWeatherStrip, bindPlkWeatherStrip } from './plk-weather.js';
 import { openHelpAiModal } from './help-ai.js';
 import { openAdminFindModal } from './admin-find.js';
+import { renderGameHubCard, bindGameHubCard } from './game-hub.js';
 import { openPollEditor, askDeletePoll, openAnnouncementEditor, askDeleteAnnouncement, confirmDelete, canEditPost } from './editors.js';
 import { initChat, refreshChat, chatUserChanged, renderOnlineBar, renderChatTile, renderChatList, renderRoomTile, openChat, sentCount, lastShared, chatPurge } from './live-chat.js';
 import { renderBadgeRow, bindBadgeRow, badgeButton, openBadges, watchBadges, awardBadge, forgetBadges } from './badges.js';
@@ -150,14 +151,14 @@ window.addEventListener('appinstalled', () => {
 if ('storage' in navigator && navigator.storage.persist) {
   navigator.storage.persist().catch(() => {});
 }
-const APP_VERSION = 63;
+const APP_VERSION = 64;
 function showPwaUpdateBanner(reg, newLabel = '') {
   if (document.getElementById('pwaUpdateBar')) return;
   const bar = document.createElement('div');
   bar.id = 'pwaUpdateBar';
-  bar.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:9999;display:flex;align-items:center;gap:10px;padding:8px 12px 8px 16px;border-radius:999px;background:#111;color:#C6F135;border:2.5px solid #C6F135;box-shadow:4px 4px 0 #FF2E63;font-family:Mitr,Anuphan,sans-serif;font-size:.86rem;font-weight:700;max-width:94vw;';
+  bar.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:9999;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:9px 14px;border-radius:18px;background:#111;color:#C6F135;border:2.5px solid #C6F135;box-shadow:4px 4px 0 #FF2E63;font-family:Mitr,Anuphan,sans-serif;font-size:.84rem;font-weight:700;width:max-content;max-width:calc(100vw - 24px);text-align:center;';
   const msg = newLabel ? `ใช้เวอร์ชันเก่า (v${APP_VERSION}) • มี ${newLabel} แล้ว!` : 'มีเวอร์ชันใหม่แล้ว!';
-  bar.innerHTML = `<span style="line-height:1.25;">${msg}</span><button type="button" id="pwaReloadBtn" style="border:2px solid #111;border-radius:999px;background:#C6F135;color:#111;padding:6px 12px;font:inherit;font-weight:800;cursor:pointer;white-space:nowrap;flex:0 0 auto;">แตะอัปเดตเลย</button>`;
+  bar.innerHTML = `<span style="line-height:1.25;white-space:nowrap;">${msg}</span><button type="button" id="pwaReloadBtn" style="border:2px solid #111;border-radius:999px;background:#C6F135;color:#111;padding:6px 12px;font:inherit;font-weight:800;cursor:pointer;white-space:nowrap;flex:0 0 auto;">แตะอัปเดตเลย</button>`;
   document.body.appendChild(bar);
   document.getElementById('pwaReloadBtn').onclick = async () => {
     try {
@@ -2113,6 +2114,7 @@ function renderHome() {
         </div>
         ${dash.provinces?.length ? `<div style="margin-top:11px;padding-top:9px;border-top:2px dashed rgba(17,17,17,.22);display:flex;flex-wrap:wrap;gap:6px;align-items:center;"><strong style="font-size:.82rem;">📍 เพื่อนกระจายอยู่:</strong>${dash.provinces.slice(0, 7).map((pv) => `<span style="padding:2px 9px;border-radius:999px;background:#FFF;border:1.5px solid #111;font-size:.78rem;font-weight:700;">${esc(pv.name)} (${pv.count})</span>`).join('')}</div>` : ''}
       </section>
+      ${renderGameHubCard()}
       ${renderStories(newsContext())}
       ${renderBirthdayStage(newsContext())}
 
@@ -2509,6 +2511,16 @@ function bindHomeEvents() {
   if (nosSongs) nosSongs.onclick = () => { pollsSubTab = 'songs'; setTab('polls'); };
   document.querySelectorAll('[data-nos-prompt]').forEach((b) => {
     b.onclick = () => (canJoinActivities() ? openStoryModal(b.dataset.nosPrompt) : openIdentityModal());
+  });
+  bindGameHubCard({
+    me: getActiveProfile(state),
+    profiles: state.profiles,
+    roomCode: (rid) => getRoomCode(state, rid),
+    esc,
+    openModal,
+    closeModal,
+    toast: showToast,
+    openBingo: openNicknameGame
   });
   // Google Meet Hub Handlers
   const createMeetBtn = document.getElementById('homeCreateMeetBtn');
@@ -4825,6 +4837,16 @@ function bindTravelBodyEvents() {
   if (nosSongs) nosSongs.onclick = () => { pollsSubTab = 'songs'; setTab('polls'); };
   document.querySelectorAll('[data-nos-prompt]').forEach((b) => {
     b.onclick = () => (canJoinActivities() ? openStoryModal(b.dataset.nosPrompt) : openIdentityModal());
+  });
+  bindGameHubCard({
+    me: getActiveProfile(state),
+    profiles: state.profiles,
+    roomCode: (rid) => getRoomCode(state, rid),
+    esc,
+    openModal,
+    closeModal,
+    toast: showToast,
+    openBingo: openNicknameGame
   });
   // Google Meet Hub Handlers
   const createMeetBtn = document.getElementById('homeCreateMeetBtn');

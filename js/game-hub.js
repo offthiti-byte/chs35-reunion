@@ -1,0 +1,77 @@
+/**
+ * ฉ.ส. 35 — 🎮 ศูนย์รวมเกม & ดวงรุ่น 35 (รวมทุกเกมไว้ในหมวดเดียว ไม่รกหน้าแรก!)
+ * ฟรี 100% • ไร้เดิมพัน • เก็บเฉพาะ ⭐ ดาวความสนุก
+ */
+import { openSiamSiModal, openFriendAwardModal, openCaptionAiModal } from './fun-oracle.js';
+import { openBlackjack21Modal, openFrogBlackRedModal } from './card-games.js';
+
+const CSS = `
+.gh-card{position:relative;margin-top:16px;padding:16px 15px 15px;border:2.5px solid #111;border-radius:26px;background:linear-gradient(140deg,#E0F2FE 0%,#FFFDF5 48%,#FEF08A 100%);box-shadow:6px 6px 0 #111;color:#111;min-width:0;max-width:100%;box-sizing:border-box}
+.gh-ribbon{position:absolute;top:-11px;right:14px;background:#111;color:#C6F135;border:2px solid #111;border-radius:999px;padding:2px 11px;font-family:'Space Grotesk','Mitr',sans-serif;font-size:.73rem;font-weight:800;transform:rotate(-2deg);box-shadow:2px 2px 0 #FF70A6}
+.gh-head h2{margin:0;font-family:'Sriracha','Mitr',cursive !important;font-size:clamp(1.24rem,4.6vw,1.52rem);color:#111 !important;line-height:1.2}
+.gh-head p{margin:3px 0 12px;font-size:.86rem;font-weight:600;color:#333 !important;line-height:1.35}
+.gh-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+@media (min-width:640px){.gh-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.gh-tile{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;min-height:74px;padding:10px 11px;border:2px solid #111;border-radius:16px;color:#111;cursor:pointer;text-align:left;box-shadow:3px 3px 0 #111;font-family:'Mitr','Anuphan',sans-serif;transition:transform .1s ease,box-shadow .1s ease;min-width:0}
+.gh-tile:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #111}
+.gh-tile strong{font-size:.9rem;line-height:1.2;color:#111}
+.gh-tile span{font-size:.74rem;font-weight:600;line-height:1.25;color:#222}
+.gh-c1{background:#C6F135}.gh-c2{background:#FFB3C6}.gh-c3{background:#70D6FF}
+.gh-c4{background:#FFD670}.gh-c5{background:#D8B4FE}.gh-c6{background:#86EFAC}
+`;
+function ensureCss() {
+  if (!document.getElementById('gameHubCss')) {
+    document.head.insertAdjacentHTML('beforeend', `<style id="gameHubCss">${CSS}</style>`);
+  }
+}
+
+export function renderGameHubCard() {
+  ensureCss();
+  return `
+    <section id="gameHubCard" class="gh-card" aria-label="ศูนย์รวมเกมและดวง ฉ.ส. 35">
+      <span class="gh-ribbon">GAMES • FREE</span>
+      <div class="gh-head">
+        <h2>✨ ศูนย์รวมเกม &amp; ดวง ฉ.ส. 35</h2>
+        <p>รวมเกมไพ่ไร้เดิมพัน บิงโก เซียมซี และ AI แต่งคำพูดไว้ในที่เดียว เล่นเพลินทั้งรุ่น!</p>
+      </div>
+      <div class="gh-grid">
+        <button type="button" class="gh-tile gh-c1" id="ghBjBtn">
+          <strong>🃏 ไพ่ 21 แต้ม</strong>
+          <span>แข่งแต้ม AI • เก็บ ⭐ ดาว</span>
+        </button>
+        <button type="button" class="gh-tile gh-c2" id="ghFrogBtn">
+          <strong>🐸 กบดำกบแดง</strong>
+          <span>จับคู่ความจำ 6 คู่ไวๆ</span>
+        </button>
+        <button type="button" class="gh-tile gh-c3" id="ghBingoBtn">
+          <strong>🎲 บิงโกทายชื่อ</strong>
+          <span>ทายชื่อเล่นเพื่อน 3×3</span>
+        </button>
+        <button type="button" class="gh-tile gh-c4" id="ghSiamBtn">
+          <strong>🎋 เซียมซีรุ่น 35</strong>
+          <span>เช็กดวงฮาๆ ประจำวัน</span>
+        </button>
+        <button type="button" class="gh-tile gh-c5" id="ghAwardBtn">
+          <strong>🏆 สุ่มฉายาเพื่อน</strong>
+          <span>รางวัลเชิงบวกแชร์แซว</span>
+        </button>
+        <button type="button" class="gh-tile gh-c6" id="ghCapBtn">
+          <strong>💌 AI แต่งคำพูด</strong>
+          <span>คิดแคปชัน/อวยพรฟรี</span>
+        </button>
+      </div>
+    </section>`;
+}
+
+export function bindGameHubCard(ctx) {
+  const on = (id, fn) => {
+    const el = document.getElementById(id);
+    if (el) el.onclick = fn;
+  };
+  on('ghBjBtn', () => openBlackjack21Modal(ctx));
+  on('ghFrogBtn', () => openFrogBlackRedModal(ctx));
+  on('ghBingoBtn', () => ctx.openBingo?.());
+  on('ghSiamBtn', () => openSiamSiModal(ctx, false));
+  on('ghAwardBtn', () => openFriendAwardModal(ctx));
+  on('ghCapBtn', () => openCaptionAiModal(ctx));
+}
