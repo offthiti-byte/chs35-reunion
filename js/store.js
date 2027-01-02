@@ -30,6 +30,7 @@ export const IS_DEMO = typeof location !== 'undefined' && new URLSearchParams(lo
 
 const STORAGE_KEY = 'chs35_app_state_v10';
 const ACCESS_KEY = 'chs35_access_v1';
+const DEVICE_KEY = 'chs35_dev_v1';
 const PENDING_KEY = 'chs35_pending_v1';
 const CACHE_KEY = 'chs35_server_copy_v1'; // คำตอบล่าสุดจากเซิร์ฟเวอร์ ใช้ขอเฉพาะส่วนที่เปลี่ยน
 const CLOUD_CFG_KEY = 'chs35_cloud_config_v1';
@@ -190,13 +191,19 @@ export const access = {
   ...(IS_DEMO ? {} : read(ACCESS_KEY) || {})
 };
 if (!access.device && !IS_DEMO) {
-  access.device = Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, '0')).join('');
+  const savedDev = read(DEVICE_KEY);
+  access.device = typeof savedDev === 'string' && /^[a-f0-9]{48}$/.test(savedDev)
+    ? savedDev
+    : Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, '0')).join('');
+  write(DEVICE_KEY, access.device);
+} else if (access.device && !IS_DEMO) {
+  write(DEVICE_KEY, access.device);
 }
 
 export const FACE_CACHE = 'chs35-faces'; // รูปเพื่อนที่เคยดูแล้วในเครื่องนี้ (js/faces.js)
 
 export function signOutDevice() {
-  [ACCESS_KEY, STORAGE_KEY, PENDING_KEY, CACHE_KEY].forEach((k) => localStorage.removeItem(k));
+  [ACCESS_KEY, DEVICE_KEY, STORAGE_KEY, PENDING_KEY, CACHE_KEY].forEach((k) => localStorage.removeItem(k));
   globalThis.caches?.delete(FACE_CACHE).catch(() => {});
   ['chs35_chat_read', 'chs35_push_rooms'].forEach((k) => localStorage.removeItem(k));
   navigator.serviceWorker?.getRegistration?.().then((r) => r?.pushManager?.getSubscription()).then((s) => s?.unsubscribe()).catch(() => {});

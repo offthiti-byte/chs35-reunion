@@ -78,7 +78,7 @@ import { confetti } from './confetti.js';
 import { fold, more, bindFolds, keepOpen } from './home-parts.js';
 import { enterPage, moveNavGlow, setDigits, initMotion } from './motion.js';
 import { avatarOf, avatarPicker, bindAvatarPicker, realPhoto } from './avatars.js';
-import { renderPhotoCorner, bindPhotoCorner, renderHomePhotoSpotlight, bindHomePhotoSpotlight, refreshHomePhotos, removePhotosOf, shrinkPhoto } from './photos.js?v=62';
+import { renderPhotoCorner, bindPhotoCorner, renderHomePhotoSpotlight, bindHomePhotoSpotlight, refreshHomePhotos, removePhotosOf, shrinkPhoto } from './photos.js?v=63';
 import { isLost, renderLostRoom, bindLostRoom } from './lost-room.js';
 import { renderRegulars, bindRegulars } from './regulars.js';
 import { renderRoomRace, bindRoomRace, raceOf, leaderLabel } from './room-race.js';
@@ -150,7 +150,7 @@ window.addEventListener('appinstalled', () => {
 if ('storage' in navigator && navigator.storage.persist) {
   navigator.storage.persist().catch(() => {});
 }
-const APP_VERSION = 62;
+const APP_VERSION = 63;
 function showPwaUpdateBanner(reg, newLabel = '') {
   if (document.getElementById('pwaUpdateBar')) return;
   const bar = document.createElement('div');
@@ -212,6 +212,28 @@ if (location.protocol.startsWith('http')) {
   setTimeout(checkAppVersion, 1500);
   setInterval(checkAppVersion, 15 * 60 * 1000);
 }
+
+// เตือนทันทีเมื่อเปิดผ่านเบราว์เซอร์ในแอพ LINE (สาเหตุอันดับ 1 ที่ชื่อหลุดและต้องลงทะเบียนซ้ำบ่อยๆ)
+function initLineBrowserBanner() {
+  const isLineInApp = /\bLine\//i.test(navigator.userAgent || '') || (IS_DEMO && new URLSearchParams(location.search).has('testline'));
+  if (!isLineInApp || document.getElementById('lineBrowserBar')) return;
+  const extUrl = new URL(location.href);
+  extUrl.searchParams.set('openExternalBrowser', '1');
+  const bar = document.createElement('div');
+  bar.id = 'lineBrowserBar';
+  bar.role = 'alert';
+  bar.style.cssText = 'position:relative;z-index:45;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:10px 14px;background:#FFD670;color:#111;border-bottom:2.5px solid #111;font-family:Mitr,Anuphan,sans-serif;font-size:.88rem;font-weight:600;line-height:1.35;text-align:center;';
+  bar.innerHTML = `
+    <span>📱 <strong>เปิดผ่าน LINE อยู่</strong> — ปิดแชทแล้วชื่ออาจหลุดต้องเลือกใหม่บ่อยๆ</span>
+    <a href="${extUrl.toString()}" style="display:inline-flex;align-items:center;gap:4px;padding:6px 12px;border-radius:999px;background:#111;color:#C6F135;border:2px solid #111;text-decoration:none;font-weight:700;white-space:nowrap;">เปิดใน Safari / Chrome ↗</a>
+    <button type="button" id="lineBarClose" aria-label="ซ่อนแถบเตือน" style="padding:4px 10px;border-radius:999px;background:#fff;color:#111;border:2px solid #111;font:inherit;font-size:.8rem;font-weight:700;cursor:pointer;">ซ่อน</button>
+  `;
+  const anchor = document.getElementById('pendingBar') || document.getElementById('appMain');
+  if (anchor?.parentNode) anchor.parentNode.insertBefore(bar, anchor);
+  else document.body.prepend(bar);
+  document.getElementById('lineBarClose').onclick = () => bar.remove();
+}
+initLineBrowserBanner();
 
 // ============================================================================
 // Core Helpers
@@ -1111,13 +1133,20 @@ function openIdentityModal(next) {
       <h3 style="margin:0;">${isCommittee() ? '👤 เลือกชื่อของคุณก่อน' : '👋 คุณคือเพื่อนคนไหนคะ?'}</h3>
       <button type="button" class="icon-circle-btn" id="idCloseBtn" aria-label="ปิดหน้าต่าง" style="width:auto;padding:0 12px;border-radius:999px;font-size:.88rem;">✕ ปิด</button>
     </div>
-    <div style="margin:6px 0 12px;padding:10px 12px;border-radius:14px;background:#FFF3B0;border:2px solid #111;font-size:.9rem;line-height:1.4;color:#111;">
-      <strong>📱 เคยลงทะเบียนแล้ว หรือเปลี่ยนเครื่อง?</strong><br/>ไม่ต้องสมัครซ้ำค่ะ! ค้นหาแล้วแตะเลือก<strong>ชื่อเดิมของตัวเอง</strong> ${isCommittee() ? 'เครื่องนี้จะใช้ชื่อนั้นทันที' : 'กรรมการจะยืนยันให้ ข้อมูลกลับมาครบ 100%'}
+    <div style="margin:4px 0 10px;padding:12px 13px;border-radius:14px;background:#FFF3B0;border:2px solid #111;font-size:.9rem;line-height:1.45;color:#111;">
+      <strong>① เคยลงทะเบียนแล้ว / เปลี่ยนเครื่อง / ชื่อหลุด?</strong><br/>
+      <strong>ไม่ต้องสมัครซ้ำค่ะ!</strong> พิมพ์ค้นหาแล้วแตะ<strong>ชื่อเดิมของคุณ</strong>ได้เลย ${isCommittee() ? 'เครื่องนี้จะใช้ชื่อนั้นทันที' : 'กรรมการจะยืนยันให้ ข้อมูลเดิมกลับมาครบ'}
     </div>
-    <button type="button" class="btn btn-primary" id="idNewBtn" style="width:100%;margin:0 0 14px;">ลงทะเบียนครั้งแรก (ยังไม่เคยสมัคร)</button>
-    <input class="input" id="idSearch" type="search" autocomplete="off" aria-label="ค้นหาชื่อของคุณ" placeholder="🔍 พิมพ์ชื่อเล่นหรือชื่อจริงเพื่อหาชื่อเดิม" />
+    <input class="input" id="idSearch" type="search" autocomplete="off" aria-label="ค้นหาชื่อของคุณ" placeholder="🔍 พิมพ์ชื่อเล่น หรือชื่อ-สกุลเดิมเพื่อหาชื่อเดิม" />
     <select class="input" id="idRoom" aria-label="หรือเลือกจากห้อง" style="margin-top:8px;">${rooms}</select>
-    <div id="idList" style="display:flex;flex-direction:column;gap:8px;margin-top:10px;max-height:300px;overflow:auto;"></div>
+    <div id="idList" style="display:flex;flex-direction:column;gap:8px;margin-top:10px;max-height:260px;overflow:auto;"></div>
+    <div style="margin:14px 0 8px;padding-top:12px;border-top:2px dashed rgba(17,17,17,.18);text-align:center;">
+      <div style="font-size:.84rem;color:var(--ink-muted);margin-bottom:8px;">② ยังไม่เคยสมัครในแอพ ฉ.ส. 35 เลยจริงๆ ใช่ไหมคะ?</div>
+      <button type="button" class="btn btn-outline" id="idNewBtn" style="width:100%;margin:0;">🆕 ลงทะเบียนครั้งแรก (ยังไม่เคยมีชื่อในระบบ)</button>
+    </div>
+    <div style="margin-top:8px;font-size:.78rem;color:var(--ink-muted);text-align:center;line-height:1.4;">
+      💡 ทริคไม่ให้ชื่อหลุด: เปิดจาก <strong>Safari / Chrome</strong> แล้วกด <strong>เพิ่มไปยังหน้าจอโฮม</strong> (อย่าเข้าผ่านแชท LINE ทุกครั้ง)
+    </div>
   `);
   document.getElementById('idCloseBtn').onclick = closeModal;
   document.getElementById('idNewBtn').onclick = () => openOnboardingModal();
