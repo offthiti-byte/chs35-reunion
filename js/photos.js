@@ -189,7 +189,7 @@ export function refreshHomePhotos(app) {
 const redraw = (app) => {
   if (document.getElementById('photoCorner') || document.getElementById('homePhotoSpotlight')) app.render();
 };
-const src = (s) => (/^(data:image\/(webp|jpeg);base64,[A-Za-z0-9+/=]+|\.\/public\/[\w./-]+)$/.test(s) ? s : '');
+const src = (s) => (/^(data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+|\.\/public\/[\w./-]+)$/.test(s) ? s : '');
 const dateOf = (iso) => new Date(iso).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
 const likeLabel = (x) => `${x.liked ? '❤️' : '🤍'} ${Number(x.likes)}`;
 const likeButton = (x) =>
@@ -287,7 +287,12 @@ const SPOT_CSS = `
 .phs-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
 .phs-acts .btn{min-height:38px;padding:6px 11px !important;font-size:.84rem !important;white-space:nowrap}
 .phs-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;width:100%}
-@media (min-width:720px){.phs-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.phs-card.is-hero{grid-column:span 2;grid-row:span 2}}
+.phs-grid.phs-n1{grid-template-columns:1fr}
+.phs-grid.phs-n2{grid-template-columns:1fr}
+@media (min-width:600px){.phs-grid.phs-n2{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.phs-grid.phs-n2 .phs-card.is-hero{grid-column:auto;grid-row:auto;box-shadow:4px 4px 0 #FF2E63}
+.phs-grid.phs-n2 .phs-imgwrap,.phs-grid.phs-n2 .phs-card.is-hero .phs-imgwrap{aspect-ratio:4/3;min-height:170px}
+@media (min-width:720px){.phs-grid.phs-n3{grid-template-columns:repeat(3,minmax(0,1fr))}.phs-grid.phs-n3 .phs-card.is-hero{grid-column:auto;grid-row:auto}.phs-grid.phs-n4,.phs-grid.phs-n5{grid-template-columns:repeat(4,minmax(0,1fr))}.phs-grid.phs-n4 .phs-card.is-hero,.phs-grid.phs-n5 .phs-card.is-hero{grid-column:span 2;grid-row:span 2}}
 .phs-card{position:relative;display:flex;flex-direction:column;border:2.5px solid #111;border-radius:18px;background:#FFF;box-shadow:4px 4px 0 #111;overflow:hidden;padding:0;text-align:left;cursor:pointer;color:#111;font-family:inherit;min-width:0;transition:transform .12s ease,box-shadow .12s ease}
 .phs-card:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #111}
 .phs-card.is-hero{grid-column:1 / -1;border-color:#111;box-shadow:5px 5px 0 #FF2E63}
@@ -373,7 +378,7 @@ export function renderHomePhotoSpotlight(ctx) {
           : `แสดงภาพล่าสุด ${total} ภาพ • แตะภาพเพื่อกดไลก์และคอมเมนต์ได้เลย!`;
 
   const grid = shown.length
-    ? `<div class="phs-grid">
+    ? `<div class="phs-grid phs-n${shown.length}">
         ${shown
           .map(({ x, kind }, idx) => {
             const isHero = idx === 0;

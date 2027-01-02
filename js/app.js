@@ -78,7 +78,7 @@ import { confetti } from './confetti.js';
 import { fold, more, bindFolds, keepOpen } from './home-parts.js';
 import { enterPage, moveNavGlow, setDigits, initMotion } from './motion.js';
 import { avatarOf, avatarPicker, bindAvatarPicker, realPhoto } from './avatars.js';
-import { renderPhotoCorner, bindPhotoCorner, renderHomePhotoSpotlight, bindHomePhotoSpotlight, refreshHomePhotos, removePhotosOf, shrinkPhoto } from './photos.js';
+import { renderPhotoCorner, bindPhotoCorner, renderHomePhotoSpotlight, bindHomePhotoSpotlight, refreshHomePhotos, removePhotosOf, shrinkPhoto } from './photos.js?v=59';
 import { isLost, renderLostRoom, bindLostRoom } from './lost-room.js';
 import { renderRegulars, bindRegulars } from './regulars.js';
 import { renderRoomRace, bindRoomRace, raceOf, leaderLabel } from './room-race.js';
@@ -2037,9 +2037,9 @@ function renderHome() {
       ${installCardFront}
       ${myStatus() === 'guest' ? folded.first : ''}
       <div data-slot="chat">${renderLiveVideoBanner(newsContext())}${renderChatTile()}</div>
+      ${renderHomePhotoSpotlight(newsContext())}
       ${tiles.yearbook}
       ${tiles.photos}
-      ${renderHomePhotoSpotlight(newsContext())}
       ${renderBirthdayInvite(newsContext())}
       <section class="nb-nostalgia" id="homeNostalgiaCard" aria-label="มุมย้อนวันวาน ฉ.ส. 35">
         <h2>📖 มุมย้อนวันวาน ฉ.ส. 35</h2>
