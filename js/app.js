@@ -78,7 +78,7 @@ import { confetti } from './confetti.js';
 import { fold, more, bindFolds, keepOpen } from './home-parts.js';
 import { enterPage, moveNavGlow, setDigits, initMotion } from './motion.js';
 import { avatarOf, avatarPicker, bindAvatarPicker, realPhoto } from './avatars.js';
-import { renderPhotoCorner, bindPhotoCorner, renderHomePhotoSpotlight, bindHomePhotoSpotlight, refreshHomePhotos, removePhotosOf, shrinkPhoto } from './photos.js?v=65';
+import { renderPhotoCorner, bindPhotoCorner, renderHomePhotoSpotlight, bindHomePhotoSpotlight, refreshHomePhotos, removePhotosOf, shrinkPhoto } from './photos.js?v=66';
 import { isLost, renderLostRoom, bindLostRoom } from './lost-room.js';
 import { renderRegulars, bindRegulars } from './regulars.js';
 import { renderRoomRace, bindRoomRace, raceOf, leaderLabel } from './room-race.js';
@@ -91,6 +91,7 @@ import { renderPlkWeatherStrip, bindPlkWeatherStrip } from './plk-weather.js';
 import { openHelpAiModal } from './help-ai.js';
 import { openAdminFindModal } from './admin-find.js';
 import { renderGameHubCard, bindGameHubCard } from './game-hub.js';
+import { openMultiCardLobby } from './multi-card-table.js';
 import { openPollEditor, askDeletePoll, openAnnouncementEditor, askDeleteAnnouncement, confirmDelete, canEditPost } from './editors.js';
 import { initChat, refreshChat, chatUserChanged, renderOnlineBar, renderChatTile, renderChatList, renderRoomTile, openChat, sentCount, lastShared, chatPurge } from './live-chat.js';
 import { renderBadgeRow, bindBadgeRow, badgeButton, openBadges, watchBadges, awardBadge, forgetBadges } from './badges.js';
@@ -151,7 +152,7 @@ window.addEventListener('appinstalled', () => {
 if ('storage' in navigator && navigator.storage.persist) {
   navigator.storage.persist().catch(() => {});
 }
-const APP_VERSION = 65;
+const APP_VERSION = 66;
 function showPwaUpdateBanner(reg, newLabel = '') {
   if (document.getElementById('pwaUpdateBar')) return;
   const bar = document.createElement('div');
@@ -6794,9 +6795,27 @@ function initApp() {
   refreshNoteBadge(newsContext);
   enterPage(document.getElementById('appMain'));
 
-  if (IS_DEMO) return;
+  if (IS_DEMO) {
+    const inviteTid = new URLSearchParams(location.search).get('table') || '';
+    if (/^[A-Za-z0-9]{4,8}$/.test(inviteTid)) {
+      openMultiCardLobby({ me: getActiveProfile(state), profiles: state.profiles, roomCode: (rid) => getRoomCode(state, rid), esc, openModal, closeModal, toast: showToast, openBingo: openNicknameGame, committee: isCommittee() }, inviteTid.toUpperCase());
+    }
+    return;
+  }
   connectSync({ getState: () => state, onRemote: adoptRemote, onSyncError: handleSyncError });
-  if (access.code) pullStateFromCloud().then((ok) => { if (ok) { forgetUnusedFaces(state); refreshNoteBadge(newsContext); } }).catch(() => {});
+  if (access.code) pullStateFromCloud().then((ok) => {
+    if (ok) {
+      forgetUnusedFaces(state);
+      refreshNoteBadge(newsContext);
+      const inviteTid = new URLSearchParams(location.search).get('table') || '';
+      if (/^[A-Za-z0-9]{4,8}$/.test(inviteTid)) {
+        const cleanUrl = new URL(location.href);
+        cleanUrl.searchParams.delete('table');
+        history.replaceState({}, '', cleanUrl.toString());
+        openMultiCardLobby({ me: getActiveProfile(state), profiles: state.profiles, roomCode: (rid) => getRoomCode(state, rid), esc, openModal, closeModal, toast: showToast, openBingo: openNicknameGame, committee: isCommittee() }, inviteTid.toUpperCase());
+      }
+    }
+  }).catch(() => {});
   else openGate();
   // กลับมาที่แอพแล้วดึงข้อมูลล่าสุด ยกเว้นตอนกำลังกรอกอะไรค้างอยู่
   document.addEventListener('visibilitychange', () => {

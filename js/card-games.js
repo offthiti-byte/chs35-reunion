@@ -9,9 +9,9 @@
 const STARS_KEY = 'chs35_game_stars_v1';
 const loadStats = () => {
   try {
-    return { stars: 0, wins21: 0, streak21: 0, bestFrog: 0, ...(JSON.parse(localStorage.getItem(STARS_KEY) || '{}')) };
+    return { stars: 0, coins: 100, wins21: 0, streak21: 0, bestFrog: 0, ...(JSON.parse(localStorage.getItem(STARS_KEY) || '{}')) };
   } catch {
-    return { stars: 0, wins21: 0, streak21: 0, bestFrog: 0 };
+    return { stars: 0, coins: 100, wins21: 0, streak21: 0, bestFrog: 0 };
   }
 };
 const saveStats = (s) => {
@@ -97,22 +97,28 @@ export function openBlackjack21Modal(ctx) {
     const ds = scoreHand(dealer);
     if (ps > 21) {
       stats.streak21 = 0;
-      msg = `😅 แต้มเกิน 21 (${ps}) — เจ้ามือ AI ชนะรอบนี้ ลองใหม่นะ!`;
+      stats.coins = Math.max(0, (stats.coins ?? 100) - 10);
+      if (stats.coins < 10) { stats.coins += 50; msg = `😅 แต้มเกิน 21 (${ps}) — เจ้ามือ AI ชนะ (-10 🪙) • แจกเพิ่มฟรี +50 🪙!`; }
+      else msg = `😅 แต้มเกิน 21 (${ps}) — เจ้ามือ AI ชนะรอบนี้ (-10 🪙)`;
     } else if (natural && ds !== 21) {
       stats.stars += 3;
+      stats.coins = (stats.coins ?? 100) + 30;
       stats.wins21 += 1;
       stats.streak21 += 1;
-      msg = `🎉 ป๊อก 21! ได้ +3 ⭐ ดาวความสนุก!`;
+      msg = `🎉 ป๊อก 21! ได้ +30 🪙 เหรียญ (+3 ⭐ ดาว)!`;
     } else if (ds > 21 || ps > ds) {
       stats.stars += 1;
+      stats.coins = (stats.coins ?? 100) + 20;
       stats.wins21 += 1;
       stats.streak21 += 1;
-      msg = `🎉 คุณชนะ (${ps} ต่อ ${ds > 21 ? `เกิน ${ds}` : ds}) ได้ +1 ⭐ ดาว!`;
+      msg = `🎉 คุณชนะ (${ps} ต่อ ${ds > 21 ? `เกิน ${ds}` : ds}) ได้ +20 🪙 เหรียญ (+1 ⭐)!`;
     } else if (ps === ds) {
-      msg = `🤝 เสมอกันที่ ${ps} แต้ม ไม่เสียดาวค่ะ!`;
+      msg = `🤝 เสมอกันที่ ${ps} แต้ม ไม่เสียเหรียญค่ะ!`;
     } else {
       stats.streak21 = 0;
-      msg = `😄 เจ้ามือ AI ชนะ (${ds} ต่อ ${ps}) อีกสักตามั้ย?`;
+      stats.coins = Math.max(0, (stats.coins ?? 100) - 10);
+      if (stats.coins < 10) { stats.coins += 50; msg = `😄 เจ้ามือ AI ชนะ (${ds} ต่อ ${ps}, -10 🪙) • แจกเพิ่มฟรี +50 🪙!`; }
+      else msg = `😄 เจ้ามือ AI ชนะ (${ds} ต่อ ${ps}) (-10 🪙) อีกสักตามั้ย?`;
     }
     saveStats(stats);
     draw();
@@ -128,6 +134,7 @@ export function openBlackjack21Modal(ctx) {
         <button type="button" class="icon-circle-btn" id="bjClose" aria-label="ปิดหน้าต่าง" style="width:auto;padding:0 12px;border-radius:999px;font-size:.88rem;">✕ ปิด</button>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+        <span class="cg-pill">🪙 ${stats.coins ?? 100} เหรียญ</span>
         <span class="cg-pill">⭐ ${stats.stars} ดาว</span>
         <span class="cg-pill">🏆 ชนะ ${stats.wins21} ตา</span>
         <span class="cg-pill">🔥 ชนะติด ${stats.streak21}</span>
@@ -150,11 +157,12 @@ export function openBlackjack21Modal(ctx) {
         ${over
           ? `<button type="button" class="btn btn-primary" id="bjNew" style="flex:1 1 140px;">🔄 แจกไพ่ตาใหม่</button>
              <a class="btn btn-line" href="https://line.me/R/share?text=${encodeURIComponent(shareText)}" target="_blank" rel="noopener" style="flex:1 1 140px;">💬 อวดดาวใน LINE</a>`
-          : `<button type="button" class="btn btn-primary" id="bjHit" style="flex:1 1 120px;">➕ จั่วเพิ่ม</button>
-             <button type="button" class="btn btn-gold" id="bjStand" style="flex:1 1 120px;">✋ พอแค่นี้</button>`
+          : `<button type="button" class="btn btn-primary" id="bjHit" style="flex:1 1 110px;">➕ จั่วเพิ่ม</button>
+             <button type="button" class="btn btn-gold" id="bjStand" style="flex:1 1 110px;">✋ พอแค่นี้</button>
+             <button type="button" class="btn btn-outline btn-sm" id="bjNew" style="flex:0 0 auto;">🔄 เริ่มใหม่</button>`
         }
       </div>
-      <p style="margin:8px 0 0;font-size:.75rem;color:var(--ink-muted);text-align:center;">*เกมเพื่อความบันเทิงล้วน ไม่มีเงินจริงหรือการพนันใดๆ</p>
+      <p style="margin:8px 0 0;font-size:.75rem;color:var(--ink-muted);text-align:center;">*เหรียญเสมือน (แจกฟรีเริ่มต้น 100 🪙 • หมดเติมฟรี) ไม่มีมูลค่าเงินจริง ซื้อ-ขายไม่ได้ค่ะ</p>
     `);
     document.getElementById('bjClose').onclick = ctx.closeModal;
     const hit = document.getElementById('bjHit');
