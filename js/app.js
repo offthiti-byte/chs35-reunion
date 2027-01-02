@@ -78,7 +78,7 @@ import { confetti } from './confetti.js';
 import { fold, more, bindFolds, keepOpen } from './home-parts.js';
 import { enterPage, moveNavGlow, setDigits, initMotion } from './motion.js';
 import { avatarOf, avatarPicker, bindAvatarPicker, realPhoto } from './avatars.js';
-import { renderPhotoCorner, bindPhotoCorner, renderHomePhotoSpotlight, bindHomePhotoSpotlight, refreshHomePhotos, removePhotosOf, shrinkPhoto } from './photos.js?v=64';
+import { renderPhotoCorner, bindPhotoCorner, renderHomePhotoSpotlight, bindHomePhotoSpotlight, refreshHomePhotos, removePhotosOf, shrinkPhoto } from './photos.js?v=65';
 import { isLost, renderLostRoom, bindLostRoom } from './lost-room.js';
 import { renderRegulars, bindRegulars } from './regulars.js';
 import { renderRoomRace, bindRoomRace, raceOf, leaderLabel } from './room-race.js';
@@ -151,7 +151,7 @@ window.addEventListener('appinstalled', () => {
 if ('storage' in navigator && navigator.storage.persist) {
   navigator.storage.persist().catch(() => {});
 }
-const APP_VERSION = 64;
+const APP_VERSION = 65;
 function showPwaUpdateBanner(reg, newLabel = '') {
   if (document.getElementById('pwaUpdateBar')) return;
   const bar = document.createElement('div');
@@ -2141,7 +2141,6 @@ function renderHome() {
 
       ${renderPlkWeatherStrip()}
       <div class="half">${renderActivities()}</div>
-      ${tiles.game}
       ${tiles.songs}
       ${renderNews(newsContext())}
       ${tiles.polls}

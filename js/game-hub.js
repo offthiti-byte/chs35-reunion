@@ -4,6 +4,7 @@
  */
 import { openSiamSiModal, openFriendAwardModal, openCaptionAiModal } from './fun-oracle.js';
 import { openBlackjack21Modal, openFrogBlackRedModal } from './card-games.js';
+import { openLottoFunModal } from './lotto-fun.js';
 
 const CSS = `
 .gh-card{position:relative;margin-top:16px;padding:16px 15px 15px;border:2.5px solid #111;border-radius:26px;background:linear-gradient(140deg,#E0F2FE 0%,#FFFDF5 48%,#FEF08A 100%);box-shadow:6px 6px 0 #111;color:#111;min-width:0;max-width:100%;box-sizing:border-box}
@@ -18,6 +19,7 @@ const CSS = `
 .gh-tile span{font-size:.74rem;font-weight:600;line-height:1.25;color:#222}
 .gh-c1{background:#C6F135}.gh-c2{background:#FFB3C6}.gh-c3{background:#70D6FF}
 .gh-c4{background:#FFD670}.gh-c5{background:#D8B4FE}.gh-c6{background:#86EFAC}
+.gh-c7{background:linear-gradient(90deg,#FEF08A 0%,#FFEDD5 50%,#FBCFE8 100%);grid-column:1 / -1;flex-direction:row;align-items:center;justify-content:space-between;min-height:58px}
 `;
 function ensureCss() {
   if (!document.getElementById('gameHubCss')) {
@@ -59,6 +61,13 @@ export function renderGameHubCard() {
           <strong>💌 AI แต่งคำพูด</strong>
           <span>คิดแคปชัน/อวยพรฟรี</span>
         </button>
+        <button type="button" class="gh-tile gh-c7" id="ghLottoBtn">
+          <div>
+            <strong>🎱 สุ่มเลขมงคล &amp; สถิติงวดหน้า (2 / 3 / 6 ตัว)</strong><br/>
+            <span>จำลองความน่าจะเป็นจากสถิติย้อนหลัง • เพื่อความบันเทิง</span>
+          </div>
+          <strong style="font-size:1.15rem;flex:0 0 auto;">›</strong>
+        </button>
       </div>
     </section>`;
 }
@@ -74,4 +83,5 @@ export function bindGameHubCard(ctx) {
   on('ghSiamBtn', () => openSiamSiModal(ctx, false));
   on('ghAwardBtn', () => openFriendAwardModal(ctx));
   on('ghCapBtn', () => openCaptionAiModal(ctx));
+  on('ghLottoBtn', () => openLottoFunModal(ctx));
 }
