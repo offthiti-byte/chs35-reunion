@@ -78,7 +78,7 @@ import { confetti } from './confetti.js';
 import { fold, more, bindFolds, keepOpen } from './home-parts.js';
 import { enterPage, moveNavGlow, setDigits, initMotion } from './motion.js';
 import { avatarOf, avatarPicker, bindAvatarPicker, realPhoto } from './avatars.js';
-import { renderPhotoCorner, bindPhotoCorner, renderHomePhotoSpotlight, bindHomePhotoSpotlight, removePhotosOf, shrinkPhoto } from './photos.js';
+import { renderPhotoCorner, bindPhotoCorner, renderHomePhotoSpotlight, bindHomePhotoSpotlight, refreshHomePhotos, removePhotosOf, shrinkPhoto } from './photos.js';
 import { isLost, renderLostRoom, bindLostRoom } from './lost-room.js';
 import { renderRegulars, bindRegulars } from './regulars.js';
 import { renderRoomRace, bindRoomRace, raceOf, leaderLabel } from './room-race.js';
@@ -89,6 +89,7 @@ import { openBingoNicknameGame } from './bingo-game.js';
 import { renderWelcomeSpotlight, bindWelcomeSpotlight, markJustRegistered, speakWelcome } from './welcome-spotlight.js';
 import { renderPlkWeatherStrip, bindPlkWeatherStrip } from './plk-weather.js';
 import { openHelpAiModal } from './help-ai.js';
+import { openAdminFindModal } from './admin-find.js';
 import { openPollEditor, askDeletePoll, openAnnouncementEditor, askDeleteAnnouncement, confirmDelete, canEditPost } from './editors.js';
 import { initChat, refreshChat, chatUserChanged, renderOnlineBar, renderChatTile, renderChatList, renderRoomTile, openChat, sentCount, lastShared, chatPurge } from './live-chat.js';
 import { renderBadgeRow, bindBadgeRow, badgeButton, openBadges, watchBadges, awardBadge, forgetBadges } from './badges.js';
@@ -146,8 +147,40 @@ window.addEventListener('appinstalled', () => {
   showToast('ติดตั้งแอพ “ฉ.ส. 35” ลงเครื่องเรียบร้อยแล้วค่ะ! 🎉');
 });
 
+if ('storage' in navigator && navigator.storage.persist) {
+  navigator.storage.persist().catch(() => {});
+}
+function showPwaUpdateBanner(reg) {
+  if (document.getElementById('pwaUpdateBar')) return;
+  const bar = document.createElement('div');
+  bar.id = 'pwaUpdateBar';
+  bar.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:9999;display:flex;align-items:center;gap:10px;padding:8px 12px 8px 16px;border-radius:999px;background:#111;color:#C6F135;border:2.5px solid #C6F135;box-shadow:4px 4px 0 #FF2E63;font-family:Mitr,Anuphan,sans-serif;font-size:.88rem;font-weight:700;max-width:94vw;';
+  bar.innerHTML = '<span>มีเวอร์ชันใหม่แล้ว!</span><button type="button" id="pwaReloadBtn" style="border:2px solid #111;border-radius:999px;background:#C6F135;color:#111;padding:5px 12px;font:inherit;font-weight:800;cursor:pointer;white-space:nowrap;">แตะอัปเดตเลย</button>';
+  document.body.appendChild(bar);
+  document.getElementById('pwaReloadBtn').onclick = () => {
+    if (reg?.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+    location.reload();
+  };
+}
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  navigator.serviceWorker.register('./sw.js').catch(() => {});
+  let hadSw = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.register('./sw.js').then((reg) => {
+    if (reg.waiting && hadSw) showPwaUpdateBanner(reg);
+    reg.addEventListener('updatefound', () => {
+      const nw = reg.installing;
+      if (!nw) return;
+      nw.addEventListener('statechange', () => {
+        if (nw.state === 'installed' && hadSw) showPwaUpdateBanner(reg);
+      });
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') reg.update().catch(() => {});
+    });
+  }).catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadSw) showPwaUpdateBanner(null);
+    hadSw = true;
+  });
 }
 
 // ============================================================================
@@ -844,6 +877,7 @@ function adoptRemote(shared) {
   pruneOldChats(state, false);
   saveState(state);
   updateHeaderRoleBadge();
+  refreshHomePhotos(photoApp);
   // ไม่วาดหน้าใหม่ขณะเพื่อนกำลังพิมพ์
   if (!document.activeElement?.closest?.('#appMain input, #appMain textarea')) render();
   renderPendingBar();
@@ -4975,7 +5009,8 @@ function renderAdmin() {
             </p>
           </div>
           <div class="btn-row">
-            <button class="btn btn-gold btn-sm" id="adminExportCsvBtn">📊 Export Excel (CSV)</button>
+            <button class="btn btn-gold btn-sm" id="adminFindBtn">🔍 หาเพื่อนในระบบ</button>
+            <button class="btn btn-outline btn-sm" id="adminExportCsvBtn" style="background:#FFF;">📊 Export Excel (CSV)</button>
             ${isRoomRep() ? '<button class="btn btn-primary btn-sm" id="repAddMemberBtn">➕ เพิ่มสมาชิกห้อง</button><button class="btn btn-outline btn-sm" id="repOpenRoomBtn" style="background:#FFF;">✏️ แก้ข้อมูลสมาชิกห้อง</button>' : '<button class="btn btn-primary btn-sm" id="adminProxyRegBtn">🤝 ลงทะเบียนแทนเพื่อน</button>'}
             ${presidentMode ? '<button class="btn btn-outline btn-sm" id="adminRemoveBtn" style="background:var(--surface);color:var(--coral-hover);">🗑️ ลบรายชื่อสมาชิก</button>' : ''}
           </div>
@@ -5179,6 +5214,32 @@ function bindAdminEvents() {
     exportReportCsv(state, isPresident(me) ? adminRoomFilter : String(repRoomId(me)));
     showToast('ส่งออกไฟล์ Excel (CSV ภาษาไทย) เรียบร้อยแล้ว!');
   };
+  const findBtn = document.getElementById('adminFindBtn');
+  if (findBtn) {
+    findBtn.onclick = () => {
+      const pendingIds = new Set((access.waiting || []).map((w) => w.profile_id || w.id).filter(Boolean));
+      openAdminFindModal({
+        esc,
+        openModal,
+        closeModal,
+        profiles: state.profiles,
+        roomCode: (id) => getRoomCode(state, id),
+        pendingIds,
+        onEdit: (p) => openProfileEditorModal(p, p.roomId, false),
+        onVerify: (p) => {
+          p.isVerified = true;
+          persist();
+          showToast(`ยืนยัน “${p.nickname}” เรียบร้อยแล้ว!`);
+          render();
+        },
+        onViewRoom: (roomId) => {
+          closeModal();
+          selectedRoomFilter = roomId || 'all';
+          setTab('yearbook');
+        }
+      });
+    };
+  }
   const onClick = (id, fn) => {
     const el = document.getElementById(id);
     if (el) el.onclick = fn;

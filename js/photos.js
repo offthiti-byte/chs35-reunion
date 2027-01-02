@@ -170,11 +170,20 @@ async function load(app, next = false) {
       error = photoError(err);
       // หมดสิทธิ์ดูแล้ว ไม่ค้างภาพเดิมไว้บนจอ
       if (['wait', 'code'].includes(err.message)) items = null;
+      loadedAt = 0; // ลองดึงใหม่ได้ทันทีเมื่อซิงก์สิทธิ์เสร็จ
     }
   }
   loading = false;
-  loadedAt = Date.now();
+  if (!error) loadedAt = Date.now();
   redraw(app);
+}
+
+/** เรียกหลังซิงก์ข้อมูล/ยืนยันสิทธิ์เสร็จ เพื่อให้ภาพในหน้าแรกขึ้นทันทีโดยไม่ต้องรอ 60 วินาที */
+export function refreshHomePhotos(app) {
+  if (!loading && (!items || !items.length || error) && document.getElementById('homePhotoSpotlight')) {
+    loadedAt = 0;
+    load(app);
+  }
 }
 
 const redraw = (app) => {
@@ -385,7 +394,7 @@ export function renderHomePhotoSpotlight(ctx) {
           })
           .join('')}
       </div>`
-    : `<div class="phs-empty">${!items && !error ? 'กำลังโหลดภาพ...' : 'กดปุ่ม “ลงภาพ” เพื่ออวดภาพแรกให้เพื่อนๆ แซวและคอมเมนต์ได้เลยค่ะ'}</div>`;
+    : `<div class="phs-empty">${!items && !error ? 'กำลังโหลดภาพ...' : error ? `${esc(error)}<br/><button type="button" class="btn btn-outline btn-sm" id="phsRetryBtn" style="margin-top:8px;">🔄 ลองโหลดภาพใหม่</button>` : 'กดปุ่ม “ลงภาพ” เพื่ออวดภาพแรกให้เพื่อนๆ แซวและคอมเมนต์ได้เลยค่ะ'}</div>`;
 
   return `<section id="homePhotoSpotlight" class="phs-spot" aria-label="อวดภาพเด่นของรุ่น">
       <span class="phs-badge">HOT! ★</span>
@@ -414,6 +423,8 @@ export function bindHomePhotoSpotlight(app, goAllPhotos, openMakeCard) {
   if (card) card.onclick = () => openMakeCard?.();
   const all = document.getElementById('phsAllBtn');
   if (all) all.onclick = () => goAllPhotos?.();
+  const retry = document.getElementById('phsRetryBtn');
+  if (retry) retry.onclick = () => { loadedAt = 0; load(app); };
   const shuf = document.getElementById('phsShuffleBtn');
   if (shuf) {
     shuf.onclick = () => {

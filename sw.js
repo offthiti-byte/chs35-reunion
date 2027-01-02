@@ -1,13 +1,13 @@
-const CACHE_NAME = 'chs35-pwa-v57';
+const CACHE_NAME = 'chs35-pwa-v58';
 const STATIC_ASSETS = [
   './',
   './index.html',
   './demo-guide.html',
   './manifest.webmanifest',
-  './css/styles.css?v=57',
-  './css/premium.css?v=57',
-  './css/bento.css?v=57',
-  './css/neobrutal.css?v=57',
+  './css/styles.css?v=58',
+  './css/premium.css?v=58',
+  './css/bento.css?v=58',
+  './css/neobrutal.css?v=58',
   './js/icons.js',
   './js/emoji-icons.js',
   './js/bento.js',
@@ -53,14 +53,19 @@ const STATIC_ASSETS = [
   './js/welcome-spotlight.js',
   './js/plk-weather.js',
   './js/help-ai.js',
+  './js/admin-find.js',
   './js/pics.js',
   './js/faces.js',
   './js/editors.js',
-  './js/app.js?v=57',
+  './js/app.js?v=58',
   './public/images/chslogo.png',
   './public/images/happy-genx-animated.svg',
   './public/images/live-meet-poster.svg'
 ];
+
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'SKIP_WAITING') self.skipWaiting();
+});
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
