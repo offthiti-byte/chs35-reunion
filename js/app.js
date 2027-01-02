@@ -78,7 +78,7 @@ import { confetti } from './confetti.js';
 import { fold, more, bindFolds, keepOpen } from './home-parts.js';
 import { enterPage, moveNavGlow, setDigits, initMotion } from './motion.js';
 import { avatarOf, avatarPicker, bindAvatarPicker, realPhoto } from './avatars.js';
-import { renderPhotoCorner, bindPhotoCorner, renderHomePhotoSpotlight, bindHomePhotoSpotlight, refreshHomePhotos, removePhotosOf, shrinkPhoto } from './photos.js?v=69';
+import { renderPhotoCorner, bindPhotoCorner, renderHomePhotoSpotlight, bindHomePhotoSpotlight, refreshHomePhotos, removePhotosOf, shrinkPhoto } from './photos.js?v=70';
 import { isLost, renderLostRoom, bindLostRoom } from './lost-room.js';
 import { renderRegulars, bindRegulars } from './regulars.js';
 import { renderRoomRace, bindRoomRace, raceOf, leaderLabel } from './room-race.js';
@@ -92,6 +92,7 @@ import { openHelpAiModal } from './help-ai.js';
 import { openAdminFindModal } from './admin-find.js';
 import { renderGameHubCard, bindGameHubCard } from './game-hub.js';
 import { openMultiCardLobby } from './multi-card-table.js';
+import { pinApi, openPinSettingsModal, openPinUnlockModal } from './member-pin.js';
 import { openPollEditor, askDeletePoll, openAnnouncementEditor, askDeleteAnnouncement, confirmDelete, canEditPost } from './editors.js';
 import { initChat, refreshChat, chatUserChanged, renderOnlineBar, renderChatTile, renderChatList, renderRoomTile, openChat, sentCount, lastShared, chatPurge } from './live-chat.js';
 import { renderBadgeRow, bindBadgeRow, badgeButton, openBadges, watchBadges, awardBadge, forgetBadges } from './badges.js';
@@ -152,7 +153,7 @@ window.addEventListener('appinstalled', () => {
 if ('storage' in navigator && navigator.storage.persist) {
   navigator.storage.persist().catch(() => {});
 }
-const APP_VERSION = 69;
+const APP_VERSION = 70;
 function showPwaUpdateBanner(reg, newLabel = '') {
   if (document.getElementById('pwaUpdateBar')) return;
   const bar = document.createElement('div');
@@ -1103,7 +1104,13 @@ function openGate(kind = '', note = '') {
         <div id="gateMsg" role="alert" style="color:var(--coral-hover);font-weight:600;min-height:1.6em;">${esc(note)}</div>
         <button class="btn btn-primary" style="width:100%;">เข้าแอพ</button>
         ${committee ? '<button type="button" id="gateCancel" class="btn btn-outline" style="width:100%;margin-top:8px;">ยกเลิก</button>' : ''}
-        <p style="font-size:0.9rem;color:var(--ink-muted);margin:14px 0 0;">🛡️ แอพนี้ไม่เคยขอรหัส OTP รหัสธนาคาร หรือเลขบัตรประชาชน</p>
+        <div style="margin:12px 0 0;padding:10px 12px;border-radius:12px;background:#FFF3B0;border:2px solid #111;color:#111;font-size:.82rem;line-height:1.45;text-align:left;">
+          <strong>💡 คำแนะนำสำหรับสมาชิก &amp; กรรมการ (กันชื่อหลุด):</strong><br/>
+          1) แนะนำเปิดจาก <strong>Safari / Chrome</strong> แล้วกด <strong>เพิ่มไปยังหน้าจอโฮม</strong> (อย่าสลับเปิดผ่านแชท LINE ทุกครั้ง)<br/>
+          2) เข้าแอพแล้ว สามารถตั้ง <strong>🔐 PIN 4 หลัก (ไม่บังคับ)</strong> ใน <em>บัญชีของฉัน</em> เพื่อให้เปลี่ยนเครื่องแล้วเข้าได้ทันทีไม่ต้องรอยืนยันซ้ำ<br/>
+          3) หากไม่ตั้ง PIN แล้วเข้าเครื่องอื่น → กดเลือก <strong>ชื่อเดิม</strong> (ห้ามสมัครซ้ำ!) แล้วทักกรรมการยืนยัน 1 ครั้งค่ะ
+        </div>
+        <p style="font-size:0.86rem;color:var(--ink-muted);margin:10px 0 0;">🛡️ แอพนี้ไม่เคยขอรหัส OTP รหัสธนาคาร หรือเลขบัตรประชาชน</p>
       </form>
     </div>`;
   const cancel = document.getElementById('gateCancel');
@@ -1191,6 +1198,35 @@ async function claimOldName(btn, next) {
       showToast(`เครื่องนี้ใช้ชื่อ “${getActiveProfile(state).nickname}” แล้วค่ะ`);
       if (typeof next === 'function') next();
       return;
+    }
+    if (!IS_DEMO) {
+      try {
+        const st = await pinApi.status(id);
+        const prof = state.profiles.find((x) => x.id === id);
+        if (st?.hasPin && prof) {
+          btn.disabled = false;
+          return openPinUnlockModal(
+            { esc, openModal, closeModal, toast: showToast },
+            prof,
+            {
+              onSuccess: async () => {
+                await pullStateFromCloud();
+                closeModal();
+                render();
+                if (typeof next === 'function') next();
+              },
+              onFallbackClaim: async () => {
+                try {
+                  await claimProfile(id);
+                  openNotifyModal();
+                } catch (err) {
+                  handleSyncError(err);
+                }
+              }
+            }
+          );
+        }
+      } catch { /* fallback to standard committee approval */ }
     }
     await claimProfile(id);
     openNotifyModal();
@@ -1298,7 +1334,7 @@ function openAccountModal() {
       ${status === 'claiming' ? '<button type="button" class="btn btn-outline" id="acNotMe">ไม่ใช่ชื่อของฉัน เลือกใหม่</button>' : ''}
       ${isCommittee() && !IS_DEMO && !guest && status !== 'claiming' ? '<button type="button" class="btn btn-outline" id="acNotMe">🔄 ไม่ใช่ชื่อฉัน เลือกใหม่</button>' : ''}
       ${own ? '<button type="button" class="btn btn-primary" id="acEdit">✏️ แก้ข้อมูลและรูปของฉัน</button>' : ''}
-      ${!guest && own && newsContext().trusted ? `<button type="button" class="btn btn-primary" id="acInbox" style="display:flex;align-items:center;justify-content:center;gap:8px;">💌 กล่องจดหมายส่วนตัว (Inbox) ${getUnreadNoteCount() ? `<span class="fn-red-badge">${getUnreadNoteCount()}</span>` : ''}</button><button type="button" class="btn btn-outline" id="acAvatar">🎭 เลือกการ์ตูนแทนตัวฉัน</button><button type="button" class="btn btn-outline" id="acBirthday">🎂 วันเกิดของฉัน</button>` : ''}
+      ${!guest && own && newsContext().trusted ? `<button type="button" class="btn btn-primary" id="acInbox" style="display:flex;align-items:center;justify-content:center;gap:8px;">💌 กล่องจดหมายส่วนตัว (Inbox) ${getUnreadNoteCount() ? `<span class="fn-red-badge">${getUnreadNoteCount()}</span>` : ''}</button><button type="button" class="btn btn-outline" id="acAvatar">🎭 เลือกการ์ตูนแทนตัวฉัน</button><button type="button" class="btn btn-outline" id="acBirthday">🎂 วันเกิดของฉัน</button><button type="button" class="btn btn-outline" id="acPinBtn">🔐 รหัส PIN 4 หลักส่วนตัว</button>` : ''}
       ${badgeButton(badgeContext())}
       ${own ? accountShortcuts(status === 'confirmed', posts) : ''}
       ${IS_DEMO || isCommittee() ? '' : '<button type="button" class="btn btn-navy" id="acCommittee">👑 ใส่รหัสกรรมการหรือตัวแทนห้อง</button>'}
@@ -1306,7 +1342,7 @@ function openAccountModal() {
         <summary style="cursor:pointer;font-weight:700;">💡 คำแนะนำสำคัญในการใช้แอพ (อ่านไว 10 วิ)</summary>
         <ul style="margin:8px 0 0;padding-left:18px;font-size:.88rem;line-height:1.55;">
           <li><strong>เปิดจากไอคอนหน้าจอโฮม:</strong> ติดตั้งลงมือถือแล้วเปิดจากไอคอน จะจำชื่อไว้ตลอด ไม่หลุดเหมือนเปิดผ่าน LINE</li>
-          <li><strong>เปลี่ยนเครื่อง/ชื่อหาย:</strong> กดเลือกชื่อเดิม ไม่ต้องสมัครซ้ำนะคะ</li>
+          <li><strong>ตั้ง PIN 4 หลัก (ไม่บังคับ):</strong> ตั้งไว้เพื่อเปลี่ยนเครื่อง/เปิดใน LINE หรือคอมแล้วเข้าได้ทันทีไม่ต้องรอแอดมิน • ถ้าไม่ตั้ง ให้เปิดจากไอคอนหน้าจอโฮมที่เดิม (ชื่อไม่หลุด) และหากเข้าเครื่องอื่นให้เลือก <strong>ชื่อเดิม</strong> แล้วทักกรรมการยืนยัน 1 ครั้ง (ห้ามสมัครซ้ำ!)</li>
           <li><strong>อ่านสบายตา:</strong> แตะ <strong>ก+</strong> ด้านบนขยายตัวหนังสือ / ปุ่มพระจันทร์สลับโหมดมืดได้</li>
           <li><strong>ออกจากห้องแชท/รูป:</strong> มองหาปุ่มสีชมพู <strong>✕ ปิด</strong> ด้านบนได้เลย</li>
           <li><strong>ความปลอดภัย:</strong> ห้ามส่งรหัสรุ่นให้คนนอกรุ่น และเช็กเรื่องโอนเงินเฉพาะประกาศที่มีกล่องบัญชีทางการเท่านั้น</li>
@@ -1340,6 +1376,7 @@ function openAccountModal() {
   on('acInbox', () => openInboxModal(newsContext));
   on('acAvatar', openAvatarModal);
   on('acBirthday', () => openMyBirthday(newsContext));
+  on('acPinBtn', () => openPinSettingsModal({ esc, openModal, closeModal, toast: showToast }));
   on('acShare', () => openShareCard(newsContext));
   on('acPosts', openMyPostsModal);
   const medals = document.querySelector('#modalRoot [data-badges]');
@@ -1858,6 +1895,42 @@ function homeTiles(lostCount, dash) {
   };
 }
 
+const PIN_GUIDE_KEY = 'chs35_pin_guide_seen_v70';
+function renderPinGuideBanner() {
+  if (IS_DEMO) return '';
+  if (!(myStatus() === 'confirmed' || isCommittee() || isRoomRep())) return '';
+  try { if (localStorage.getItem(PIN_GUIDE_KEY)) return ''; } catch { return ''; }
+  return `
+    <div id="pinGuideBanner" role="region" aria-label="คำแนะนำการใช้แอพและ PIN 4 หลัก" style="padding:12px 14px;border-radius:18px;background:#FFF3B0;border:2.5px solid #111;box-shadow:4px 4px 0 #111;color:#111;line-height:1.45;font-size:.86rem;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
+        <strong>💡 คำแนะนำสำหรับสมาชิก &amp; กรรมการ (อ่านไว 10 วิ)</strong>
+        <button type="button" id="pinGuideClose" aria-label="ปิดคำแนะนำ" style="border:1.5px solid #111;border-radius:999px;background:#FFF;color:#111;font-weight:800;font-size:.76rem;padding:2px 9px;cursor:pointer;">✕</button>
+      </div>
+      • เปิดจาก <strong>ไอคอนหน้าจอโฮม</strong> ที่เดิมจะจำชื่อไว้ตลอด (อย่าสลับเปิดในแชท LINE)<br/>
+      • อยากเปลี่ยนเครื่อง/เข้าคอมแล้ว <strong>ไม่ต้องรอแอดมินยืนยันซ้ำ</strong> → ตั้ง <strong>🔐 PIN 4 หลัก (ไม่บังคับ)</strong><br/>
+      • ถ้าไม่ตั้ง PIN → เข้าเครื่องอื่นให้แตะ <strong>เลือกชื่อเดิม</strong> (ห้ามสมัครซ้ำ!) แล้วทักในกลุ่ม LINE 1 ครั้ง
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;">
+        <button type="button" class="btn btn-primary btn-sm" id="pinGuideOpenBtn">🔐 ตั้ง PIN 4 หลักเลย</button>
+        <button type="button" class="btn btn-outline btn-sm" id="pinGuideOkBtn" style="background:#FFF;color:#111;">รับทราบแล้ว</button>
+      </div>
+    </div>`;
+}
+function bindPinGuideBanner() {
+  const dismiss = () => {
+    try { localStorage.setItem(PIN_GUIDE_KEY, '1'); } catch {}
+    document.getElementById('pinGuideBanner')?.remove();
+  };
+  const close = document.getElementById('pinGuideClose');
+  const ok = document.getElementById('pinGuideOkBtn');
+  const open = document.getElementById('pinGuideOpenBtn');
+  if (close) close.onclick = dismiss;
+  if (ok) ok.onclick = dismiss;
+  if (open) open.onclick = () => {
+    dismiss();
+    openPinSettingsModal({ esc, openModal, closeModal, toast: showToast });
+  };
+}
+
 function renderHome() {
   const me = getActiveProfile(state);
   const event = getActiveEvent(state);
@@ -2094,6 +2167,7 @@ function renderHome() {
       <div class="bento">
       ${renderRoomRace({ rows: dash.roomRows, me, esc, unlocked: (id) => canAccessRoom(state, me, id), url: `${location.origin}${location.pathname}` })}
       ${heroSpotlight}
+      ${renderPinGuideBanner()}
       ${renderWelcomeSpotlight(newsContext())}
       ${renderHello({ me, status: myStatus(), room: getRoomCode(state, me.roomId), esc, extra: renderBadgeRow(badgeContext()) })}
       ${installCardFront}
@@ -2505,6 +2579,7 @@ function bindHomeEvents() {
 
   bindLiveVideoButtons(newsContext, () => { renderGlobalBroadcast(); render(); });
   bindWelcomeSpotlight(newsContext());
+  bindPinGuideBanner();
   bindPlkWeatherStrip({ esc, openModal, closeModal, venueMapUrl: getActiveEvent(state)?.venueMapUrl || '' });
   bindHomePhotoSpotlight(photoApp, () => { storiesSubTab = 'photos'; setTab('stories'); }, () => (newsContext().trusted ? openShareCard(newsContext) : openIdentityModal()));
   const nosSongs = document.getElementById('nosSongsBtn');
@@ -4831,6 +4906,7 @@ function bindTravelBodyEvents() {
 
   bindLiveVideoButtons(newsContext, () => { renderGlobalBroadcast(); render(); });
   bindWelcomeSpotlight(newsContext());
+  bindPinGuideBanner();
   bindPlkWeatherStrip({ esc, openModal, closeModal, venueMapUrl: getActiveEvent(state)?.venueMapUrl || '' });
   bindHomePhotoSpotlight(photoApp, () => { storiesSubTab = 'photos'; setTab('stories'); }, () => (newsContext().trusted ? openShareCard(newsContext) : openIdentityModal()));
   const nosSongs = document.getElementById('nosSongsBtn');
@@ -5006,20 +5082,36 @@ function bindTravelBodyEvents() {
 // TAB 6: PRESIDENT SUPER ADMIN & 12-ROOM CO-REPS CONSOLE
 // ============================================================================
 
+let adminDeviceCounts = {};
+let adminDeviceCountsAt = 0;
+function ensureAdminDeviceCounts() {
+  if (IS_DEMO || !isCommittee() || Date.now() - adminDeviceCountsAt < 30000) return;
+  adminDeviceCountsAt = Date.now();
+  pinApi.status('').then((st) => {
+    if (st?.deviceCounts) {
+      adminDeviceCounts = st.deviceCounts;
+      if (currentTab === 'admin') render();
+    }
+  }).catch(() => {});
+}
+
 function renderClaimsCard() {
   if (!isCommittee() && !isRoomRep()) return '';
+  ensureAdminDeviceCounts();
   const rows = access.claims
     .map((c, i) => {
       const p = state.profiles.find((x) => x.id === c.profileId);
       if (!p) return '';
+      const dCount = Number(adminDeviceCounts[p.id] || 0);
       return `
         <div style="padding:10px;border-radius:12px;background:var(--cream);margin-bottom:8px;">
           <span class="badge-soft badge-coral" style="float:right;">⏳ รอยืนยัน</span>
           <strong>${esc(p.nickname)}</strong> (${getRoomCode(state, p.roomId)}) ${esc(p.maidenName)}<br/>
-          <small>📞 ${esc(p.phone || '-')} • ${p.isVerified ? '<strong>ขอใช้ชื่อนี้บนเครื่องใหม่ โทรถามเจ้าตัวก่อน</strong>' : 'สมัครใหม่'} • ${formatThaiDateTime(c.at)}</small>
+          <small>📞 ${esc(p.phone || '-')} • ${p.isVerified ? '<strong>ขอใช้ชื่อนี้บนเครื่องใหม่ โทรถามเจ้าตัวก่อน</strong>' : 'สมัครใหม่'}${dCount ? ` • <strong style="color:#B45309;">📱 ผูกอยู่แล้ว ${dCount} เครื่อง</strong>` : ''} • ${formatThaiDateTime(c.at)}</small>
           <div class="btn-row" style="margin-top:8px;">
             <button class="btn btn-green btn-sm" data-claim-ok="1" data-claim-idx="${i}">✅ ใช่เพื่อนเราจริง</button>
             <button class="btn btn-outline btn-sm" data-claim-ok="0" data-claim-idx="${i}">❌ ไม่ใช่</button>
+            ${isCommittee() && p.isVerified ? `<button class="btn btn-outline btn-sm" data-pin-reset="${esc(p.id)}">🔄 รีเซต PIN</button>` : ''}
           </div>
         </div>`;
     })
@@ -5356,9 +5448,23 @@ function bindAdminEvents() {
       btn.disabled = true;
       try {
         await decideClaim(claim.key, claim.profileId, btn.dataset.claimOk === '1');
+        adminDeviceCountsAt = 0;
         showToast(btn.dataset.claimOk === '1' ? 'ยืนยันตัวตนเพื่อนแล้ว ✅' : 'ปฏิเสธคำขอแล้ว');
       } catch (err) {
         handleSyncError(err);
+      }
+    };
+  });
+
+  document.querySelectorAll('[data-pin-reset]').forEach((btn) => {
+    btn.onclick = async () => {
+      btn.disabled = true;
+      try {
+        await pinApi.adminReset(btn.dataset.pinReset);
+        showToast('รีเซต PIN ของเพื่อนแล้ว ให้เพื่อนเข้าใหม่และตั้ง PIN ใหม่ได้เลยค่ะ');
+      } catch (err) {
+        handleSyncError(err);
+        btn.disabled = false;
       }
     };
   });
