@@ -290,7 +290,7 @@ export async function openFriendModal(getCtx, profileId, startTab = 'public', on
     ctx.openModal(`
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
         <h3 style="margin:0;font-size:1.1rem;">โปรไฟล์เพื่อน ฉ.ส. 35</h3>
-        <button type="button" class="icon-circle-btn" id="fnClose" aria-label="ปิด">✕</button>
+        <button type="button" class="icon-circle-btn" id="fnClose" aria-label="ปิด" style="width:auto;padding:0 12px;border-radius:999px;font-size:.86rem;">✕ ปิด</button>
       </div>
       <div class="fn-head">
         ${avatarHtml(target, esc, onlineIds.has(target.id))}

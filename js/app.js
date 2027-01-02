@@ -87,6 +87,8 @@ import { bindFriendProfileClicks, openFriendModal, openInboxModal, refreshNoteBa
 import { renderLiveVideoBanner, bindLiveVideoButtons, liveMarqueeText } from './live-video.js';
 import { openBingoNicknameGame } from './bingo-game.js';
 import { renderWelcomeSpotlight, bindWelcomeSpotlight, markJustRegistered, speakWelcome } from './welcome-spotlight.js';
+import { renderPlkWeatherStrip, bindPlkWeatherStrip } from './plk-weather.js';
+import { openHelpAiModal } from './help-ai.js';
 import { openPollEditor, askDeletePoll, openAnnouncementEditor, askDeleteAnnouncement, confirmDelete, canEditPost } from './editors.js';
 import { initChat, refreshChat, chatUserChanged, renderOnlineBar, renderChatTile, renderChatList, renderRoomTile, openChat, sentCount, lastShared, chatPurge } from './live-chat.js';
 import { renderBadgeRow, bindBadgeRow, badgeButton, openBadges, watchBadges, awardBadge, forgetBadges } from './badges.js';
@@ -1041,13 +1043,19 @@ function openGate(kind = '', note = '') {
 function openIdentityModal(next) {
   const rooms = state.rooms.map((r) => `<option value="${r.id}">${esc(r.code)}</option>`).join('') + '<option value="0">จำห้องไม่ได้</option>';
   openModal(`
-    <h3>${isCommittee() ? '👤 เลือกชื่อของคุณก่อน' : '👋 คุณคือเพื่อนคนไหนคะ?'}</h3>
-    <button type="button" class="btn btn-primary" id="idNewBtn" style="width:100%;margin:12px 0 18px;">ลงทะเบียนครั้งแรก</button>
-    <p style="margin-bottom:8px;"><strong>เคยลงทะเบียนแล้ว แต่เปลี่ยนเครื่องหรือล้างข้อมูล?</strong><br/>ไม่ต้องลงทะเบียนใหม่ ค้นหาแล้วแตะ${isCommittee() ? '<strong>ชื่อของตัวคุณเอง</strong> กรรมการแต่ละคนเลือกชื่อของตัวเอง เครื่องนี้จะใช้ชื่อนั้นทันที' : 'ชื่อตัวเอง กรรมการจะยืนยันให้'}ค่ะ</p>
-    <input class="input" id="idSearch" type="search" autocomplete="off" aria-label="ค้นหาชื่อของคุณ" placeholder="🔍 พิมพ์ชื่อเล่นหรือชื่อจริง" />
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+      <h3 style="margin:0;">${isCommittee() ? '👤 เลือกชื่อของคุณก่อน' : '👋 คุณคือเพื่อนคนไหนคะ?'}</h3>
+      <button type="button" class="icon-circle-btn" id="idCloseBtn" aria-label="ปิดหน้าต่าง" style="width:auto;padding:0 12px;border-radius:999px;font-size:.88rem;">✕ ปิด</button>
+    </div>
+    <div style="margin:6px 0 12px;padding:10px 12px;border-radius:14px;background:#FFF3B0;border:2px solid #111;font-size:.9rem;line-height:1.4;color:#111;">
+      <strong>📱 เคยลงทะเบียนแล้ว หรือเปลี่ยนเครื่อง?</strong><br/>ไม่ต้องสมัครซ้ำค่ะ! ค้นหาแล้วแตะเลือก<strong>ชื่อเดิมของตัวเอง</strong> ${isCommittee() ? 'เครื่องนี้จะใช้ชื่อนั้นทันที' : 'กรรมการจะยืนยันให้ ข้อมูลกลับมาครบ 100%'}
+    </div>
+    <button type="button" class="btn btn-primary" id="idNewBtn" style="width:100%;margin:0 0 14px;">ลงทะเบียนครั้งแรก (ยังไม่เคยสมัคร)</button>
+    <input class="input" id="idSearch" type="search" autocomplete="off" aria-label="ค้นหาชื่อของคุณ" placeholder="🔍 พิมพ์ชื่อเล่นหรือชื่อจริงเพื่อหาชื่อเดิม" />
     <select class="input" id="idRoom" aria-label="หรือเลือกจากห้อง" style="margin-top:8px;">${rooms}</select>
     <div id="idList" style="display:flex;flex-direction:column;gap:8px;margin-top:10px;max-height:300px;overflow:auto;"></div>
   `);
+  document.getElementById('idCloseBtn').onclick = closeModal;
   document.getElementById('idNewBtn').onclick = () => openOnboardingModal();
   const search = document.getElementById('idSearch');
   const sel = document.getElementById('idRoom');
@@ -1199,13 +1207,20 @@ function openAccountModal() {
       ${badgeButton(badgeContext())}
       ${own ? accountShortcuts(status === 'confirmed', posts) : ''}
       ${IS_DEMO || isCommittee() ? '' : '<button type="button" class="btn btn-navy" id="acCommittee">👑 ใส่รหัสกรรมการหรือตัวแทนห้อง</button>'}
-      ${guest ? '' : `<details style="padding:10px 12px;border-radius:12px;background:var(--cream);">
-        <summary style="cursor:pointer;font-weight:700;">📱 เปลี่ยนมือถือ ต้องทำอย่างไร</summary>
-        <p style="margin:8px 0 0;">เปิดแอพบนเครื่องใหม่ ใส่รหัสรุ่น แล้วค้นหาและแตะชื่อเดิม กรรมการจะโทรถามคุณก่อนยืนยันให้ ข้อมูลและโพสต์เดิมอยู่ครบ ไม่ต้องลงทะเบียนใหม่ค่ะ</p>
+      ${guest ? '' : `<details style="padding:10px 12px;border-radius:12px;background:#FFF3B0;border:2px solid #111;color:#111;">
+        <summary style="cursor:pointer;font-weight:700;">💡 คำแนะนำสำคัญในการใช้แอพ (อ่านไว 10 วิ)</summary>
+        <ul style="margin:8px 0 0;padding-left:18px;font-size:.88rem;line-height:1.55;">
+          <li><strong>เปิดจากไอคอนหน้าจอโฮม:</strong> ติดตั้งลงมือถือแล้วเปิดจากไอคอน จะจำชื่อไว้ตลอด ไม่หลุดเหมือนเปิดผ่าน LINE</li>
+          <li><strong>เปลี่ยนเครื่อง/ชื่อหาย:</strong> กดเลือกชื่อเดิม ไม่ต้องสมัครซ้ำนะคะ</li>
+          <li><strong>อ่านสบายตา:</strong> แตะ <strong>ก+</strong> ด้านบนขยายตัวหนังสือ / ปุ่มพระจันทร์สลับโหมดมืดได้</li>
+          <li><strong>ออกจากห้องแชท/รูป:</strong> มองหาปุ่มสีชมพู <strong>✕ ปิด</strong> ด้านบนได้เลย</li>
+          <li><strong>ความปลอดภัย:</strong> ห้ามส่งรหัสรุ่นให้คนนอกรุ่น และเช็กเรื่องโอนเงินเฉพาะประกาศที่มีกล่องบัญชีทางการเท่านั้น</li>
+        </ul>
       </details>`}
+      <button type="button" class="btn btn-gold" id="acHelpAi">🤖 ถามผู้ช่วย AI วิธีใช้แอพ</button>
       <button type="button" class="btn btn-outline" id="acTheme">🎨 เปลี่ยนสีแอพ</button>
       ${IS_DEMO ? '' : '<button type="button" class="btn btn-outline" id="acOut">🚪 ออกจากบัญชีบนเครื่องนี้</button>'}
-      <button type="button" class="btn btn-outline" id="acClose">ปิด</button>
+      <button type="button" class="btn btn-outline" id="acClose">✕ ปิด</button>
     </div>
   `);
   const on = (id, fn) => {
@@ -1221,6 +1236,7 @@ function openAccountModal() {
     };
   });
   on('acTheme', openThemeSwitcherModal);
+  on('acHelpAi', () => openHelpAiModal({ esc, openModal, closeModal }));
   on('acWho', openIdentityModal);
   on('acNotMe', openIdentityModal);
   on('acNotify', () => openNotifyModal());
@@ -1990,6 +2006,19 @@ function renderHome() {
       ${tiles.yearbook}
       ${tiles.photos}
       ${renderHomePhotoSpotlight(newsContext())}
+      ${renderBirthdayInvite(newsContext())}
+      <section class="nb-nostalgia" id="homeNostalgiaCard" aria-label="มุมย้อนวันวาน ฉ.ส. 35">
+        <h2>📖 มุมย้อนวันวาน ฉ.ส. 35</h2>
+        <p style="margin:0;font-size:.9rem;font-weight:600;color:#222;">วัย Gen X ชวนคุยเรื่องเก่า เติมเสียงหัวเราะ &amp; ฟังเพลงประจำรุ่นยุค 90</p>
+        <div class="nb-nostalgia-grid">
+          <a href="https://www.youtube.com/results?search_query=%E0%B8%AA%E0%B8%9A%E0%B8%B2%E0%B8%A2%E0%B8%94%E0%B8%B5%E0%B8%AB%E0%B8%A3%E0%B8%B7%E0%B8%AD%E0%B9%80%E0%B8%9B%E0%B8%A5%E0%B9%88%E0%B8%B2+XYZ" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">🎵 เพลงรุ่น: สบายดีหรือเปล่า — XYZ</a>
+          <button type="button" class="btn btn-gold btn-sm" id="nosSongsBtn">🎧 โหวตเพลงยุค 90</button>
+          <button type="button" class="btn btn-outline btn-sm" data-nos-prompt="🍜 ร้านประจำและขนมหน้าโรงเรียนที่อยากกินอีก">🍜 ขนมหน้าโรงเรียน</button>
+          <button type="button" class="btn btn-outline btn-sm" data-nos-prompt="👩‍🏫 คำติดปากของคุณครูที่ยังจำได้">👩‍🏫 คำติดปากครู</button>
+          <button type="button" class="btn btn-outline btn-sm" data-nos-prompt="🏃‍♀️ วีรกรรมสมัยเรียนที่ครูไม่เคยรู้">😂 วีรกรรมครูไม่รู้</button>
+        </div>
+        ${dash.provinces?.length ? `<div style="margin-top:11px;padding-top:9px;border-top:2px dashed rgba(17,17,17,.22);display:flex;flex-wrap:wrap;gap:6px;align-items:center;"><strong style="font-size:.82rem;">📍 เพื่อนกระจายอยู่:</strong>${dash.provinces.slice(0, 7).map((pv) => `<span style="padding:2px 9px;border-radius:999px;background:#FFF;border:1.5px solid #111;font-size:.78rem;font-weight:700;">${esc(pv.name)} (${pv.count})</span>`).join('')}</div>` : ''}
+      </section>
       ${renderStories(newsContext())}
       ${renderBirthdayStage(newsContext())}
 
@@ -2014,6 +2043,7 @@ function renderHome() {
         </div>
       </article>
 
+      ${renderPlkWeatherStrip()}
       <div class="half">${renderActivities()}</div>
       ${tiles.game}
       ${tiles.songs}
@@ -2045,13 +2075,15 @@ function renderHome() {
             const comments = a.comments || [];
             const joinedList = a.participants || [];
             const isJoined = joinedList.includes(me.id);
+            const isVip = Boolean(a.isPinned || a.authorId === 'p-president' || /ด่วน|สำคัญ/.test(`${a.tag} ${a.title}`));
             return `
-          <article class="card ${a.isPinned ? 'card-warm' : ''}">
+          <article class="card ${a.isPinned ? 'card-warm' : ''}${isVip ? ' nb-ann-vip' : ''}">
+            ${isVip ? '<div class="nb-ann-ribbon"><span>👑 ประกาศสำคัญจากแอดมิน</span></div>' : ''}
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
               <span class="badge-soft ${a.isPinned ? 'badge-coral' : 'badge-navy'}">${a.isPinned ? '📌 ' : ''}${esc(a.tag)}</span>
               <span style="font-size:0.82rem;color:var(--ink-muted);">${postedAt(a) && String(a.createdAt).startsWith('โดย ') ? `${formatThaiDateTime(postedAt(a))} • ` : ''}${esc(a.createdAt)}</span>
             </div>
-            <h3 style="font-size:1.14rem;margin-bottom:6px;overflow-wrap:anywhere;">${esc(a.title)}</h3>
+            <h3 class="${isVip ? 'nb-ann-title' : ''}" style="font-size:${isVip ? '1.28rem' : '1.14rem'};margin-bottom:6px;overflow-wrap:anywhere;">${esc(a.title)}</h3>
             ${a.whenAt ? `<p style="margin-bottom:6px;font-weight:700;color:var(--navy);">📅 ${esc(formatThaiDateTime(a.whenAt))}</p>` : ''}
             ${
               a.body.length > 150
@@ -2114,7 +2146,6 @@ function renderHome() {
              </div>`
           : ''
       }
-      ${renderBirthdayInvite(newsContext())}
 
       <!-- เนื้อหาที่เหลือ พับไว้ แตะแล้วกาง -->
       <h2 style="font-size:1.28rem;margin:32px 0 12px;">สำรวจเพิ่มเติม</h2>
@@ -2378,7 +2409,13 @@ function bindHomeEvents() {
 
   bindLiveVideoButtons(newsContext, () => { renderGlobalBroadcast(); render(); });
   bindWelcomeSpotlight(newsContext());
-  bindHomePhotoSpotlight(photoApp, () => { storiesSubTab = 'photos'; setTab('stories'); });
+  bindPlkWeatherStrip({ esc, openModal, closeModal, venueMapUrl: getActiveEvent(state)?.venueMapUrl || '' });
+  bindHomePhotoSpotlight(photoApp, () => { storiesSubTab = 'photos'; setTab('stories'); }, () => (newsContext().trusted ? openShareCard(newsContext) : openIdentityModal()));
+  const nosSongs = document.getElementById('nosSongsBtn');
+  if (nosSongs) nosSongs.onclick = () => { pollsSubTab = 'songs'; setTab('polls'); };
+  document.querySelectorAll('[data-nos-prompt]').forEach((b) => {
+    b.onclick = () => (canJoinActivities() ? openStoryModal(b.dataset.nosPrompt) : openIdentityModal());
+  });
   // Google Meet Hub Handlers
   const createMeetBtn = document.getElementById('homeCreateMeetBtn');
   if (createMeetBtn) createMeetBtn.onclick = () => openMeetEditorModal(null);
@@ -3192,7 +3229,7 @@ function renderStoriesAndChat() {
       `
           : ''
       }
-      ${storiesSubTab === 'photos' ? renderPhotoCorner(photoApp) + more('class-cards', 'การ์ดของเพื่อนในสัปดาห์นี้', renderClassCards(newsContext())) : ''}
+      ${storiesSubTab === 'photos' ? renderPhotoCorner(photoApp) + renderClassCards(newsContext()) : ''}
       ${
         storiesSubTab === 'global_chat'
           ? `
@@ -4688,7 +4725,13 @@ function bindTravelBodyEvents() {
 
   bindLiveVideoButtons(newsContext, () => { renderGlobalBroadcast(); render(); });
   bindWelcomeSpotlight(newsContext());
-  bindHomePhotoSpotlight(photoApp, () => { storiesSubTab = 'photos'; setTab('stories'); });
+  bindPlkWeatherStrip({ esc, openModal, closeModal, venueMapUrl: getActiveEvent(state)?.venueMapUrl || '' });
+  bindHomePhotoSpotlight(photoApp, () => { storiesSubTab = 'photos'; setTab('stories'); }, () => (newsContext().trusted ? openShareCard(newsContext) : openIdentityModal()));
+  const nosSongs = document.getElementById('nosSongsBtn');
+  if (nosSongs) nosSongs.onclick = () => { pollsSubTab = 'songs'; setTab('polls'); };
+  document.querySelectorAll('[data-nos-prompt]').forEach((b) => {
+    b.onclick = () => (canJoinActivities() ? openStoryModal(b.dataset.nosPrompt) : openIdentityModal());
+  });
   // Google Meet Hub Handlers
   const createMeetBtn = document.getElementById('homeCreateMeetBtn');
   if (createMeetBtn) createMeetBtn.onclick = () => openMeetEditorModal(null);

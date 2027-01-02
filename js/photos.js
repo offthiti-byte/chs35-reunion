@@ -396,6 +396,7 @@ export function renderHomePhotoSpotlight(ctx) {
         </div>
         <div class="phs-acts">
           <button type="button" class="btn btn-primary btn-sm" id="phsAddBtn">ลงภาพ</button>
+          <button type="button" class="btn btn-green btn-sm" id="phsCardBtn">สร้างการ์ด</button>
           ${hasMany ? '<button type="button" class="btn btn-gold btn-sm" id="phsShuffleBtn">สุ่มภาพอื่น</button>' : ''}
           <button type="button" class="btn btn-outline btn-sm" id="phsAllBtn">ดูทั้งหมด ›</button>
         </div>
@@ -404,11 +405,13 @@ export function renderHomePhotoSpotlight(ctx) {
     </section>`;
 }
 
-export function bindHomePhotoSpotlight(app, goAllPhotos) {
+export function bindHomePhotoSpotlight(app, goAllPhotos, openMakeCard) {
   const root = document.getElementById('homePhotoSpotlight');
   if (!root) return;
   const add = document.getElementById('phsAddBtn');
   if (add) add.onclick = () => openAddPhoto(app);
+  const card = document.getElementById('phsCardBtn');
+  if (card) card.onclick = () => openMakeCard?.();
   const all = document.getElementById('phsAllBtn');
   if (all) all.onclick = () => goAllPhotos?.();
   const shuf = document.getElementById('phsShuffleBtn');
@@ -499,7 +502,11 @@ async function openPhoto(app, id) {
   const known = items?.find((x) => x.id === id);
   if (!known) return;
   app.openModal(`${STYLE}<div id="phView" data-id="${id}">
-    <img id="phBig" src="${src(known.thumb)}" alt="${esc(known.caption || `ภาพของ ${known.author}`)}" style="display:block;width:100%;max-height:60vh;object-fit:contain;border-radius:12px;background:#EBF0FA;" />
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+      <strong style="font-size:1.02rem;color:var(--navy);">📸 ดูภาพ &amp; คอมเมนต์</strong>
+      <button type="button" class="icon-circle-btn" id="phTopClose" aria-label="ปิดหน้าภาพ" style="width:auto;padding:0 12px;border-radius:999px;font-weight:800;font-size:.88rem;">✕ ปิด</button>
+    </div>
+    <img id="phBig" src="${src(known.thumb)}" alt="${esc(known.caption || `ภาพของ ${known.author}`)}" style="display:block;width:100%;max-height:58vh;object-fit:contain;border-radius:12px;background:#EBF0FA;" />
     ${known.caption ? `<p style="font-weight:600;margin:12px 0 0;overflow-wrap:anywhere;">${esc(known.caption)}</p>` : ''}
     <p class="ph-by" style="margin:6px 0 10px;">${esc(known.author)} • ลงเมื่อ ${dateOf(known.at)} • ลบเอง ${dateOf(known.expires)}</p>
     <div class="btn-row" style="align-items:center;">${likeButton(known)}
@@ -541,6 +548,8 @@ async function openPhoto(app, id) {
 
   bindLikes(app, view);
   part('#phClose').onclick = app.closeModal;
+  const topClose = part('#phTopClose');
+  if (topClose) topClose.onclick = app.closeModal;
   part('#phNoteForm').onsubmit = async (e) => {
     e.preventDefault();
     const input = part('#phNoteText');

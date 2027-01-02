@@ -601,7 +601,7 @@ export function openChat(r = 0) {
     'beforeend',
     `<div id="liveChat" role="dialog" aria-modal="true" aria-label="ห้องแชท" data-icons="off">
       <header class="lc-head"><div class="lc-in"><div class="lc-bar">
-        <button type="button" class="lc-btn" id="lcBack" aria-label="ออกจากห้องแชท">‹</button>
+        <button type="button" class="lc-btn" id="lcBack" aria-label="ปิดห้องแชท" style="width:auto !important;min-width:74px;padding:0 12px !important;border-radius:999px !important;background:#FFE4EE !important;color:#111 !important;border:2px solid #111 !important;font-family:'Mitr',sans-serif !important;font-size:.86rem !important;font-weight:700 !important;box-shadow:2px 2px 0 #111 !important;white-space:nowrap;">✕ ปิด</button>
         <div style="flex:1;min-width:0;"><h2 class="lc-cut" id="lcTitle"></h2><small id="lcSub"></small></div>
         <button type="button" class="lc-btn" id="lcBell" aria-label="ตั้งแจ้งเตือน">${icon('bell', 25)}</button>
         <button type="button" class="lc-btn" id="lcWho" aria-label="ใครออนไลน์">${icon('people', 26)}</button></div>
@@ -700,8 +700,10 @@ const atBottom = () => {
 };
 const toBottom = () => {
   const box = el('lcMsgs');
+  if (!box) return;
   box.scrollTop = box.scrollHeight;
-  el('lcDown').hidden = true;
+  const down = el('lcDown');
+  if (down) down.hidden = true;
 };
 
 function paintState(text) {
